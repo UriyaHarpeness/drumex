@@ -7,6 +7,7 @@ import '../library/library.dart';
 import '../metronome.dart';
 import '../practice_panel.dart';
 import 'common.dart';
+import 'image_export.dart';
 import 'transport_bar.dart';
 import 'variation_editor.dart';
 import 'variation_highlight.dart';
@@ -282,7 +283,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     if (!mounted) return;
     showDialog<void>(
       context: context,
-      builder: (context) => Dialog(child: InteractiveViewer(child: Image.memory(png))),
+      builder: (context) => ImageExportDialog(png: png, fileName: imageFileName(_exercise.title)),
     );
   }
 

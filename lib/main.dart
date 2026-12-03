@@ -23,6 +23,8 @@ void main() {
   );
 }
 
+const _appBar = AppBarTheme(actionsPadding: EdgeInsets.only(right: 8));
+
 class DrumxApp extends StatefulWidget {
   final ClickSound clickSound;
   final AppSettings? settings;
@@ -51,8 +53,8 @@ class _DrumxAppState extends State<DrumxApp> {
       builder: (context, _) => MaterialApp(
         title: 'DrumX',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light),
-        darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
+        theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
+        darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),
         themeMode: _settings.themeMode,
         home: FutureBuilder<Library>(
           future: widget.library,
