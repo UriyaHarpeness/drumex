@@ -223,6 +223,14 @@ Positions can also follow another instrument: `add bd on every sn`, `accent ever
 `add hf an 8th before 3`. A position moved past the end of
 the pattern wraps around to its start.
 
+For figures that repeat in groups of an odd length, name the slots inside each group:
+`add bd on 1, 3 and 4 of every 5/16` plays the 1st, 3rd and 4th 16th of every five 16ths, and
+`add bd on every 5/16 at 1/16, 3/16 and 4/16` says the same thing. The slots are the group's own
+note value: 16ths in `5/16`, 8ths in `3/8`, 16ths in `dotted 8th`. Groups run across barlines; the
+last group is cut off at the end of the pattern, keeping only the notes that fit. To make the groups
+line up, repeat the pattern first: two bars of 4/4 hold 32 16ths, so `repeat 5` before the `add`
+gives 160, exactly 32 groups of five.
+
 **Where**: `on <positions>`, `except <positions>`, `in bar 2`, `in bars 1-2`, `in last bar`,
 `in odd bars`, `in every 4th bar`, `in every other bar`, `in every 2 bars`, `with <inst>` (only where
 it also plays), `without <inst>`.

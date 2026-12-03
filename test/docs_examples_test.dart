@@ -27,6 +27,8 @@ void main() {
       'add rimshot sn on 3',
       'fill 16ths with ghost buzz sn',
       'add bell on 1',
+      'add bd on 1, 3 and 4 of every 5/16',
+      'add bd on every 5/16 at 1/16, 3/16 and 4/16',
       'accent hh in every 4th bar',
       'accent hh in every other bar',
       'accent hh in every 2 bars',

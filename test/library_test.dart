@@ -405,4 +405,42 @@ homework:
     expect(f.grace, Grace.flam);
     expect(f.articulations, {Articulation.accent});
   });
+
+  group('positions inside groups', () {
+    final two = parseTab('sn | ................ |\nsn | ................ |');
+    List<int> bd(Pattern p) => [
+      for (final h in p.hits)
+        if (h.instrument == Drums.bass) (h.time * Fraction(16)).numerator,
+    ]..sort();
+
+    test('slots of every 5/16 run across barlines and the last group is cut', () {
+      const expected = [0, 2, 3, 5, 7, 8, 10, 12, 13, 15, 17, 18, 20, 22, 23, 25, 27, 28, 30];
+      expect(bd(applyVariation(two, 'add bd on 1, 3 and 4 of every 5/16')), expected);
+      expect(bd(applyVariation(two, 'add bd on every 5/16 at 1/16, 3/16 and 4/16')), expected);
+    });
+
+    test('repeating first lines the groups up', () {
+      final p = applyVariation(two, 'repeat 5\nadd bd on 1, 3 and 4 of every 5/16');
+      expect(bd(p), hasLength(96));
+      expect(bd(p).last, 158);
+    });
+
+    test('slots use the group note value', () {
+      expect(bd(applyVariation(two, 'add bd on 1 and 3 of every 3/8')).take(4), [0, 4, 6, 10]);
+      expect(bd(applyVariation(two, 'add bd on 2 of every dotted 8th')).take(3), [1, 4, 7]);
+    });
+
+    test('other verbs select inside groups', () {
+      final p = applyVariation(parseTab('hh | xxxxxxxxxxxxxxxx |'), 'accent hh on 1 of every 5/16');
+      expect(p.hits.where((h) => h.articulations.contains(Articulation.accent)).length, 4);
+    });
+
+    test('slots outside the group are errors', () {
+      expect(
+        () => applyVariation(two, 'add bd on 6 of every 5/16'),
+        throwsA(isA<SourceError>().having((e) => e.message, 'message', contains('has 5 slots'))),
+      );
+      expect(() => applyVariation(two, 'add bd on every 5/16 at 6/16'), throwsA(isA<SourceError>()));
+    });
+  });
 }

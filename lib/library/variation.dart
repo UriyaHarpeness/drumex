@@ -96,6 +96,14 @@ const variationReference = <VariationHelp>[
     example: 'add sn 1/16 after every bd',
     meaning: 'Positions can follow another instrument ("on every snare", "on every other bd"), and be moved by a duration ("an 8th before 3").',
   ),
+  (
+    syntax: 'add <inst> on <slots> of every <group> | on every <group> at <slots>',
+    example: 'add bd on 1, 3 and 4 of every 5/16',
+    meaning:
+        'Repeat a figure in groups that run across barlines: the 1st, 3rd and 4th 16th of every five 16ths. '
+        'Same as "on every 5/16 at 1/16, 3/16 and 4/16". A group cut off by the end of the pattern keeps only '
+        'the notes that fit; add "repeat 5" first to make the groups line up.',
+  ),
   (syntax: 'remove [inst] [where]', example: 'remove bd on 3', meaning: 'Take notes out.'),
   (syntax: 'keep only <insts>', example: 'keep only hh, sn', meaning: 'Remove every other instrument.'),
   (
@@ -168,7 +176,8 @@ const variationReference = <VariationHelp>[
 const positionsHelp =
     'Positions: 1, 2 and 4, 1&, the and of 2, 3e, 4a, & (every and), e, a, trip, let, beats, offbeats, '
     'backbeats, every 8th (or 8ths), every 16th, every triplet, every dotted 8th, every 3rd note, '
-    'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, everywhere. '
+    'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, 1, 3 and 4 of every 5/16, '
+    'every 5/16 at 1/16 and 3/16, everywhere. '
     'Where: on <positions>, except <positions>, in bar 2, in bars 1-2, in last bar, in odd bars, '
     'in every 4th bar, with <inst>, without <inst>.';
 
@@ -262,6 +271,15 @@ class _Offset extends _Pos {
   final _Pos inner;
   final Fraction offset;
   _Offset(this.inner, this.offset);
+}
+
+/// Points at [offsets] inside back-to-back groups of length [period], counted from the start
+/// of the pattern across barlines. A group cut off by the end of the pattern keeps only the
+/// points that fit.
+class _InGroup extends _Pos {
+  final Fraction period;
+  final List<Fraction> offsets;
+  _InGroup(this.period, this.offsets);
 }
 
 /// Fixed points in each bar.
@@ -366,6 +384,8 @@ class _Resolver {
         return _instTimes(pos).contains(t);
       case _Offset():
         return _matches(pos.inner, _wrap(t - pos.offset));
+      case _InGroup():
+        return pos.offsets.contains(t.mod(pos.period));
       case _EveryNth(:final unit?):
         final k = t / unit;
         return k.denominator == 1 && k.numerator % pos.n == 0;
@@ -433,6 +453,12 @@ extension on _Resolver {
         yield* _instTimes(pos);
       case _Offset():
         yield* _pointsOf(pos.inner, starts).map((t) => _wrap(t + pos.offset));
+      case _InGroup():
+        for (var t = Fraction.zero; t < p.length; t = t + pos.period) {
+          for (final o in pos.offsets) {
+            if (t + o < p.length) yield t + o;
+          }
+        }
     }
   }
 }
@@ -707,6 +733,8 @@ class _Parser {
       i += 3;
       return _GridPos(text, (ts) => _labelPoints(ts, beat, label));
     }
+    final grouped = _ofGroup();
+    if (grouped != null) return grouped;
     final w = peek;
     if (w == null) return null;
     final m = RegExp(r'^(\d+)(e|&|\+|and|a|trip|let)?$').firstMatch(w);
@@ -772,6 +800,10 @@ class _Parser {
           to: i + 1,
         );
       }
+      if (peek == 'at' && i + 1 < t.length && _fraction.hasMatch(t[i + 1])) {
+        i++;
+        return _InGroup(g.scale(n), _atList(g.scale(n)));
+      }
       return _EveryNth(n, g);
     }
     final g = grid();
@@ -782,6 +814,59 @@ class _Parser {
       return _InstPos({inst});
     }
     return null;
+  }
+
+  static final _fraction = RegExp(r'^(\d+)/(\d+)$');
+  static final _count = RegExp(r'^(\d+)(?:st|nd|rd|th)?$');
+
+  /// "1, 3 and 4 of every 5/16": the 1st, 3rd and 4th 16th of each group of five 16ths. The
+  /// slots are the group's own note value: 16ths in 5/16, 8ths in 7/8, 16ths in "dotted 8th".
+  _Pos? _ofGroup() {
+    var j = i;
+    final numbers = <int>[];
+    while (j < t.length) {
+      final m = _count.firstMatch(t[j]);
+      if (m == null) break;
+      numbers.add(int.parse(m[1]!));
+      j++;
+      if (j < t.length && (t[j] == 'and' || t[j] == '&&')) j++;
+    }
+    if (numbers.isEmpty || j + 1 >= t.length || t[j] != 'of' || t[j + 1] != 'every') return null;
+    final from = i;
+    i = j + 2;
+    final raw = _fraction.firstMatch(peek ?? '');
+    final group =
+        grid() ?? fail('expected a group length like 5/16 or "dotted 8th" after "of every"', from: i, to: i + 1);
+    final slot = raw != null ? Fraction(1, int.parse(raw[2]!)) : Fraction(1, group.denominator);
+    final size = (group / slot).numerator;
+    final offsets = <Fraction>[];
+    for (final k in numbers) {
+      if (k < 1 || k > size) {
+        fail('a group of $group has $size slots; $k is out of range', from: from, to: j);
+      }
+      offsets.add(slot.scale(k - 1));
+    }
+    return _InGroup(group, offsets);
+  }
+
+  /// "at 1/16, 3/16 and 4/16" after "every 5/16": the 1st, 3rd and 4th 16th of each group.
+  List<Fraction> _atList(Fraction group) {
+    final out = <Fraction>[];
+    while (!done) {
+      if (out.isNotEmpty && (accept('and') || accept('&&'))) continue;
+      final m = _fraction.firstMatch(peek!);
+      if (m == null) break;
+      final slot = Fraction(1, int.parse(m[2]!));
+      final k = int.parse(m[1]!);
+      final offset = slot.scale(k - 1);
+      if (k < 1 || offset >= group) {
+        fail('"${peek!}" is outside a group of $group', from: i, to: i + 1);
+      }
+      out.add(offset);
+      i++;
+    }
+    if (out.isEmpty) fail('expected slots like "at 1/16 and 3/16"');
+    return out;
   }
 
   void _notesWord() {
