@@ -27,9 +27,10 @@ class Variation {
     final ops = <_Op>[];
     final lines = source.split('\n');
     for (var i = 0; i < lines.length; i++) {
-      final text = lines[i].split('#').first.trim();
+      final raw = lines[i].split('#').first;
+      final text = raw.trim();
       if (text.isEmpty) continue;
-      ops.add(_Parser(text, i + 1).parse());
+      ops.add(_Parser(text, i + 1, raw.length - raw.trimLeft().length).parse());
     }
     return Variation._(source, ops);
   }
@@ -43,7 +44,7 @@ class Variation {
       try {
         p = op.run(p, c);
       } on _ApplyError catch (e) {
-        throw SourceError(e.message, line: op.line);
+        throw SourceError(e.message, line: op.line, column: e.span?.$1, length: e.span?.$2);
       }
     }
     return p;
@@ -56,7 +57,10 @@ Pattern applyVariation(Pattern pattern, String source, [VariationContext? contex
 
 class _ApplyError implements Exception {
   final String message;
-  _ApplyError(this.message);
+
+  /// 1-based column and length of the words the problem is about.
+  final (int, int)? span;
+  _ApplyError(this.message, [this.span]);
 }
 
 class _Op {
@@ -87,6 +91,11 @@ const variationReference = <VariationHelp>[
     example: 'add hf on 2 and 4',
     meaning: 'Add notes. "add crash with bd in bar 1" adds them where the bass drum plays.',
   ),
+  (
+    syntax: 'add <inst> on every <inst> | <duration> after/before <position>',
+    example: 'add sn 1/16 after every bd',
+    meaning: 'Positions can follow another instrument ("on every snare", "on every other bd"), and be moved by a duration ("an 8th before 3").',
+  ),
   (syntax: 'remove [inst] [where]', example: 'remove bd on 3', meaning: 'Take notes out.'),
   (syntax: 'keep only <insts>', example: 'keep only hh, sn', meaning: 'Remove every other instrument.'),
   (
@@ -105,6 +114,16 @@ const variationReference = <VariationHelp>[
     meaning: 'Techniques.',
   ),
   (syntax: 'plain [inst] [where]', example: 'plain sn', meaning: 'Clear accents, ghosts and techniques.'),
+  (
+    syntax: 'crescendo | decrescendo [inst] [where] [from <dynamic>] [to <dynamic>]',
+    example: 'crescendo in bar 2 from p to f',
+    meaning: 'A hairpin from the first to the last selected note (hand notes when there are any).',
+  ),
+  (
+    syntax: 'dynamic <ppp…fff> [inst] [where]',
+    example: 'dynamic mf in bar 3',
+    meaning: 'Write a dynamic on the first selected note, or on every "on" position.',
+  ),
   (
     syntax: 'fill <grid> with [ghost|accented] <inst> [where]',
     example: 'fill 16ths with ghost sn',
@@ -143,15 +162,15 @@ const variationReference = <VariationHelp>[
 
 /// Positions: `1`, `2 and 4`, `1&`, `3e`, `4a`, `&` (every "and"), `e`, `a`, `trip`, `let`,
 /// `beats`, `offbeats`, `backbeats`, `every 8th` (or `8ths`), `every 16th`, `every triplet`,
-/// `every 3rd note`, `every other 8th`, `everywhere`.
+/// `every 3rd note`, `every other 8th`, `every sn`, `1/16 after every bd`, `everywhere`.
 /// Where: `on <positions>`, `except [on] <positions>`, `in bar 2`, `in bars 1-2`,
-/// `in last bar`, `in odd bars`, `with <inst>`, `without <inst>`.
+/// `in last bar`, `in odd bars`, `in every 4th bar`, `with <inst>`, `without <inst>`.
 const positionsHelp =
     'Positions: 1, 2 and 4, 1&, the and of 2, 3e, 4a, & (every and), e, a, trip, let, beats, offbeats, '
     'backbeats, every 8th (or 8ths), every 16th, every triplet, every dotted 8th, every 3rd note, '
-    'every 3 16ths, every other 8th, everywhere. '
+    'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, everywhere. '
     'Where: on <positions>, except <positions>, in bar 2, in bars 1-2, in last bar, in odd bars, '
-    'with <inst>, without <inst>.';
+    'in every 4th bar, with <inst>, without <inst>.';
 
 const _verbs = [
   'time',
@@ -180,6 +199,10 @@ const _verbs = [
   'choke',
   'edge',
   'plain',
+  'crescendo',
+  'decrescendo',
+  'diminuendo',
+  'dynamic',
   'fill',
   'double',
   'shift',
@@ -199,7 +222,8 @@ const _verbs = [
 final Set<String> variationVerbs = {
   ..._verbs,
   ..._verbAliases.keys,
-  ...{'meter', 'bpm', 'change', 'drop', 'delete', 'move', 'displace', 'stick', 'take'},
+  ...{'meter', 'bpm', 'change', 'drop', 'delete', 'move', 'displace', 'stick', 'take', 'cresc', 'dim', 'decresc'},
+  ...{'dynamics'},
 };
 
 const _stickings = {
@@ -221,7 +245,24 @@ const _stickings = {
 
 // --- Positions and selections ------------------------------------------------------------
 
-sealed class _Pos {}
+sealed class _Pos {
+  /// 1-based column and length in the line, for error messages.
+  (int, int)? span;
+}
+
+/// Where [instruments] play; every [n]th of those notes.
+class _InstPos extends _Pos {
+  final Set<String> instruments;
+  final int n;
+  _InstPos(this.instruments, [this.n = 1]);
+}
+
+/// [inner] moved by [offset] (negative is earlier), wrapping around the pattern.
+class _Offset extends _Pos {
+  final _Pos inner;
+  final Fraction offset;
+  _Offset(this.inner, this.offset);
+}
 
 /// Fixed points in each bar.
 class _GridPos extends _Pos {
@@ -241,13 +282,17 @@ class _EveryNth extends _Pos {
 class _Bars {
   final List<(int, int)> ranges;
   final String? special;
-  _Bars(this.ranges, [this.special]);
+
+  /// For "every 4th bar".
+  final int every;
+  _Bars(this.ranges, [this.special, this.every = 1]);
 
   bool has(int index, int count) => switch (special) {
     'last' => index == count - 1,
     'first' => index == 0,
     'odd' => index.isEven,
     'even' => index.isOdd,
+    'every' => (index + 1) % every == 0,
     _ => ranges.any((r) => index + 1 >= r.$1 && index + 1 <= r.$2),
   };
 }
@@ -287,13 +332,40 @@ class _Resolver {
     return {for (var i = 0; i < times.length; i += pos.n) times[i]};
   });
 
+  final Map<_InstPos, Set<Fraction>> _inst = {};
+
+  Set<Fraction> _instTimes(_InstPos pos) => _inst.putIfAbsent(pos, () {
+    final times = <Fraction>{
+      for (final h in p.hits)
+        if (pos.instruments.contains(h.instrument)) h.time,
+    }.toList()..sort();
+    return {for (var i = 0; i < times.length; i += pos.n) times[i]};
+  });
+
+  Fraction _wrap(Fraction t) {
+    var x = t;
+    while (x < Fraction.zero) {
+      x = x + p.length;
+    }
+    while (x >= p.length) {
+      x = x - p.length;
+    }
+    return x;
+  }
+
   bool _matches(_Pos pos, Fraction t) {
     switch (pos) {
       case _GridPos():
         final bar = p.barAt(t);
         final points = pos.points(bar.time);
-        if (points == null) throw _ApplyError('"${pos.label}" is not a position in ${_meterName(bar.time)}');
+        if (points == null) {
+          throw _ApplyError('"${pos.label}" is not a position in ${_meterName(bar.time)}', pos.span);
+        }
         return points.contains(t - bar.start);
+      case _InstPos():
+        return _instTimes(pos).contains(t);
+      case _Offset():
+        return _matches(pos.inner, _wrap(t - pos.offset));
       case _EveryNth(:final unit?):
         final k = t / unit;
         return k.denominator == 1 && k.numerator % pos.n == 0;
@@ -327,24 +399,7 @@ class _Resolver {
       ]);
     } else {
       for (final pos in s.on) {
-        switch (pos) {
-          case _GridPos():
-            for (var i = 0; i < starts.length; i++) {
-              final ts = p.barAt(starts[i]).time;
-              final pts = pos.points(ts);
-              if (pts == null) throw _ApplyError('"${pos.label}" is not a position in ${_meterName(ts)}');
-              out.addAll(pts.map((x) => starts[i] + x));
-            }
-          case _EveryNth(:final unit?):
-            for (var t = Fraction.zero; t < p.length; t = t + unit.scale(pos.n)) {
-              out.add(t);
-            }
-          case _EveryNth():
-            final times = {for (final h in p.hits) h.time}.toList()..sort();
-            for (var i = 0; i < times.length; i += pos.n) {
-              out.add(times[i]);
-            }
-        }
+        out.addAll(_pointsOf(pos, starts));
       }
     }
     return [
@@ -352,6 +407,33 @@ class _Resolver {
         if (t < p.length && _context(t) && (grid == null || s.on.isEmpty || s.on.any((o) => _matches(o, t))))
           if (!s.except.any((o) => _matches(o, t))) t,
     ];
+  }
+}
+
+extension on _Resolver {
+  Iterable<Fraction> _pointsOf(_Pos pos, List<Fraction> starts) sync* {
+    switch (pos) {
+      case _GridPos():
+        for (var i = 0; i < starts.length; i++) {
+          final ts = p.barAt(starts[i]).time;
+          final pts = pos.points(ts);
+          if (pts == null) throw _ApplyError('"${pos.label}" is not a position in ${_meterName(ts)}', pos.span);
+          yield* pts.map((x) => starts[i] + x);
+        }
+      case _EveryNth(:final unit?):
+        for (var t = Fraction.zero; t < p.length; t = t + unit.scale(pos.n)) {
+          yield t;
+        }
+      case _EveryNth():
+        final times = {for (final h in p.hits) h.time}.toList()..sort();
+        for (var i = 0; i < times.length; i += pos.n) {
+          yield times[i];
+        }
+      case _InstPos():
+        yield* _instTimes(pos);
+      case _Offset():
+        yield* _pointsOf(pos.inner, starts).map((t) => _wrap(t + pos.offset));
+    }
   }
 }
 
@@ -396,12 +478,35 @@ List<Fraction>? _labelPoints(TimeSignature ts, int? beat, String? label) {
 class _Parser {
   final String text;
   final int line;
+
+  /// Characters before [text] in its line.
+  final int indent;
   final List<String> t;
+  final List<(int, int)> _spans;
   int i = 0;
 
-  _Parser(this.text, this.line) : t = [for (final m in RegExp(r'[^\s,]+').allMatches(text.toLowerCase())) m[0]!];
+  factory _Parser(String text, int line, [int indent = 0]) {
+    final matches = RegExp(r'[^\s,]+').allMatches(text.toLowerCase()).toList();
+    return _Parser._(text, line, indent, [for (final m in matches) m[0]!], [for (final m in matches) (m.start, m.end)]);
+  }
 
-  Never fail(String message) => throw SourceError(message, line: line);
+  _Parser._(this.text, this.line, this.indent, this.t, this._spans);
+
+  /// 1-based column and length covering tokens [from] to [to] (exclusive).
+  (int, int)? spanOf(int from, int to) {
+    if (_spans.isEmpty) return null;
+    final a = from.clamp(0, _spans.length - 1);
+    final b = (to - 1).clamp(a, _spans.length - 1);
+    return (indent + _spans[a].$1 + 1, _spans[b].$2 - _spans[a].$1);
+  }
+
+  /// Fails pointing at tokens [from] to [to]; by default the current one, or the last when
+  /// the line ended early.
+  Never fail(String message, {int? from, int? to}) {
+    final a = from ?? (done ? t.length - 1 : i);
+    final span = spanOf(a, to ?? a + 1);
+    throw SourceError(message, line: line, column: span?.$1, length: span?.$2);
+  }
 
   String? get peek => i < t.length ? t[i] : null;
 
@@ -420,7 +525,7 @@ class _Parser {
   bool get done => i >= t.length;
 
   void end(String usage) {
-    if (!done) fail('unexpected "${t.sublist(i).join(' ')}" — usage: $usage');
+    if (!done) fail('unexpected "${t.sublist(i).join(' ')}" — usage: $usage', from: i, to: t.length);
   }
 
   String rest() => t.sublist(i).join(' ');
@@ -474,8 +579,17 @@ class _Parser {
   /// A grid unit like "16th", "8ths", "triplets", "16th triplets", "quintuplets",
   /// "dotted 8ths".
   Fraction? grid() {
-    final w = peek;
+    var w = peek;
     if (w == null) return null;
+    final fraction = RegExp(r'^(\d+)/(\d+)s?$').firstMatch(w);
+    if (fraction != null) {
+      final n = int.parse(fraction[1]!);
+      final d = int.parse(fraction[2]!);
+      if (n < 1 || d < 1) return null;
+      i++;
+      return Fraction(n, d);
+    }
+    w = w.replaceFirst(RegExp(r'-notes?$'), '');
     if (w == 'dotted') {
       final save = i++;
       final g = grid();
@@ -487,7 +601,7 @@ class _Parser {
     }
     final next = i + 1 < t.length ? t[i + 1] : null;
     Fraction? base = switch (w) {
-      'whole' || 'wholes' => Fraction(1),
+      'whole' || 'wholes' || '1st' => Fraction(1),
       'half' || 'halves' => Fraction(1, 2),
       'quarter' || 'quarters' || '4th' || '4ths' => Fraction(1, 4),
       '8th' || '8ths' || 'eighth' || 'eighths' => Fraction(1, 8),
@@ -554,6 +668,32 @@ class _Parser {
       int.tryParse(t[k + 2]) != null;
 
   _Pos? position() {
+    final from = i;
+    final pos = _position();
+    if (pos != null && i > from) pos.span = spanOf(from, i);
+    return pos;
+  }
+
+  /// "1/16 after", "an 8th before", "2 16ths after": a signed offset, or null (consuming nothing).
+  Fraction? _offset() {
+    final save = i;
+    try {
+      final d = duration('');
+      if (accept('after') || accept('later')) return d;
+      if (accept('before') || accept('earlier')) return -d;
+    } on SourceError {
+      // Not a duration.
+    }
+    i = save;
+    return null;
+  }
+
+  _Pos? _position() {
+    final offset = _offset();
+    if (offset != null) {
+      final inner = position() ?? fail('expected a position after the offset, like "every bd" or "2" — $positionsHelp');
+      return _Offset(inner, offset);
+    }
     if (peek == 'the') {
       final save = i++;
       final pos = position();
@@ -605,6 +745,11 @@ class _Parser {
       if (count != null && count > 0 && i + 1 < t.length) i++;
       var n = count ?? ordinal() ?? 1;
       if (accept('note') || accept('notes') || accept('hit') || accept('hits')) return _EveryNth(n, null);
+      final instruments = this.instruments();
+      if (instruments != null) {
+        _notesWord();
+        return _InstPos(instruments, n);
+      }
       if (accept('beat') || accept('beats')) {
         return n == 1
             ? _GridPos('every beat', (ts) => _labelPoints(ts, null, null))
@@ -620,16 +765,41 @@ class _Parser {
         n = 1;
         g = grid();
       }
-      if (g == null) fail('expected "every 8th", "every 16th", "every triplet" or "every 3rd note"');
+      if (g == null) {
+        fail(
+          'expected "every 8th", "every 16th", "every triplet", "every 3rd note" or "every sn"',
+          from: start - 1,
+          to: i + 1,
+        );
+      }
       return _EveryNth(n, g);
     }
     final g = grid();
     if (g != null) return _EveryNth(1, g);
+    final inst = instrument();
+    if (inst != null) {
+      _notesWord();
+      return _InstPos({inst});
+    }
     return null;
+  }
+
+  void _notesWord() {
+    for (final w in const ['note', 'notes', 'hit', 'hits', 'stroke', 'strokes']) {
+      if (accept(w)) return;
+    }
   }
 
   _Bars bars() {
     accept('the');
+    if (accept('every')) {
+      final count = int.tryParse(peek ?? '');
+      if (count != null) i++;
+      final n = count ?? ordinal() ?? 1;
+      if (!accept('bar') && !accept('bars')) fail('expected "every 4th bar" or "every other bar"');
+      if (n < 1) fail('bad bar count');
+      return _Bars(const [], 'every', n);
+    }
     if (accept('last')) {
       accept('bar');
       return _Bars(const [], 'last');
@@ -646,7 +816,9 @@ class _Parser {
       accept('bars');
       return _Bars(const [], 'even');
     }
-    if (!accept('bar') && !accept('bars')) fail('expected "bar 2", "bars 1-2", "last bar" or "odd bars" after "in"');
+    if (!accept('bar') && !accept('bars')) {
+      fail('expected "bar 2", "bars 1-2", "last bar", "odd bars" or "every 4th bar" after "in"');
+    }
     final ranges = <(int, int)>[];
     while (!done) {
       if (ranges.isNotEmpty && accept('and')) continue;
@@ -780,6 +952,10 @@ class _Parser {
         return _play();
       case 'sticking' || 'stick':
         return _sticking();
+      case 'crescendo' || 'cresc' || 'decrescendo' || 'decresc' || 'diminuendo' || 'dim':
+        return _hairpin(verb == 'crescendo' || verb == 'cresc');
+      case 'dynamic' || 'dynamics':
+        return _dynamic();
       case 'lead':
         const usage = 'lead left | lead right';
         final left = accept('left') || accept('l');
@@ -831,7 +1007,7 @@ class _Parser {
     final technique = _techniques[verb];
     if (technique != null) return _technique(verb, technique);
     final hint = suggest(verb, _verbs);
-    fail('unknown change "$verb"${hint == null ? '' : ' (did you mean "$hint"?)'}');
+    fail('unknown change "$verb"${hint == null ? '' : ' (did you mean "$hint"?)'}', from: 0);
   }
 
   _Op _time() {
@@ -899,6 +1075,96 @@ class _Parser {
             if (!existing.contains((inst, t))) _styled(Hit(inst, t), style),
         ],
       );
+    });
+  }
+
+  Dynamic? _dynamicMark() {
+    final w = peek;
+    if (w == null) return null;
+    for (final d in Dynamic.values) {
+      if (d.name == w) {
+        i++;
+        return d;
+      }
+    }
+    return null;
+  }
+
+  Dynamic _requireDynamic(String usage) =>
+      _dynamicMark() ?? fail('expected a dynamic: ppp, pp, p, mp, mf, f, ff, fff, sfz — usage: $usage');
+
+  /// The selected notes, preferring the hand voice (so the mark sits by the hands).
+  List<Hit> _marked(Pattern p, VariationContext c, _Selection s) {
+    final r = _Resolver(p, s);
+    final chosen = [
+      for (final h in p.hits)
+        if (r.hit(h)) h,
+    ];
+    final hands = [
+      for (final h in chosen)
+        if (c.voiceOf(h.instrument) == Voice.up) h,
+    ];
+    return hands.isNotEmpty ? hands : chosen;
+  }
+
+  Pattern _mark(Pattern p, Map<Hit, Hit Function(Hit)> changes) =>
+      p.copyWith(hits: [for (final h in p.hits) changes[h]?.call(h) ?? h]);
+
+  _Op _hairpin(bool crescendo) {
+    final usage = '${crescendo ? 'crescendo' : 'decrescendo'} [inst] [where] [from <dynamic>] [to <dynamic>]';
+    final s = selection();
+    Dynamic? from;
+    Dynamic? to;
+    while (!done) {
+      if (accept('from')) {
+        from = _requireDynamic(usage);
+      } else if (accept('to')) {
+        to = _requireDynamic(usage);
+      } else {
+        final more = selection(instruments: false);
+        if (!more.hasWhere) break;
+        s.on.addAll(more.on);
+        s.except.addAll(more.except);
+        s.bars ??= more.bars;
+        s.withInst ??= more.withInst;
+        s.withoutInst ??= more.withoutInst;
+      }
+    }
+    end(usage);
+    return op((p, c) {
+      final notes = _marked(p, c, s);
+      final times = {for (final h in notes) h.time}.toList()..sort();
+      if (times.length < 2) throw _ApplyError('a ${crescendo ? 'crescendo' : 'decrescendo'} needs at least two notes');
+      final first = notes.firstWhere((h) => h.time == times.first);
+      final last = notes.firstWhere((h) => h.time == times.last);
+      return _mark(p, {
+        first: (h) => h.copyWith(
+          hairpin: () => crescendo ? HairpinMark.crescendo : HairpinMark.diminuendo,
+          dynamic: from == null ? null : () => from,
+        ),
+        last: (h) => h.copyWith(hairpin: () => HairpinMark.end, dynamic: to == null ? null : () => to),
+      });
+    });
+  }
+
+  _Op _dynamic() {
+    const usage = 'dynamic <p|mf|f|...> [inst] [where]';
+    final mark = _requireDynamic(usage);
+    final s = selection();
+    end(usage);
+    return op((p, c) {
+      final notes = _marked(p, c, s);
+      if (notes.isEmpty) throw _ApplyError('no notes there to mark');
+      final targets = <Hit>[];
+      if (s.on.isNotEmpty) {
+        final seen = <Fraction>{};
+        for (final h in notes) {
+          if (seen.add(h.time)) targets.add(h);
+        }
+      } else {
+        targets.add(notes.reduce((a, b) => b.time < a.time ? b : a));
+      }
+      return _mark(p, {for (final h in targets) h: (h) => h.copyWith(dynamic: () => mark)});
     });
   }
 

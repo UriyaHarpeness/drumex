@@ -223,6 +223,114 @@ remove bd on 3
     });
   });
 
+  group('positions from other instruments', () {
+    final base = parseTab(rock);
+
+    test('on every snare, an offset after every bass drum', () {
+      expect(times(applyVariation(base, 'add bd on every snare'), Drums.bass), ['0', '1/4', '1/2', '3/4']);
+      expect(times(applyVariation(base, 'add sn 1/16 after every bd'), Drums.snare), [
+        '1/16',
+        '1/4',
+        '9/16',
+        '3/4',
+        '13/16',
+      ]);
+      expect(times(applyVariation(base, 'add sn an 8th before 3'), Drums.snare), ['1/4', '3/8', '3/4']);
+      expect(times(applyVariation(base, 'add cr on every other bd'), Drums.crash), ['0', '3/4']);
+      final accented = applyVariation(base, 'accent hh on every sn');
+      expect(
+        [
+          for (final h in accented.hits)
+            if (h.articulations.isNotEmpty) h.time.toString(),
+        ],
+        ['1/4', '3/4'],
+      );
+    });
+
+    test('offsets wrap around the pattern', () {
+      expect(times(applyVariation(base, 'add hf a 16th before every bd'), Drums.hihatFoot), ['7/16', '11/16', '15/16']);
+    });
+  });
+
+  group('grids and bars', () {
+    final base = parseTab(rock);
+
+    test('fractions and note names are grids', () {
+      for (final g in ['1/4', 'quarter-notes', '4ths']) {
+        expect(times(applyVariation(base, 'add cr on every $g'), Drums.crash), hasLength(4), reason: g);
+      }
+      expect(times(applyVariation(base, 'add cr on every 1/2'), Drums.crash), ['0', '1/2']);
+      expect(times(applyVariation(base, 'add cr on every half-note'), Drums.crash), ['0', '1/2']);
+      expect(
+        times(applyVariation(base, 'fill 1/16 with ghost sn'), Drums.snare),
+        times(applyVariation(base, 'fill 16ths with ghost sn'), Drums.snare),
+      );
+      expect(times(applyVariation(base, 'add cr on every 3rd triplet'), Drums.crash), ['0', '1/4', '1/2', '3/4']);
+    });
+
+    test('every nth bar', () {
+      final four = applyVariation(base, 'repeat 4');
+      expect(times(applyVariation(four, 'add cr on 1 in every 4th bar'), Drums.crash), ['3']);
+      expect(times(applyVariation(four, 'add cr on 1 in every other bar'), Drums.crash), ['1', '3']);
+    });
+  });
+
+  group('dynamics', () {
+    final base = parseTab(rock).repeated(2);
+
+    test('a crescendo runs from the first to the last selected note', () {
+      final p = applyVariation(base, 'crescendo in bar 2 from p to f');
+      final marked = [
+        for (final h in p.hits)
+          if (h.hairpin != null || h.dynamic != null) (h.time.toString(), h.hairpin, h.dynamic),
+      ];
+      expect(marked, [('1', HairpinMark.crescendo, Dynamic.p), ('15/8', HairpinMark.end, Dynamic.f)]);
+      final score = p.toScore();
+      expect(score.measures[1].up.whereType<NoteEvent>().first.hairpin, HairpinMark.crescendo);
+    });
+
+    test('a dynamic goes on the first note, or on every "on" position', () {
+      final first = applyVariation(base, 'dynamic mf in bar 2');
+      expect(
+        [
+          for (final h in first.hits)
+            if (h.dynamic != null) h.time.toString(),
+        ],
+        ['1'],
+      );
+      final each = applyVariation(base, 'dynamic sfz sn on 2');
+      expect(
+        [
+          for (final h in each.hits)
+            if (h.dynamic != null) h.time.toString(),
+        ],
+        ['1/4', '5/4'],
+      );
+    });
+  });
+
+  group('errors point at the words', () {
+    SourceError error(String source) {
+      try {
+        applyVariation(parseTab(rock), source);
+      } on SourceError catch (e) {
+        return e;
+      }
+      fail('no error for "$source"');
+    }
+
+    test('unknown words, extra words and bad positions', () {
+      var e = error('add snair on 1');
+      expect((e.column, e.length), (5, 5));
+      e = error('accent hh on 1 please');
+      expect((e.column, e.length), (16, 6));
+      e = error('  add sn on 9');
+      expect((e.column, e.length), (13, 1));
+      e = error('tempo 80\nflamm sn');
+      expect((e.line, e.column, e.length), (2, 1, 5));
+    });
+  });
+
   group('pages of numbered items', () {
     final library = Library.parse({
       'page.yaml': '''

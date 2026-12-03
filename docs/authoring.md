@@ -209,18 +209,33 @@ errors while you type.
 | `lead left` | swaps R and L |
 | `repeat <n>` / `bars <a>-<b>` | `repeat 2`, `bars 1-2` |
 | `use <part>` / `layer <part>` / `then <part>` | `use threes-2`, `layer bd-quarters` |
+| `crescendo` / `decrescendo [inst] [where] [from <dyn>] [to <dyn>]` | `crescendo from p to f in bar 2` |
+| `dynamic <dyn> [inst] [where]` | `dynamic mf`, `dynamic ff on 1 in bar 4` |
 
 **Positions**: `1`, `2 and 4`, `1&`, `3e`, `4a`, `&` (every "and"), `e`, `a`, `trip`, `let`,
-`beats`, `offbeats`, `backbeats`, `every 8th` (or just `8ths`), `every 16th` (`16ths`),
-`every triplet` (`triplets`), `every 3rd note`, `every 3rd 16th`, `every other 8th`, `everywhere`. In compound beats `&` and `a` are the second
+`the and of 2`, `the e of 3`, `beats`, `offbeats`, `backbeats`, `every 8th` (or just `8ths`),
+`every 16th` (`16ths`), `every 3rd 32nd`, `every triplet` (`triplets`), `every 3rd note`,
+`every other 8th`, `every dotted 8th`, `everywhere`. In compound beats `&` and `a` are the second
 and third 8th.
 
+Positions can also follow another instrument: `add bd on every sn`, `accent every other hh`,
+`add crash on sn in bar 1`. Any position can be moved by a duration: `add sn 1/16 after every bd`,
+`add hf an 8th before 3`. A position moved past the end of
+the pattern wraps around to its start.
+
 **Where**: `on <positions>`, `except <positions>`, `in bar 2`, `in bars 1-2`, `in last bar`,
-`in odd bars`, `with <inst>` (only where it also plays), `without <inst>`.
+`in odd bars`, `in every 4th bar`, `in every other bar`, `in every 2 bars`, `with <inst>` (only where
+it also plays), `without <inst>`.
 
-**Durations**: `16th`, `8th`, `quarter`, `triplet`, `16th triplet`, `beat`, `1/8`, `2 16ths`.
+**Durations**: `16th`, `8th`, `quarter`, `half`, `1/4`, `1/2`, `quarter-note`, `dotted 8th`,
+`triplet`, `16th triplet`, `beat`, `1/8`, `2 16ths`.
 
-**Grids**: `8ths`, `16ths`, `32nds`, `triplets`, `16th triplets`/`sextuplets`, `quintuplets`, `septuplets`.
+**Grids**: `8ths`, `16ths`, `32nds` (`32ths`), `64ths`, `1/16`, `16th-notes`, `triplets`,
+`16th triplets`/`sextuplets`, `quintuplets`, `septuplets`.
+
+**Dynamics**: `ppp` to `fff`, `sfz`. A crescendo marks the first and last selected notes.
+
+Errors point at the words that are wrong: in `add snair on 2` only `snair` is underlined.
 
 ### Changing the meter
 

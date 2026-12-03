@@ -10,9 +10,12 @@ class SourceError implements Exception {
   final int line;
   final int? column;
 
-  const SourceError(this.message, {required this.line, this.column});
+  /// How many characters from [column] the problem covers.
+  final int? length;
 
-  SourceError shifted(int lines) => SourceError(message, line: line + lines, column: column);
+  const SourceError(this.message, {required this.line, this.column, this.length});
+
+  SourceError shifted(int lines) => SourceError(message, line: line + lines, column: column, length: length);
 
   @override
   String toString() => 'line $line${column == null ? '' : ':$column'}: $message';

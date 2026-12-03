@@ -13,6 +13,10 @@ class Hit {
   final bool buzz;
   final String? sticking;
 
+  /// A dynamic mark (p, mf, ...) and hairpin start or end written at this note.
+  final Dynamic? dynamic;
+  final HairpinMark? hairpin;
+
   const Hit(
     this.instrument,
     this.time, {
@@ -21,6 +25,8 @@ class Hit {
     this.grace,
     this.buzz = false,
     this.sticking,
+    this.dynamic,
+    this.hairpin,
   });
 
   Hit copyWith({
@@ -31,6 +37,8 @@ class Hit {
     Grace? Function()? grace,
     bool? buzz,
     String? Function()? sticking,
+    Dynamic? Function()? dynamic,
+    HairpinMark? Function()? hairpin,
   }) => Hit(
     instrument ?? this.instrument,
     time ?? this.time,
@@ -39,6 +47,8 @@ class Hit {
     grace: grace != null ? grace() : this.grace,
     buzz: buzz ?? this.buzz,
     sticking: sticking != null ? sticking() : this.sticking,
+    dynamic: dynamic != null ? dynamic() : this.dynamic,
+    hairpin: hairpin != null ? hairpin() : this.hairpin,
   );
 
   Hit at(Fraction t) => copyWith(time: t);
@@ -367,6 +377,8 @@ NoteEvent _event(List<Hit> chord, Fraction duration) {
   final grace = chord.map((h) => h.grace).firstWhere((g) => g != null, orElse: () => null);
   final graceInstrument = chord.firstWhere((h) => h.grace != null, orElse: () => chord.first).instrument;
   final sticking = chord.map((h) => h.sticking).firstWhere((s) => s != null, orElse: () => null);
+  final dynamic = chord.map((h) => h.dynamic).firstWhere((d) => d != null, orElse: () => null);
+  final hairpin = chord.map((h) => h.hairpin).firstWhere((m) => m != null, orElse: () => null);
   return NoteEvent(
     [for (final h in chord) Note(h.instrument, modifiers: h.modifiers)],
     duration,
@@ -379,6 +391,8 @@ NoteEvent _event(List<Hit> chord, Fraction duration) {
       null => null,
     },
     sticking: sticking == null ? const [] : [sticking],
+    dynamic: dynamic,
+    hairpin: hairpin,
   );
 }
 

@@ -1,0 +1,32 @@
+import 'package:drumx/library/tab.dart';
+import 'package:drumx/library/variation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('doc examples', () async {
+    final base = parseTab('hh | xxxxxxxx |\nsn | ..x...x. |\nbd | x...x.x. |\n');
+    for (final v in [
+      'add bd on every sn',
+      'accent every other hh',
+      'add crash on sn in bar 1',
+      'add sn 1/16 after every bd',
+      'add hf an 8th before 3',
+      'shift bd by half',
+      'shift bd by 1/2',
+      'shift bd by quarter-note',
+      'shift bd by dotted 8th',
+      'fill 16th-notes with ghost sn',
+      'fill 64ths with ghost sn',
+      'accent every dotted 8th',
+      'accent the and of 2',
+      'crescendo from p to f in bar 2',
+      'dynamic ff on 1 in bar 4',
+      'dynamic sfz',
+      'accent hh in every 4th bar',
+      'accent hh in every other bar',
+      'accent hh in every 2 bars',
+    ]) {
+      expect(() => applyVariation(base, 'repeat 4\n$v'), returnsNormally, reason: v);
+    }
+  });
+}

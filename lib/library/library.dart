@@ -17,7 +17,11 @@ class LibraryIssue implements Exception {
   /// What was being built, like "Grooves › Rock beat › In 6/8".
   final String? where;
 
-  const LibraryIssue(this.file, this.line, this.message, {this.where});
+  /// 1-based column and length within [line], when known.
+  final int? column;
+  final int? length;
+
+  const LibraryIssue(this.file, this.line, this.message, {this.where, this.column, this.length});
 
   @override
   String toString() => '$file${line == null ? '' : ':$line'}: ${where == null ? '' : '$where: '}$message';
@@ -181,6 +185,8 @@ class Exercise {
           v.name == 'Custom' ? e.line : v.line + e.line - 1,
           e.message,
           where: '$title › ${v.name}',
+          column: e.column,
+          length: e.length,
         );
       }
     }
