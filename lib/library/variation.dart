@@ -87,7 +87,7 @@ const variationReference = <VariationHelp>[
   ),
   (syntax: 'swap <inst> and <inst>', example: 'swap sn and bd', meaning: 'Exchange two instruments.'),
   (
-    syntax: 'add <inst> on <positions> [in <bars>]',
+    syntax: 'add [buzz|flam|ghost|accented|...] <inst> on <positions> [in <bars>]',
     example: 'add hf on 2 and 4',
     meaning: 'Add notes. "add crash with bd in bar 1" adds them where the bass drum plays.',
   ),
@@ -125,7 +125,7 @@ const variationReference = <VariationHelp>[
     meaning: 'Write a dynamic on the first selected note, or on every "on" position.',
   ),
   (
-    syntax: 'fill <grid> with [ghost|accented] <inst> [where]',
+    syntax: 'fill <grid> with [ghost|accented|buzz|...] <inst> [where]',
     example: 'fill 16ths with ghost sn',
     meaning: 'Put a note on every empty slot of the grid (empty in that hand or foot voice).',
   ),
@@ -1168,24 +1168,32 @@ class _Parser {
     });
   }
 
-  /// "ghost" / "accented" before an instrument.
-  String? _style() {
-    for (final w in const ['ghost', 'ghosted', 'accent', 'accented', 'open', 'flam', 'flammed']) {
-      if (accept(w)) return w;
+  /// Techniques before an instrument: "ghost", "accented buzz", "flam".
+  List<String> _style() {
+    final styles = <String>[];
+    while (!done) {
+      final style = _styleWords[peek!];
+      if (style == null) break;
+      final at = i;
+      final asInstrument = instrument();
+      i = at + 1;
+      if (asInstrument != null && _styleWords[peek ?? ''] == null) {
+        final next = instrument();
+        i = at + 1;
+        if (next == null) {
+          i = at;
+          break;
+        }
+      }
+      styles.add(style);
     }
-    return null;
+    return styles;
   }
 
-  Hit _styled(Hit h, String? style) => switch (style) {
-    'ghost' || 'ghosted' => h.copyWith(modifiers: {...h.modifiers, NoteModifier.ghost}),
-    'accent' || 'accented' => h.copyWith(articulations: {...h.articulations, Articulation.accent}),
-    'open' => h.copyWith(modifiers: {...h.modifiers, NoteModifier.open}),
-    'flam' || 'flammed' => h.copyWith(grace: () => Grace.flam),
-    _ => h,
-  };
+  Hit _styled(Hit h, List<String> styles) => styles.fold(h, (h, s) => _techniques[s]!(h));
 
   _Op _fill() {
-    const usage = 'fill <grid> with [ghost|accented] <inst> [on/in ...]';
+    const usage = 'fill <grid> with [ghost|accented|buzz|...] <inst> [on/in ...]';
     accept('every');
     accept('empty');
     final unit = grid() ?? fail('missing grid like 16ths or triplets — usage: $usage');
@@ -1381,6 +1389,19 @@ final Map<String, Hit Function(Hit)> _techniques = {
   'ruff': (h) => h.copyWith(grace: () => Grace.ruff),
   'buzz': (h) => h.copyWith(buzz: true),
   'plain': (h) => Hit(h.instrument, h.time, sticking: h.sticking),
+};
+
+final Map<String, String> _styleWords = {
+  for (final k in _techniques.keys)
+    if (!const {'plain', 'unaccent', 'unghost'}.contains(k)) k: k,
+  for (final e in _verbAliases.entries)
+    if (_techniques.containsKey(e.value) && !const {'plain'}.contains(e.value)) e.key: e.value,
+  'ghosted': 'ghost',
+  'accented': 'accent',
+  'flammed': 'flam',
+  'dragged': 'drag',
+  'buzzed': 'buzz',
+  'opened': 'open',
 };
 
 const _verbAliases = {

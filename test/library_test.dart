@@ -396,4 +396,13 @@ homework:
     expect(issues, isEmpty, reason: issues.join('\n'));
     expect(library.exercises.length, greaterThan(10));
   });
+
+  test('add and fill take any technique', () {
+    final sn = parseTab('sn | ........ |');
+    final p = applyVariation(sn, 'add buzz snare on 2 and 4');
+    expect(p.hits.map((h) => (h.time, h.buzz)), [(Fraction(1, 4), true), (Fraction(3, 4), true)]);
+    final f = applyVariation(sn, 'add accented flam sn on 1').hits.single;
+    expect(f.grace, Grace.flam);
+    expect(f.articulations, {Articulation.accent});
+  });
 }

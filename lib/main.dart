@@ -50,6 +50,7 @@ class _DrumxAppState extends State<DrumxApp> {
       listenable: _settings,
       builder: (context, _) => MaterialApp(
         title: 'DrumX',
+        debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light),
         darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
         themeMode: _settings.themeMode,

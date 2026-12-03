@@ -193,14 +193,14 @@ errors while you type.
 | `swing [16ths]` / `straight` | `swing` |
 | `replace <inst> with <inst> [where]` | `replace hh with ride on beats` |
 | `swap <inst> and <inst>` | `swap sn and bd` |
-| `add [ghost/accented] <inst> on <positions> [in <bars>]` | `add hf on 2 and 4`, `add crash with bd on 1 in bar 1` |
+| `add [techniques] <inst> on <positions> [in <bars>]` | `add hf on 2 and 4`, `add buzz sn on 2 and 4`, `add accented flam sn on 4`, `add crash with bd on 1 in bar 1` |
 | `remove [inst] [where]` | `remove sn except on 2 and 4` |
 | `keep only <insts>` | `keep only hh, sn` |
 | `accent` / `ghost` / `unaccent [inst] [where]` | `accent every 3rd note` |
 | `open` / `close` / `half-open [inst] [where]` | `open hh on 4&` |
 | `flam` `drag` `ruff` `buzz` `rimshot` `cross-stick` `bell` `choke` | `flam sn on 2 and 4` |
 | `plain [inst] [where]` | removes accents, ghosts and techniques |
-| `fill <grid> with [ghost] <inst> [where]` | `fill 16ths with ghost sn` |
+| `fill <grid> with [techniques] <inst> [where]` | `fill 16ths with ghost sn` |
 | `double <inst> [by <duration>]` | `double bd by 16th` |
 | `shift [inst] by <duration> [earlier]` | `shift bd by 16th` |
 | `half time` / `double time` | |
