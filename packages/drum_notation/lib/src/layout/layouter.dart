@@ -89,7 +89,7 @@ class _Column {
 class _MeasurePlan {
   final NormalizedMeasure nm;
   final Measure source;
-  final bool showTimeSig;
+  bool showTimeSig;
   final Map<Voice, List<BeamGroup>> beams = {};
   final Map<NItem, BeamGroup> beamOf = {};
   final List<_Column> columns = [];
@@ -177,11 +177,47 @@ class _Layout {
 
     final pad = style.padding;
     final available = math.max(width - pad.horizontal, 20 * sp);
-    final header = _headerWidth();
+    var header = _headerWidth();
+
+    // Even bars: the opening time signature moves into a margin that every line keeps, so the
+    // first bar is as wide as the others and barlines line up.
+    TimeSignature? headerTimeSig;
+    double headerTimeSigWidth = 0;
+    double? evenWidth;
+    final even = style.evenMeasures && plans.isNotEmpty;
+    if (even && plans.first.showTimeSig) {
+      final first = plans.first;
+      headerTimeSig = first.nm.timeSignature;
+      headerTimeSigWidth = first.timeSigWidth;
+      header += (1.0 + first.timeSigWidth + 0.2) * sp;
+      first.showTimeSig = false;
+      first.leading = 1.0;
+    }
 
     // Break into systems.
     final systems = <List<_MeasurePlan>>[];
-    if (mode == NotationLayoutMode.continuous) {
+    if (even) {
+      final slot = plans.map((p) => _measureWidth(p, 1) * sp).reduce(math.max);
+      var n = plans.length;
+      if (mode != NotationLayoutMode.continuous) {
+        final room = available - header;
+        final fit = math.max(1, (room / slot).floor());
+        final cap = math.min(fit, style.maxMeasuresPerSystem ?? fit);
+        final want = style.measuresPerSystem;
+        if (want > 0) {
+          // Keep phrases whole: 4 per line falls back to 2, 6 to 3.
+          n = want <= cap ? want : [for (var d = cap; d >= 1; d--) d].firstWhere((d) => want % d == 0);
+        } else {
+          n = plans.length <= cap ? plans.length : _evenCount(cap);
+        }
+        evenWidth = math.max(slot, room / n);
+      } else {
+        evenWidth = slot;
+      }
+      for (var i = 0; i < plans.length; i += n) {
+        systems.add(plans.sublist(i, math.min(i + n, plans.length)));
+      }
+    } else if (mode == NotationLayoutMode.continuous) {
       systems.add(plans);
     } else {
       var current = <_MeasurePlan>[];
@@ -211,7 +247,7 @@ class _Layout {
       final ms = systems[s];
       final natural = header + ms.fold<double>(0, (a, p) => a + _measureWidth(p, 1) * sp);
       double f = 1;
-      if (mode == NotationLayoutMode.page && natural < available) {
+      if (evenWidth == null && mode == NotationLayoutMode.page && natural < available) {
         final full = _solveStretch(ms, available - header);
         final isLast = s == systems.length - 1;
         if (!isLast || style.justifyLastSystem || natural / available >= style.justifyLastSystemRatio) {
@@ -245,7 +281,8 @@ class _Layout {
           p,
           box,
           x,
-          f,
+          evenWidth == null ? f : _solveStretch([p], evenWidth),
+          width: evenWidth,
           isFirstInSystem: p == ms.first,
           isLastMeasure: p.nm.index == plans.length - 1,
         );
@@ -254,6 +291,9 @@ class _Layout {
       final x1 = x;
       _drawStaff(x0, x1);
       _drawClef(x0);
+      if (s == 0 && headerTimeSig != null) {
+        _drawTimeSig(headerTimeSig, x0 + _headerWidth() + 1.0 * sp, headerTimeSigWidth);
+      }
       if (style.showMeasureNumbers && s > 0 && ms.first.source.label == null) {
         _textAt('${ms.first.nm.index + 1}', x0, -1.0 * sp, _measureNumberStyle, baselineAt: true);
       }
@@ -300,6 +340,10 @@ class _Layout {
     }
     return r;
   }
+
+  /// The bar count per line when it is not given: a count that keeps phrases of 2, 4 or 8 bars
+  /// together where possible.
+  static int _evenCount(int cap) => const [16, 12, 8, 6, 4, 3, 2, 1].firstWhere((n) => n <= cap);
 
   double _headerWidth() => (0.6 + Glyphs.unpitchedPercussionClef1.width + 0.4) * sp;
 
@@ -673,13 +717,19 @@ class _Layout {
       final wb = r < b.stickingWidths.length ? b.stickingWidths[r] : 0.0;
       min = math.max(min, (wa + wb) / 2 + 0.4);
     }
-    return math.max(min, _ideal(b.local - a.local) * f * style.spacing);
+    return math.max(min, _space(b.local - a.local) * f * style.spacing);
   }
+
+  /// Ideal distance for a duration: grows slower than the duration, unless spacing is
+  /// proportional.
+  double _space(Fraction d) => style.proportionalSpacing ? 1.5 * d.toDouble() * 16 : _ideal(d);
 
   double _tail(_MeasurePlan p, double f) {
     final last = p.columns.last;
     final d = p.nm.length - last.local;
-    return math.max(last.rightExt + 1.0, math.max(last.countWidth / 2 + 0.6, _ideal(d) * f * style.spacing * 0.9));
+    // Proportional: the next bar's leading space counts toward the time after the last note.
+    final ideal = style.proportionalSpacing ? _space(d) * f * style.spacing - 1.0 : _ideal(d) * f * style.spacing * 0.9;
+    return math.max(last.rightExt + 1.0, math.max(last.countWidth / 2 + 0.6, ideal));
   }
 
   // ---------------------------------------------------------------------------------------
@@ -782,6 +832,7 @@ class _Layout {
     MeasureBox box,
     double x,
     double f, {
+    double? width,
     required bool isFirstInSystem,
     required bool isLastMeasure,
   }) {
@@ -805,6 +856,7 @@ class _Layout {
       end = colX + _tail(p, f) * sp;
       end = math.max(end, x + _measureWidth(p, f) * sp);
     }
+    if (width != null) end = x + width;
     box.x1 = end;
 
     for (final c in cols) {

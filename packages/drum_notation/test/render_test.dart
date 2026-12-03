@@ -172,4 +172,66 @@ void main() {
     await tester.pump();
     expect(controller.position, greaterThan(0));
   });
+
+  group('even bars', () {
+    Score long() => Score(
+      title: 'Even',
+      measures: [
+        for (var k = 0; k < 4; k++) ...[...rockBeat().measures, ...funkGroove().measures],
+      ],
+    );
+    final even = testStyle.copyWith(evenMeasures: true);
+
+    void expectAligned(NotationLayout layout, {int? perLine}) {
+      final systems = layout.systems;
+      final counts = [for (final s in systems) s.measures.length];
+      final n = perLine ?? counts.first;
+      for (var i = 0; i + 1 < counts.length; i++) {
+        expect(counts[i], n, reason: 'line ${i + 1} of $counts');
+      }
+      expect(counts.last, lessThanOrEqualTo(n));
+      final width = systems.first.measures.first.x1 - systems.first.measures.first.x0;
+      for (final s in systems) {
+        for (var k = 0; k < s.measures.length; k++) {
+          final m = s.measures[k];
+          expect(m.x1 - m.x0, closeTo(width, 0.01), reason: 'bar ${m.index + 1}');
+          expect(m.x0, closeTo(systems.first.measures[k].x0, 0.01), reason: 'bar ${m.index + 1} lines up');
+          for (var c = 0; c + 1 < m.columns.length; c++) {
+            expect(m.columns[c + 1].x, greaterThan(m.columns[c].x));
+          }
+        }
+      }
+    }
+
+    test('every bar has the same width and barlines line up', () {
+      final layout = NotationLayouter(long(), even).layout(width: 900);
+      expect(layout.systems.length, greaterThan(1));
+      expectAligned(layout);
+    });
+
+    test('a fixed number of bars per line, falling back evenly when it does not fit', () {
+      expectAligned(NotationLayouter(long(), even.copyWith(measuresPerSystem: 4)).layout(width: 2000), perLine: 4);
+      final narrow = NotationLayouter(long(), even.copyWith(measuresPerSystem: 4)).layout(width: 500);
+      expect(narrow.systems.first.measures.length, anyOf(2, 1));
+      expectAligned(narrow);
+    });
+
+    test('a short piece fills the line', () {
+      final layout = NotationLayouter(rockBeat(), even).layout(width: 900);
+      expect(layout.systems, hasLength(1));
+      expect(layout.systems.single.rect.right, closeTo(900 - testStyle.padding.right, 1));
+    });
+
+    test('proportional spacing puts notes at distances proportional to time', () {
+      final style = even.copyWith(measuresPerSystem: 2, proportionalSpacing: true);
+      final layout = NotationLayouter(long(), style).layout(width: 1600);
+      final m = layout.systems.first.measures.first;
+      final cols = m.columns;
+      final speed = (cols.last.x - cols.first.x) / (cols.last.time - cols.first.time).toDouble();
+      for (var c = 0; c + 1 < cols.length; c++) {
+        final v = (cols[c + 1].x - cols[c].x) / (cols[c + 1].time - cols[c].time).toDouble();
+        expect(v, closeTo(speed, speed * 0.02), reason: 'column $c');
+      }
+    });
+  });
 }

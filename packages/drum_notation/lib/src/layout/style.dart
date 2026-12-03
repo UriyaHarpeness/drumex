@@ -110,6 +110,20 @@ class NotationStyle {
   /// Maximum number of bars per system in page mode.
   final int? maxMeasuresPerSystem;
 
+  /// Give every bar the same width (in page mode, the same number of bars on every line), so
+  /// barlines line up from line to line. The opening clef and time signature get a margin of
+  /// their own on every line.
+  final bool evenMeasures;
+
+  /// With [evenMeasures], the number of bars on each line; 0 picks the most that fit. When the
+  /// requested number does not fit, every line gets the largest smaller number that divides it
+  /// (4 falls back to 2), so phrases stay whole.
+  final int measuresPerSystem;
+
+  /// Space notes by their duration alone (twice the time, twice the distance), so a cursor moves
+  /// at an even speed. Notes still keep the room they need to not collide.
+  final bool proportionalSpacing;
+
   /// Always stretch the last system to the full width.
   final bool justifyLastSystem;
 
@@ -145,6 +159,9 @@ class NotationStyle {
     this.spacing = 1.0,
     this.systemGap = 3,
     this.maxMeasuresPerSystem,
+    this.evenMeasures = false,
+    this.measuresPerSystem = 0,
+    this.proportionalSpacing = false,
     this.justifyLastSystem = false,
     this.justifyLastSystemRatio = 0.7,
     this.padding = const EdgeInsets.all(16),
@@ -185,6 +202,9 @@ class NotationStyle {
     double? spacing,
     double? systemGap,
     int? maxMeasuresPerSystem,
+    bool? evenMeasures,
+    int? measuresPerSystem,
+    bool? proportionalSpacing,
     bool? justifyLastSystem,
     double? justifyLastSystemRatio,
     EdgeInsets? padding,
@@ -214,6 +234,9 @@ class NotationStyle {
     spacing: spacing ?? this.spacing,
     systemGap: systemGap ?? this.systemGap,
     maxMeasuresPerSystem: maxMeasuresPerSystem ?? this.maxMeasuresPerSystem,
+    evenMeasures: evenMeasures ?? this.evenMeasures,
+    measuresPerSystem: measuresPerSystem ?? this.measuresPerSystem,
+    proportionalSpacing: proportionalSpacing ?? this.proportionalSpacing,
     justifyLastSystem: justifyLastSystem ?? this.justifyLastSystem,
     justifyLastSystemRatio: justifyLastSystemRatio ?? this.justifyLastSystemRatio,
     padding: padding ?? this.padding,
