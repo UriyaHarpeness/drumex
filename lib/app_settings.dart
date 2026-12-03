@@ -2,6 +2,8 @@ import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'library/library.dart';
+
 /// App-wide preferences: theme, how notation is shown, click timing. Saved between runs.
 class AppSettings extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
@@ -11,6 +13,11 @@ class AppSettings extends ChangeNotifier {
   CursorMode _cursor = CursorMode.stepped;
   NotationLayoutMode _layout = NotationLayoutMode.page;
   int _syncOffsetMs = 0;
+
+  // Bar layout; null follows each exercise's suggestion.
+  bool? _evenBars;
+  int? _barsPerLine;
+  bool? _proportional;
   SharedPreferences? _prefs;
 
   ThemeMode get themeMode => _themeMode;
@@ -20,6 +27,21 @@ class AppSettings extends ChangeNotifier {
   CursorMode get cursor => _cursor;
   NotationLayoutMode get layout => _layout;
   int get syncOffsetMs => _syncOffsetMs;
+
+  /// Whether any bar layout option overrides the exercises' suggestions.
+  bool get overridesBarLayout => _evenBars != null || _barsPerLine != null || _proportional != null;
+
+  /// The bar layout in effect for an exercise suggesting [hint].
+  BarLayout barLayout(BarLayout? hint) => BarLayout(
+    even: _evenBars ?? hint?.even ?? false,
+    perLine: _barsPerLine ?? hint?.perLine ?? 0,
+    proportional: _proportional ?? hint?.proportional ?? false,
+  );
+
+  set evenBars(bool v) => _update(() => _evenBars = v);
+  set barsPerLine(int v) => _update(() => _barsPerLine = v);
+  set proportional(bool v) => _update(() => _proportional = v);
+  void followExerciseLayout() => _update(() => _evenBars = _barsPerLine = _proportional = null);
 
   set themeMode(ThemeMode v) => _update(() => _themeMode = v);
   set counts(bool v) => _update(() => _counts = v);
@@ -36,12 +58,18 @@ class AppSettings extends ChangeNotifier {
     ThemeMode.dark => ThemeMode.system,
   };
 
-  NotationStyle notationStyle(Brightness brightness) => NotationStyle(
-    showCounts: _counts,
-    showSticking: _sticking,
-    showLegend: _legend,
-    cursorMode: _cursor,
-  ).withColors(NotationColors.of(brightness));
+  NotationStyle notationStyle(Brightness brightness, {BarLayout? hint}) {
+    final bars = barLayout(hint);
+    return NotationStyle(
+      showCounts: _counts,
+      showSticking: _sticking,
+      showLegend: _legend,
+      cursorMode: _cursor,
+      evenMeasures: bars.even,
+      measuresPerSystem: bars.perLine,
+      proportionalSpacing: bars.proportional,
+    ).withColors(NotationColors.of(brightness));
+  }
 
   Future<void> load() async {
     try {
@@ -55,6 +83,9 @@ class AppSettings extends ChangeNotifier {
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
+      _evenBars = p.getBool('evenBars');
+      _barsPerLine = p.getInt('barsPerLine');
+      _proportional = p.getBool('proportional');
       notifyListeners();
     } catch (e) {
       debugPrint('Settings not loaded: $e');
@@ -73,6 +104,10 @@ class AppSettings extends ChangeNotifier {
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);
     p.setInt('syncOffsetMs', _syncOffsetMs);
+    void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);
+    put('evenBars', _evenBars, p.setBool);
+    put('barsPerLine', _barsPerLine, p.setInt);
+    put('proportional', _proportional, p.setBool);
   }
 }
 

@@ -443,4 +443,41 @@ homework:
       expect(() => applyVariation(two, 'add bd on every 5/16 at 6/16'), throwsA(isA<SourceError>()));
     });
   });
+
+  group('bar layout hints', () {
+    Exercise one(String layout) {
+      final lib = Library.parse({
+        'x.yaml': 'collection: X\nexercises:\n  - id: a\n    title: A\n    tab: "sn | x... |"\n    layout:\n$layout',
+      });
+      expect(lib.issues, isEmpty);
+      return lib.collections.firstWhere((c) => c.id == 'x').exercises.single;
+    }
+
+    test('bars-per-line implies even bars', () {
+      final l = one('      bars-per-line: 4\n').layout!;
+      expect((l.even, l.perLine, l.proportional), (true, 4, false));
+    });
+
+    test('even bars and proportional spacing', () {
+      final l = one('      even-bars: true\n      proportional: true\n').layout!;
+      expect((l.even, l.perLine, l.proportional), (true, 0, true));
+    });
+
+    test('bad options are reported', () {
+      final lib = Library.parse({
+        'x.yaml':
+            'collection: X\nexercises:\n  - id: a\n    title: A\n    tab: "sn | x... |"\n    layout:\n      bars: 4\n',
+      });
+      expect(lib.issues.single.message, contains('unknown layout option "bars"'));
+    });
+
+    test('the syncopation page suggests four bars per line', () {
+      final lib = Library.parse({'reading.yaml': File('assets/library/reading.yaml').readAsStringSync()});
+      final e = lib.collections
+          .firstWhere((c) => c.id == 'reading')
+          .exercises
+          .firstWhere((e) => e.id == 'syncopation-16ths');
+      expect(e.layout?.perLine, 4);
+    });
+  });
 }

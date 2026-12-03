@@ -71,6 +71,20 @@ class ExerciseItem {
   String get label => title == null ? 'No. $number' : 'No. $number: $title';
 }
 
+/// How an exercise suggests laying out its bars; the display settings can override it.
+class BarLayout {
+  /// Every bar the same width, barlines lined up from line to line.
+  final bool even;
+
+  /// Bars on each line (with [even]); 0 fits as many as possible.
+  final int perLine;
+
+  /// Space notes by duration alone.
+  final bool proportional;
+
+  const BarLayout({this.even = false, this.perLine = 0, this.proportional = false});
+}
+
 class Exercise {
   final Collection collection;
   final String id;
@@ -99,6 +113,9 @@ class Exercise {
   /// A fixed score (built-in showcase); variations don't apply to these.
   final Score Function()? score;
 
+  /// The author's suggested bar layout, if any.
+  final BarLayout? layout;
+
   Exercise({
     required this.collection,
     required this.id,
@@ -115,6 +132,7 @@ class Exercise {
     this.over,
     this.overLine = 1,
     this.score,
+    this.layout,
   });
 
   String get fullId => '${collection.id}/$id';
@@ -528,6 +546,36 @@ class Library {
       items: items,
       over: over,
       overLine: overLine,
+      layout: _layout(node.nodes['layout'], file),
+    );
+  }
+
+  /// `layout: {bars-per-line: 4}`; a bar count implies even bars.
+  BarLayout? _layout(YamlNode? node, String file) {
+    if (node == null) return null;
+    if (node is! YamlMap) {
+      throw LibraryIssue(file, _line(node), 'layout must be a map like "bars-per-line: 4"');
+    }
+    const keys = {'even-bars', 'bars-per-line', 'proportional'};
+    for (final k in node.nodes.keys) {
+      if (!keys.contains((k as YamlNode).value)) {
+        throw LibraryIssue(file, _line(k), 'unknown layout option "${k.value}" (use ${keys.join(', ')})');
+      }
+    }
+    bool flag(String key) {
+      final v = node[key];
+      if (v != null && v is! bool) throw LibraryIssue(file, _line(node.nodes[key]!), '$key must be true or false');
+      return v as bool? ?? false;
+    }
+
+    final perLine = node['bars-per-line'];
+    if (perLine != null && (perLine is! int || perLine < 1 || perLine > 16)) {
+      throw LibraryIssue(file, _line(node.nodes['bars-per-line']!), 'bars-per-line must be a number from 1 to 16');
+    }
+    return BarLayout(
+      even: flag('even-bars') || perLine != null,
+      perLine: perLine as int? ?? 0,
+      proportional: flag('proportional'),
     );
   }
 

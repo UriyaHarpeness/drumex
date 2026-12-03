@@ -300,7 +300,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final settings = AppScope.of(context);
     final brightness = Theme.of(context).brightness;
-    final style = settings.notationStyle(brightness);
+    final style = settings.notationStyle(brightness, hint: _exercise.layout);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     final notation = ColoredBox(
       color: style.backgroundColor!,
@@ -353,7 +353,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               onPressed: () => setState(() => _showDetails = !_showDetails),
             ),
           const ThemeButton(),
-          const DisplayMenuButton(),
+          DisplayMenuButton(layoutHint: _exercise.layout),
           PopupMenuButton<String>(
             tooltip: 'Export',
             icon: const Icon(Icons.ios_share),
@@ -361,7 +361,9 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               PopupMenuItem(value: 'png', child: Text('Image (PNG)')),
               PopupMenuItem(value: 'pdf', child: Text('Print or save PDF')),
             ],
-            onSelected: (v) => v == 'png' ? _exportPng(style) : _exportPdf(settings.notationStyle(Brightness.light)),
+            onSelected: (v) => v == 'png'
+                ? _exportPng(style)
+                : _exportPdf(settings.notationStyle(Brightness.light, hint: _exercise.layout)),
           ),
         ],
       ),

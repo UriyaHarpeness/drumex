@@ -122,6 +122,19 @@ bd | x..x.x.. | x...x.x. |
 On screen the bars are laid out to fit the width, so a line in the file may wrap or join the
 next one. Variations like `bars 1-8` pick a section.
 
+For reading pages, suggest an even layout, where every bar has the same width and the barlines
+line up from line to line:
+
+```yaml
+    layout:
+      bars-per-line: 4     # implies even bars; drops to 2 or 1 on every line when too narrow
+      even-bars: true      # same widths, as many bars per line as fit
+      proportional: true   # space notes by time alone
+```
+
+The Display menu can override these ("Even bar widths", "Bars per line", "Space notes by time"),
+and "Use the exercise's bar layout" goes back to the suggestion.
+
 ## Pages of short exercises
 
 A page of a groove book, with many short numbered exercises, is one exercise with `items`.

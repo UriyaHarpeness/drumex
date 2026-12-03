@@ -2,6 +2,7 @@ import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
+import '../library/library.dart';
 
 const _themeNames = {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'};
 
@@ -35,11 +36,15 @@ const cursorLabels = {
 
 /// Counts, sticking, legend, layout and cursor options.
 class DisplayMenuButton extends StatelessWidget {
-  const DisplayMenuButton({super.key});
+  /// The open exercise's suggested bar layout, shown until the bar options are changed.
+  final BarLayout? layoutHint;
+
+  const DisplayMenuButton({super.key, this.layoutHint});
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final bars = s.barLayout(layoutHint);
     return PopupMenuButton<String>(
       tooltip: 'Display',
       icon: const Icon(Icons.tune_outlined),
@@ -52,6 +57,20 @@ class DisplayMenuButton extends StatelessWidget {
           checked: s.layout == NotationLayoutMode.continuous,
           child: const Text('One long line'),
         ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(enabled: false, height: 32, child: Text('Bars')),
+        CheckedPopupMenuItem(value: 'even', checked: bars.even, child: const Text('Even bar widths')),
+        if (bars.even) _BarsPerLineEntry(selected: bars.perLine, onSelected: (n) => s.barsPerLine = n),
+        CheckedPopupMenuItem(
+          value: 'proportional',
+          checked: bars.proportional,
+          child: const Text('Space notes by time'),
+        ),
+        if (s.overridesBarLayout)
+          PopupMenuItem(
+            value: 'follow',
+            child: Text(layoutHint == null ? 'Reset bar options' : "Use the exercise's bar layout"),
+          ),
         const PopupMenuDivider(),
         const PopupMenuItem(enabled: false, height: 32, child: Text('Cursor')),
         for (final mode in CursorMode.values)
@@ -71,12 +90,64 @@ class DisplayMenuButton extends StatelessWidget {
             s.legend = !s.legend;
           case ['layout']:
             s.layout = s.layout == NotationLayoutMode.page ? NotationLayoutMode.continuous : NotationLayoutMode.page;
+          case ['even']:
+            s.evenBars = !bars.even;
+          case ['proportional']:
+            s.proportional = !bars.proportional;
+          case ['follow']:
+            s.followExerciseLayout();
           case ['cursor', final name]:
             s.cursor = CursorMode.values.byName(name);
         }
       },
     );
   }
+}
+
+const barsPerLineChoices = [0, 2, 3, 4, 6, 8];
+
+/// "Bars per line: Auto 2 3 4 6 8" inside the display menu; picking keeps the menu open.
+class _BarsPerLineEntry extends PopupMenuEntry<String> {
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  const _BarsPerLineEntry({required this.selected, required this.onSelected});
+
+  @override
+  double get height => 56;
+
+  @override
+  bool represents(String? value) => false;
+
+  @override
+  State<_BarsPerLineEntry> createState() => _BarsPerLineEntryState();
+}
+
+class _BarsPerLineEntryState extends State<_BarsPerLineEntry> {
+  late int _selected = barsPerLineChoices.contains(widget.selected) ? widget.selected : 0;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Bars per line', style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 4),
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: [for (final n in barsPerLineChoices) ButtonSegment(value: n, label: Text(n == 0 ? 'Auto' : '$n'))],
+          selected: {_selected},
+          onSelectionChanged: (v) {
+            setState(() => _selected = v.single);
+            widget.onSelected(v.single);
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 const levelNames = {1: 'Beginner', 2: 'Easy', 3: 'Intermediate', 4: 'Advanced', 5: 'Expert'};

@@ -11,12 +11,19 @@ parts:
     sn | x..x...x..x...x. | ..x.x...x..x.... | x..x....x..x.... | x..x..x...x.x... |
     sn | x..........x.... | ..x..x.....x.... | ...x.......x.... | x.x..x..x..x...x |
     sn | ....x...x.x.x..x | x..xx..xx.x.x... | ..x..x..x..x..x. | .x..x..x...x.... |
+    sn | ..x...x...x...x. | x..xx..xx..xx..x | x.x.x..xx.x.x..x | x.x...x....xx... |
+    sn | ......x.....x... | ..x.....x.....x. | ....x.....x..... | x.....x.....x.x. |
+    sn | x..xx..xx.x..x.. | ..x..x..x..x.... | .x.......x....x. | x..x.....x..x... |
+    sn | ....x.x...x.x... | ...xx.x..x..x... | ..x..x....x..x.. | ..x..x.....xx... |
+
 
 exercises:
   - id: syncopation-16ths
     title: Sixteenth-note syncopation
     level: 3
     tempo: 70
+    layout:
+      bars-per-line: 4
     tags: [reading, 16ths, syncopation]
     description: |
       Sixteen bars of syncopated sixteenths on the snare. Count out loud and keep the
