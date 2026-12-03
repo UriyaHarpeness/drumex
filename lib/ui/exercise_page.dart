@@ -163,7 +163,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
             _exercise.build(applied: _applied, custom: text, item: _item);
             return null;
           } on LibraryIssue catch (e) {
-            return (line: e.line ?? 1, message: e.message);
+            return (line: e.line ?? 1, message: e.message, column: e.column, length: e.length);
           }
         },
       ),

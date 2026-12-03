@@ -9,8 +9,9 @@ import 'variation_highlight.dart';
 class VariationEditor extends StatefulWidget {
   final String initial;
 
-  /// Returns the problem and its line (1-based) in the text, or null when the text works.
-  final ({int line, String message})? Function(String text) check;
+  /// Returns the problem, its line (1-based) and the columns it covers, or null when the
+  /// text works.
+  final VariationProblem? Function(String text) check;
 
   const VariationEditor({super.key, required this.initial, required this.check});
 
@@ -20,7 +21,7 @@ class VariationEditor extends StatefulWidget {
 
 class _VariationEditorState extends State<VariationEditor> {
   late final _text = VariationTextController(text: widget.initial, scheme: () => Theme.of(context).colorScheme);
-  ({int line, String message})? _problem;
+  VariationProblem? _problem;
 
   @override
   void initState() {
@@ -31,7 +32,7 @@ class _VariationEditorState extends State<VariationEditor> {
 
   void _recheck() {
     _problem = _text.text.trim().isEmpty ? null : widget.check(_text.text);
-    _text.errorLine = _problem?.line;
+    _text.error = _problem;
   }
 
   @override

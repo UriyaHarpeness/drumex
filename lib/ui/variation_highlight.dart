@@ -1,14 +1,19 @@
+import 'package:drum_notation/drum_notation.dart' show Dynamic;
 import 'package:flutter/material.dart';
 
 import '../library/instruments.dart';
 import '../library/variation.dart';
 
-enum _Kind { verb, instrument, position, value, word, other }
+/// A problem in variation text: 1-based [line], and the 1-based [column] and [length] of
+/// the words it's about when known (otherwise the whole line).
+typedef VariationProblem = ({int line, String message, int? column, int? length});
+
+enum _Kind { verb, instrument, position, value, word, comment, other }
 
 const _words = {
   'on', 'at', 'with', 'without', 'except', 'but', 'not', 'in', 'bar', 'bars', 'by', 'as', 'and', 'of', //
   'the', 'to', 'for', 'last', 'first', 'odd', 'even', 'earlier', 'later', 'continuous', 'left', 'right',
-  'only', 'every', 'a', 'an',
+  'only', 'every', 'a', 'an', 'after', 'before', 'from', 'times', 'x',
 };
 
 const _positionWords = {
@@ -18,37 +23,53 @@ const _positionWords = {
 
 final _beatLabel = RegExp(r'^\d+(e|&|\+|and|a|trip|let)?$');
 final _ordinal = RegExp(r'^\d+(st|nd|rd|th)$');
-final _value = RegExp(r'^([+-]?\d+%?|\d+/\d+|\(.*\)|\d+-\d+|[RLBrlb]+)$');
+final _fraction = RegExp(r'^\d+/\d+s?$');
+final _value = RegExp(r'^([+-]?\d+%?|\(.*\)|\d+-\d+|[RLBrlb]+)$');
+final _dynamics = {for (final d in Dynamic.values) d.name};
 
-/// Colors variation text: the change, instruments, positions and values. [errorLine]
-/// (1-based) gets a wavy underline.
-TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, int? errorLine}) {
+/// Colors variation text: the change, instruments, positions and values. The words a
+/// [problem] is about (or its whole line) get a wavy underline in the error color.
+TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, VariationProblem? problem}) {
   final colors = {
     _Kind.verb: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
     _Kind.instrument: TextStyle(color: scheme.tertiary),
     _Kind.position: TextStyle(color: scheme.secondary),
-    _Kind.value: TextStyle(color: scheme.secondary, fontStyle: FontStyle.italic),
+    _Kind.value: TextStyle(color: scheme.secondary),
     _Kind.word: TextStyle(color: scheme.onSurfaceVariant),
+    _Kind.comment: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
     _Kind.other: const TextStyle(),
   };
+  final error = TextStyle(
+    color: scheme.error,
+    decoration: TextDecoration.underline,
+    decorationStyle: TextDecorationStyle.wavy,
+    decorationColor: scheme.error,
+  );
   final lines = text.split('\n');
   final children = <InlineSpan>[];
   for (var l = 0; l < lines.length; l++) {
-    final spans = <InlineSpan>[
-      for (final (token, kind) in _classify(lines[l])) TextSpan(text: token, style: kind == null ? null : colors[kind]),
-    ];
-    children.add(
-      l + 1 == errorLine
-          ? TextSpan(
-              children: spans,
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                decorationStyle: TextDecorationStyle.wavy,
-                decorationColor: scheme.error,
-              ),
-            )
-          : TextSpan(children: spans),
-    );
+    final line = lines[l];
+    (int, int)? bad;
+    if (problem != null && problem.line == l + 1) {
+      final column = problem.column;
+      bad = column == null ? (0, line.length) : (column - 1, column - 1 + (problem.length ?? 1).clamp(1, line.length));
+    }
+    var offset = 0;
+    for (final (token, kind) in _classify(line)) {
+      final end = offset + token.length;
+      final base = kind == null ? null : colors[kind];
+      if (bad == null || end <= bad.$1 || offset >= bad.$2) {
+        children.add(TextSpan(text: token, style: base));
+      } else {
+        // Split the token where the problem starts and ends.
+        final a = (bad.$1 - offset).clamp(0, token.length);
+        final b = (bad.$2 - offset).clamp(0, token.length);
+        if (a > 0) children.add(TextSpan(text: token.substring(0, a), style: base));
+        children.add(TextSpan(text: token.substring(a, b), style: (base ?? const TextStyle()).merge(error)));
+        if (b < token.length) children.add(TextSpan(text: token.substring(b), style: base));
+      }
+      offset = end;
+    }
     if (l + 1 < lines.length) children.add(const TextSpan(text: '\n'));
   }
   return TextSpan(style: style, children: children);
@@ -56,9 +77,11 @@ TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, 
 
 /// Splits a line into tokens (keeping spaces) with their kind; null for spaces.
 List<(String, _Kind?)> _classify(String line) {
-  final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(line)) m[0]!];
+  final hash = line.indexOf('#');
+  final code = hash < 0 ? line : line.substring(0, hash);
+  final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(code)) m[0]!];
   final out = <(String, _Kind?)>[];
-  var first = true;
+  String? verb;
   for (var i = 0; i < tokens.length; i++) {
     final token = tokens[i];
     if (token.trim().isEmpty || token == ',') {
@@ -66,8 +89,8 @@ List<(String, _Kind?)> _classify(String line) {
       continue;
     }
     final word = token.toLowerCase();
-    if (first) {
-      first = false;
+    if (verb == null) {
+      verb = word;
       if (variationVerbs.contains(word)) {
         out.add((token, _Kind.verb));
         continue;
@@ -80,16 +103,26 @@ List<(String, _Kind?)> _classify(String line) {
       i += span - 1;
       continue;
     }
-    final kind =
-        parseGrid(word) != null || _positionWords.contains(word) || _beatLabel.hasMatch(word) || _ordinal.hasMatch(word)
-        ? _Kind.position
-        : _value.hasMatch(token)
-        ? _Kind.value
-        : _words.contains(word)
-        ? _Kind.word
-        : _Kind.other;
+    final meter = verb == 'time' || verb == 'meter';
+    final _Kind kind;
+    if (_fraction.hasMatch(word)) {
+      // A meter in "time 6/8"; a duration or grid anywhere else.
+      kind = meter ? _Kind.value : _Kind.position;
+    } else if (parseGrid(word) != null ||
+        _positionWords.contains(word) ||
+        _beatLabel.hasMatch(word) ||
+        _ordinal.hasMatch(word)) {
+      kind = _Kind.position;
+    } else if (_dynamics.contains(word) || _value.hasMatch(token)) {
+      kind = _Kind.value;
+    } else if (_words.contains(word)) {
+      kind = _Kind.word;
+    } else {
+      kind = _Kind.other;
+    }
     out.add((token, kind));
   }
+  if (hash >= 0) out.add((line.substring(hash), _Kind.comment));
   return out;
 }
 
@@ -110,7 +143,7 @@ int _instrumentSpan(List<String> tokens, int i) {
 /// A text field controller that highlights variation text as it's typed.
 class VariationTextController extends TextEditingController {
   final ColorScheme Function() scheme;
-  int? errorLine;
+  VariationProblem? error;
 
   VariationTextController({super.text, required this.scheme});
 
@@ -119,6 +152,6 @@ class VariationTextController extends TextEditingController {
     if (withComposing && value.isComposingRangeValid) {
       return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
     }
-    return highlightVariation(text, scheme(), style: style, errorLine: errorLine);
+    return highlightVariation(text, scheme(), style: style, problem: error);
   }
 }

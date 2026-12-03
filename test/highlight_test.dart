@@ -32,13 +32,32 @@ void main() {
     expect(c['on'], scheme.onSurfaceVariant);
   });
 
-  test('the error line is underlined', () {
-    final span = highlightVariation('accent on 1\nadd sn on 9', scheme, errorLine: 2);
-    final lines = [
-      for (final s in span.children!)
-        if (s is TextSpan && s.text != '\n') s,
-    ];
-    expect(lines[0].style?.decoration, isNull);
-    expect(lines[1].style?.decoration, TextDecoration.underline);
+  List<String> underlined(TextSpan span) => [
+    for (final s in span.children!)
+      if (s is TextSpan && s.style?.decoration == TextDecoration.underline) s.text!,
+  ];
+
+  test('only the words a problem is about are underlined', () {
+    const text = 'accent on 1\nadd snair on 9';
+    expect(underlined(highlightVariation(text, scheme, problem: (line: 2, message: '', column: 5, length: 5))), [
+      'snair',
+    ]);
+    // No column: the whole line.
+    expect(underlined(highlightVariation(text, scheme, problem: (line: 2, message: '', column: null, length: null))), [
+      'add',
+      ' ',
+      'snair',
+      ' ',
+      'on',
+      ' ',
+      '9',
+    ]);
+  });
+
+  test('fractions are durations, except in a meter; nothing is italic', () {
+    final c = colors(highlightVariation('add sn 1/16 after every bd\ntime 6/8', scheme));
+    expect(c['1/16'], scheme.secondary);
+    expect(c['6/8'], scheme.secondary);
+    expect(c['bd'], scheme.tertiary);
   });
 }
