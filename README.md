@@ -1,0 +1,35 @@
+# DrumX
+
+A drum practice app: a library of exercises shown in proper drum notation, with variations
+you stack on top ("in 6/8", "ride instead of hi-hat", "accent every 3rd note"), a click, a
+playback cursor and practice tools (loop, count-in, tempo ramps).
+
+The previous C++/ImGui version lives on the `legacy-cpp` branch.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `lib/` | The app: library, exercise page, practice tools, settings |
+| `lib/library/` | Tab parser, variation language, exercise library (pure Dart) |
+| `assets/library/*.yaml` | The exercises, one collection per file |
+| `docs/authoring.md` | How to write exercises, variations and homework |
+| `packages/drum_notation/` | The notation renderer (Bravura/SMuFL), playback timeline and cursor |
+
+## Running
+
+```sh
+flutter run -d macos
+# open an exercise straight away while writing it:
+flutter run -d macos --dart-define=DRUMX_OPEN=grooves/rock-basic "--dart-define=DRUMX_VARIATIONS=In 6/8"
+```
+
+## Tests
+
+```sh
+flutter test                              # app, including every library file with every variation
+(cd packages/drum_notation && flutter test)
+```
+
+Notation reference images are in `packages/drum_notation/test/goldens`; after an intended
+rendering change, update them with `flutter test --update-goldens` and review the diff.

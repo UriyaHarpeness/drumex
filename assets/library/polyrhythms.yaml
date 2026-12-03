@@ -1,0 +1,97 @@
+collection: Polyrhythms
+category: Coordination
+order: 40
+description: Two pulses at once. Count the slower one out loud and let the other sit on top.
+
+parts:
+  three-over-two: |
+    rd | 2:xxx 2:xxx |
+    bd | x x x x |
+
+  four-over-three:
+    time: 3/4
+    tab: |
+      sn | xxxx |
+      bd | x x x |
+
+  two-over-three:
+    time: 3/4
+    tab: |
+      rd | xx |
+      bd | x x x |
+
+  five-over-four: |
+    sn | xxxxx |
+    bd | x x x x |
+
+  three-over-four-accents: |
+    sn | XxxXxxXxxXxxXxxX |
+
+exercises:
+  - id: three-over-two
+    title: Three over two
+    level: 2
+    tempo: 70
+    tags: [polyrhythm, triplets]
+    description: Quarter-note triplets on the ride against quarter notes on the bass drum.
+    part: three-over-two
+    variations:
+      - name: Swap hands and feet
+        do: |
+          replace rd with sn
+          replace bd with rd
+          replace sn with bd
+      - name: Fill in the triplets
+        description: Hear the grid both pulses come from.
+        do: fill triplets with ghost sn
+      - name: Hi-hat foot on the offbeats
+        do: add hf on &
+
+  - id: four-over-three
+    title: Four over three
+    level: 3
+    tempo: 60
+    tags: [polyrhythm, 3/4]
+    part: four-over-three
+    variations:
+      - name: Fill in the 16ths
+        do: fill 16ths with ghost sn
+      - name: Ride on the four
+        do: replace sn with rd
+
+  - id: two-over-three
+    title: Two over three
+    level: 1
+    tempo: 80
+    tags: [polyrhythm, 3/4]
+    part: two-over-three
+
+  - id: five-over-four
+    title: Five over four
+    level: 4
+    tempo: 60
+    tags: [polyrhythm, quintuplets]
+    part: five-over-four
+    variations:
+      - name: Accent the first of each five
+        do: accent sn on 1
+
+  - id: three-over-four-accents
+    title: Accents in threes over 16ths
+    level: 3
+    tempo: 80
+    tags: [polyrhythm, accents, 16ths]
+    description: Groups of three 16ths inside 4/4; three bars bring the accent back to 1.
+    part: three-over-four-accents
+    variations:
+      - name: Three bars, accents across the barline
+        do: |
+          plain sn
+          repeat 3
+          accent sn every 3rd 16th
+      - name: Accents on the toms
+        do: |
+          plain sn
+          repeat 3
+          replace sn with t1 every 3rd 16th
+          add bd on beats

@@ -1,0 +1,118 @@
+import 'package:drum_notation/drum_notation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Score _bars(int n, {double bpm = 120}) => Score(
+  tempo: Tempo(bpm),
+  measures: [
+    for (var i = 0; i < n; i++) Measure(up: [for (var b = 0; b < 4; b++) NoteEvent.single(Drums.snare, Dur.quarter)]),
+  ],
+);
+
+void main() {
+  // At 120 bpm a 4/4 bar lasts 2 seconds and a beat 0.5 seconds.
+  test('plays the range once at the written tempo', () {
+    final plan = PracticePlan(_bars(3), const PracticeSettings(fromMeasure: 1, toMeasure: 1));
+    expect(plan.duration, closeTo(2, 1e-9));
+    expect(plan.stateAt(0).position, closeTo(1, 1e-9));
+    expect(plan.stateAt(1).position, closeTo(1.5, 1e-9));
+    expect(plan.stateAt(2.5).phase, PracticePhase.finished);
+  });
+
+  test('tempo scale slows playback down', () {
+    final plan = PracticePlan(_bars(1), const PracticeSettings(tempoScale: 0.5));
+    expect(plan.duration, closeTo(4, 1e-9));
+    expect(plan.stateAt(2).position, closeTo(0.5, 1e-9));
+  });
+
+  test('count-in clicks a full bar before the music', () {
+    final plan = PracticePlan(_bars(2), const PracticeSettings(countInBars: 1, click: true));
+    expect(plan.countInSeconds, closeTo(2, 1e-9));
+    final countIn = plan.stateAt(0.6);
+    expect(countIn.phase, PracticePhase.countIn);
+    expect(countIn.countInBeat, 2);
+    expect(countIn.position, 0);
+    final clicks = plan.clicksBetween(0, 3);
+    expect(clicks.map((c) => c.time), [0, 0.5, 1, 1.5, 2, 2.5]);
+    expect(clicks.where((c) => c.countIn), hasLength(4));
+    expect(clicks.first.accent, ClickAccent.downbeat);
+    expect(clicks[1].accent, ClickAccent.beat);
+    expect(clicks[4].accent, ClickAccent.downbeat);
+    expect(plan.stateAt(3).position, closeTo(0.5, 1e-9));
+  });
+
+  test('loops the range and ramps the tempo up to the target', () {
+    final plan = PracticePlan(
+      _bars(4),
+      const PracticeSettings(
+        fromMeasure: 1,
+        toMeasure: 2,
+        loop: true,
+        tempoScale: 0.5,
+        rampStep: 0.25,
+        rampTarget: 0.75,
+      ),
+    );
+    expect(plan.duration, isNull);
+    // Pass 0 at half speed: 2 bars take 8 s. Pass 1 at 0.75: 16/3 s. Pass 2 stays at 0.75.
+    expect(plan.passStart(1), closeTo(8, 1e-9));
+    expect(plan.passStart(2), closeTo(8 + 16 / 3, 1e-9));
+    expect(plan.scaleOf(5), 0.75);
+    final second = plan.stateAt(9);
+    expect(second.loop, 1);
+    expect(second.position, closeTo(1 + 0.75 / 2, 1e-9));
+    expect(plan.stateAt(14).loop, 2);
+  });
+
+  test('a start position inside the range is used for the first pass only', () {
+    final plan = PracticePlan(_bars(2), const PracticeSettings(loop: true), startPosition: 1.5);
+    expect(plan.stateAt(0).position, closeTo(1.5, 1e-9));
+    expect(plan.passStart(1), closeTo(1, 1e-9));
+    expect(plan.stateAt(1.5).position, closeTo(0.25, 1e-9));
+  });
+
+  test('subdivided clicks and compound meters', () {
+    final plan = PracticePlan(_bars(1), const PracticeSettings(click: true, clickSubdivision: 2));
+    final clicks = plan.clicksBetween(0, 1);
+    expect(clicks.map((c) => c.time), [0, 0.25, 0.5, 0.75]);
+    expect(clicks[1].accent, ClickAccent.subdivision);
+
+    final sixEight = Score(
+      tempo: Tempo(60, beatUnit: Dur.dotted(Dur.quarter, 1)),
+      timeSignature: const TimeSignature(6, 8),
+      measures: [
+        Measure(up: [for (var i = 0; i < 6; i++) NoteEvent.single(Drums.snare, Dur.eighth)]),
+      ],
+    );
+    final compound = PracticePlan(sixEight, const PracticeSettings(click: true));
+    expect(compound.clicksBetween(0, 2).map((c) => c.time), [0, 1]);
+  });
+
+  testWidgets('player drives the controller and the click callback', (tester) async {
+    final controller = NotationController()..attach(_bars(2));
+    final clicks = <PracticeClick>[];
+    final player = PracticePlayer(
+      vsync: const TestVSync(),
+      controller: controller,
+      settings: const PracticeSettings(click: true),
+      onClick: clicks.add,
+      displayLatency: Duration.zero,
+    )..score = _bars(2);
+    addTearDown(player.dispose);
+    player.play();
+    expect(player.isPlaying, isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 100));
+    // 1.1 s minus the 50 ms start delay, at 2 beats per second.
+    expect(controller.position, closeTo(0.525, 0.01));
+    expect(clicks.length, greaterThanOrEqualTo(2));
+    player.pause();
+    expect(player.isPlaying, isFalse);
+    final paused = controller.position;
+    player.seek(1.0);
+    expect(controller.position, 1.0);
+    expect(paused, isNotNull);
+    player.stop();
+    expect(controller.position, isNull);
+  });
+}

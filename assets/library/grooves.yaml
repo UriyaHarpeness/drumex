@@ -1,0 +1,160 @@
+# Grooves: time-keeping patterns. See docs/authoring.md for the format.
+collection: Grooves
+category: Time keeping
+order: 10
+description: Core beats in rock, funk and shuffle feels, with ways to vary each one.
+
+parts:
+  rock-8ths: |
+    hh | xxxxxxxx |
+    sn | ..x...x. |
+    bd | x...x.x. |
+
+  rock-16ths: |
+    hh | xxxx xxxx xxxx xxxx |
+    sn | .... x... .... x... |
+    bd | x... ..x. x.x. .... |
+
+  funk-ghosts: |
+    hh | x.x. x.x. x.x. x.o. |
+    sn | ..g. X..g .g.g X..g |
+    bd | x..x ..x. .x.. ..x. |
+
+  half-time: |
+    hh | x.x. x.x. x.x. x.x. |
+    sn | .... .... X... .... |
+    bd | x... ...x .... ..x. |
+
+  shuffle:
+    time: 12/8
+    tab: |
+      hh | x.x x.x x.x x.x |
+      sn | ... x.. ... x.g |
+      bd | x.. ..x x.. ... |
+
+  bossa: |
+    rd | x.x. x.x. x.x. x.x. |
+    sn | c..c ..c. .c.. c... |
+    bd | x..x x..x x..x x..x |
+    hf | .... x... .... x... |
+
+exercises:
+  - id: rock-basic
+    title: Basic rock beat
+    level: 1
+    tempo: 90
+    tags: [rock, 8ths]
+    description: |
+      The beat behind most rock and pop. Keep the hi-hat even and land the
+      snare squarely on 2 and 4.
+    part: rock-8ths
+    variations:
+      - name: Ride instead of hi-hat
+        do: replace hh with ride
+      - name: Crash on one
+        do: add crash with bd on 1
+      - name: Quarter-note hi-hat
+        do: remove hh on &
+      - name: Accent the downbeats
+        do: accent hh on beats
+      - name: Hi-hat foot on 2 and 4
+        do: add hf on 2 and 4
+      - name: In 6/8
+        description: The same idea in compound time; 8ths become triplet 8ths.
+        do: time 6/8
+      - name: In 12/8 (shuffle feel)
+        do: time 12/8
+      - name: In 3/4
+        do: time 3/4
+      - name: Half time
+        do: half time
+      - name: Open hat on the last and
+        do: open hh on 4&
+
+  - id: rock-16
+    title: Sixteenth-note rock
+    level: 2
+    tempo: 80
+    tags: [rock, 16ths]
+    description: Two hands on the hi-hat; the left drops out to play the backbeat.
+    part: rock-16ths
+    variations:
+      - name: Sticking
+        do: sticking RL
+      - name: Accent the quarters
+        do: accent hh on beats
+      - name: One hand (8ths)
+        do: remove hh on e and a
+      - name: Displaced bass drum
+        do: shift bd by 16th
+      - name: Two bars, crash on one
+        do: |
+          repeat 2
+          add crash with bd on 1 in bar 1
+          remove hh on 1 in bar 1
+
+  - id: funk
+    title: Ghost-note funk
+    level: 3
+    tempo: 84
+    tags: [funk, 16ths, ghost notes]
+    description: Ghost notes sit far below the backbeat. Keep them soft and even.
+    part: funk-ghosts
+    variations:
+      - name: Fill every gap with ghosts
+        do: fill 16ths with ghost sn
+      - name: No ghosts (learn the frame first)
+        do: remove sn except on 2 and 4
+      - name: Ride bell
+        do: |
+          replace hh with ride
+          bell ride on beats
+      - name: Swung 16ths
+        do: swing 16ths
+      - name: Slower practice tempo
+        do: tempo 70%
+
+  - id: half-time
+    title: Half-time groove
+    level: 2
+    tempo: 75
+    tags: [half time, rock]
+    part: half-time
+    variations:
+      - name: Cross-stick backbeat
+        do: cross-stick sn
+      - name: Open hat into beat 1
+        do: open hh on 4&
+      - name: 16ths on the hat
+        do: fill 16ths with hh
+
+  - id: shuffle
+    title: Shuffle
+    level: 2
+    tempo: 100
+    tags: [shuffle, triplets, blues]
+    description: Written in 12/8. Skipping the middle note of each triplet is what makes it shuffle.
+    part: shuffle
+    variations:
+      - name: Straight 8ths in 4/4
+        description: The same groove with straight subdivisions.
+        do: time 4/4
+      - name: Ride and hi-hat foot
+        do: |
+          replace hh with ride
+          add hf on 2 and 4
+      - name: Accent the skip notes
+        do: accent hh on let
+
+  - id: bossa
+    title: Bossa nova
+    level: 3
+    tempo: 120
+    tags: [latin, bossa, cross-stick]
+    description: Cross-stick clave over the bass drum ostinato.
+    part: bossa
+    variations:
+      - name: Hi-hat instead of ride
+        do: replace rd with hh
+      - name: Without the foot
+        do: remove hf

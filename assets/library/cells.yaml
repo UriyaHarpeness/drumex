@@ -1,0 +1,164 @@
+collection: Cells and permutations
+category: Coordination
+order: 30
+description: |
+  Short rhythmic cells (groups of 3, 4 and 5 sixteenths) played against a steady
+  ostinato. Odd-length cells cross the barline and line up again after a few bars.
+
+# Each cells entry defines parts <name>-1, <name>-2, ... and <name> (all of them in a row).
+cells:
+  - name: threes
+    grid: 16th
+    instrument: sn
+    items: [x.., .x., ..x, xx., .xx, x.x]
+
+  - name: fours
+    grid: 16th
+    instrument: bd
+    items: [x..., .x.., ..x., ...x, xx.., .xx., ..xx, x..x, x.x., .x.x, xxx., .xxx, x.xx, xx.x]
+
+  - name: fives
+    grid: 16th
+    instrument: sn
+    items: [x...., x.x.., x..x., xx..., x.xx., x.x.x]
+
+  - name: pedal
+    grid: 8th
+    instrument: hf
+    items: [x., .x, xx]
+
+parts:
+  bd-quarters: |
+    bd | x x x x |
+
+  hh-8ths: |
+    hh | xxxxxxxx |
+
+  ride-jazz: |
+    rd | x x.x x x.x |
+
+exercises:
+  - id: threes
+    title: Threes over quarter notes
+    level: 2
+    tempo: 80
+    tags: [cells, odd groupings, 16ths]
+    description: |
+      A three-sixteenth cell on the snare over the bass drum on every beat.
+      The cell starts on a different 16th each beat and comes back to 1 after three bars.
+    part: threes-1 + bd-quarters
+    variations:
+      - name: Cell 2 (.x.)
+        do: |
+          use threes-2
+          layer bd-quarters
+      - name: Cell 3 (..x)
+        do: |
+          use threes-3
+          layer bd-quarters
+      - name: Cell 4 (xx.)
+        do: |
+          use threes-4
+          layer bd-quarters
+      - name: Cell 5 (.xx)
+        do: |
+          use threes-5
+          layer bd-quarters
+      - name: Cell 6 (x.x)
+        do: |
+          use threes-6
+          layer bd-quarters
+      - name: All cells in a row
+        do: |
+          use threes
+          layer bd-quarters
+      - name: Accent the cell
+        do: accent sn
+      - name: Fill with hi-hat
+        do: fill 16ths with hh
+      - name: Hi-hat foot on 2 and 4
+        do: add hf on 2 and 4
+
+  - id: fours
+    title: Bass drum fours under the hi-hat
+    level: 2
+    tempo: 80
+    tags: [cells, bass drum, 16ths]
+    description: Every four-note combination on the bass drum, under steady 8ths.
+    part: fours-1 + hh-8ths
+    variations:
+      - name: Cell 2 (.x..)
+        do: |
+          use fours-2
+          layer hh-8ths
+      - name: Cell 3 (..x.)
+        do: |
+          use fours-3
+          layer hh-8ths
+      - name: Cell 4 (...x)
+        do: |
+          use fours-4
+          layer hh-8ths
+      - name: Cell 7 (..xx)
+        do: |
+          use fours-7
+          layer hh-8ths
+      - name: Cell 11 (xxx.)
+        do: |
+          use fours-11
+          layer hh-8ths
+      - name: All cells in a row
+        do: |
+          use fours
+          layer hh-8ths
+      - name: Backbeat
+        do: add sn on 2 and 4
+      - name: Swing it
+        do: swing 16ths
+
+  - id: fives
+    title: Fives across the bar
+    level: 4
+    tempo: 70
+    tags: [cells, odd groupings, polymeter]
+    description: A five-sixteenth cell repeats until it lands on 1 again, five bars later.
+    part: fives-2 + bd-quarters
+    variations:
+      - name: Cell 1 (x....)
+        do: |
+          use fives-1
+          layer bd-quarters
+      - name: Cell 3 (x..x.)
+        do: |
+          use fives-3
+          layer bd-quarters
+      - name: Cell 6 (x.x.x)
+        do: |
+          use fives-6
+          layer bd-quarters
+      - name: As quintuplets
+        description: The cell fits each beat exactly.
+        do: |
+          keep only sn
+          play 16ths as quintuplets
+          layer bd-quarters
+
+  - id: pedal
+    title: Hi-hat foot over a jazz ride
+    level: 3
+    tempo: 120
+    tags: [jazz, hi-hat foot, independence]
+    part: ride-jazz + pedal-1
+    variations:
+      - name: Upbeats (.x)
+        do: |
+          use ride-jazz
+          layer pedal-2
+      - name: Every 8th (xx)
+        do: |
+          use ride-jazz
+          layer pedal-3
+      - name: Feathered bass drum
+        do: add ghost bd on beats
+      - name: Swing
+        do: swing

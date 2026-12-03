@@ -1,0 +1,254 @@
+# Writing exercises
+
+Exercises live in `assets/library/*.yaml`, one collection per file. The app picks up every
+`.yaml` file in that folder; nothing else needs registering. Run `flutter test test/library_test.dart`
+after editing: it builds every exercise with every variation and lists problems with file and
+line. The app shows the same problems behind the warning icon on the home screen.
+
+## A collection file
+
+```yaml
+collection: Grooves              # title
+category: Time keeping           # home screen section (collections with the same category group together)
+order: 10                        # position on the home screen (lower first)
+time: 4/4                        # default meter for the parts below (optional)
+description: Core beats ...
+
+parts:                           # named drum parts, written as tabs
+  rock-8ths: |
+    hh | xxxxxxxx |
+    sn | ..x...x. |
+    bd | x...x.x. |
+
+  shuffle:                       # a part with its own meter
+    time: 12/8
+    tab: |
+      hh | x.x x.x x.x x.x |
+
+exercises:
+  - id: rock-basic               # unique in the file; the full id is grooves/rock-basic
+    title: Basic rock beat
+    level: 1                     # 1 beginner .. 5 expert
+    tempo: 90
+    tags: [rock, 8ths]
+    description: |
+      Shown on the exercise page.
+    part: rock-8ths              # or `tab: |` with the tab inline
+    variations:
+      - name: Ride instead of hi-hat
+        do: replace hh with ride
+      - name: In 6/8
+        description: Optional longer text.
+        do: |
+          time 6/8
+          accent on 1
+      - swing                    # a bare line is both the name and the change
+```
+
+### Combining parts
+
+`part:` accepts an expression:
+
+| Expression | Meaning |
+| --- | --- |
+| `a` | the part |
+| `a + b` | both at once; the shorter repeats until they line up (3 against 4 takes three bars) |
+| `a then b` | one after the other |
+| `a x3` | three times |
+| `threes*` | every part whose name starts with `threes`, in a row |
+| `grooves/rock-8ths` | a part from another file |
+
+### Cells
+
+A cell is a short rhythm on one instrument. A `cells` entry defines parts `<name>-1`,
+`<name>-2`, ... and `<name>` (all of them in a row):
+
+```yaml
+cells:
+  - name: threes
+    grid: 16th                 # 8th, 16th, triplet, quintuplet, ...
+    instrument: sn
+    items: [x.., .x., ..x, xx., .xx, x.x]
+```
+
+A cell of three 16ths does not fill a bar; when it's shown it repeats until it ends on a
+barline (three bars of 4/4). Combine cells with an ostinato: `part: threes-1 + bd-quarters`.
+
+## Tabs
+
+```text
+time 4/4
+hh | xxxx xxxx xxxx xxxx |
+sn | .... x... .... x... |
+bd | x... ..x. x.x. .... |
+st | RLRL RLRL RLRL RLRL |
+```
+
+- One row per instrument, bars separated by `|`. Every row of a block needs the same number of bars.
+- Inside a bar, **spaces separate beats**. The number of characters in a beat is its
+  subdivision: `xx` 8ths, `xxx` triplets, `xxxx` 16ths, `xxxxx` quintuplets, `xxxxxx` sextuplets.
+  Beats in one bar can differ (`xxx xxxx x.x. 2:xxx`).
+- A bar **without spaces** is split evenly over the beats (`xxxxxxxx` is 8ths in 4/4). If it
+  can't be split evenly it covers the whole bar: `xxxxx` in 4/4 is five against four, `xxxx` in
+  3/4 is four against three.
+- `2:xxx` stretches a group over two beats (three against two).
+- In compound meters (6/8, 12/8) a beat is a dotted quarter: `x.x x.x` in 6/8 is a shuffle.
+- A blank line starts a new block of bars, and so does a row naming an instrument the block
+  already has. `time 3/4` on its own line changes the meter.
+- `#` starts a comment.
+- Notes are written as short as the rhythm allows; rests fill the gaps; tuplets are chosen
+  automatically.
+
+### Long exercises
+
+Write a long exercise a line at a time, as it's printed. For one instrument, repeating the
+row is enough; each row continues where the one above ended (see `reading.yaml`):
+
+```text
+sn | x.....x.x..x.... | ..x...x..x..x... | ....x...x..x.... | ..x..x..x....... |
+sn | x..x...x..x...x. | ..x.x...x..x.... | x..x....x..x.... | x..x..x...x.x... |
+```
+
+With several instruments, separate the lines with a blank line:
+
+```text
+hh | xxxxxxxx | xxxxxxxx |
+bd | x...x... | x.x.x... |
+
+hh | xxxxxxxx | xxxxxxxx |
+bd | x..x.x.. | x...x.x. |
+```
+
+On screen the bars are laid out to fit the width, so a line in the file may wrap or join the
+next one. Variations like `bars 1-8` pick a section.
+
+## Pages of short exercises
+
+A page of a groove book, with many short numbered exercises, is one exercise with `items`.
+Each item is a tab, a part expression, or a map with `tab` or `part` and a `title`. `over` is
+layered with every item, so the items only need what changes (see `pages.yaml`):
+
+```yaml
+  - id: bass-drum-8ths
+    title: Bass drum on 8ths
+    tempo: 80
+    over: hands-8ths              # a part name or an inline tab
+    items:
+      - bd | x...x... |           # No. 1
+      - bd | x.x.x... |           # No. 2
+      - title: Two bars           # No. 3
+        tab: |
+          cr | x....... | ........ |
+          bd | x..x.x.. | x.x.x..x |
+      - some-other-part + bd-quarters
+    variations:
+      - name: Ride instead of hi-hat
+        do: replace hh with ride
+      - name: Each one twice
+        do: repeat 2
+```
+
+The exercise page shows a number picker. **All** shows the whole page with each item's number
+in a box above it, a double barline between items, and playback straight through. Tap a note
+there to jump to that item. Variations apply to each item separately, so `repeat 2` plays every
+item twice before the next.
+
+### Strokes
+
+| Character | Stroke |
+| --- | --- |
+| `.` `-` | nothing |
+| `x` | normal |
+| `X` (any capital) | accented |
+| `o` | open hi-hat (a normal hit on drums) |
+| `+` | closed hi-hat |
+| `h` | half-open hi-hat |
+| `g` | ghost note |
+| `f` | flam |
+| `d` | drag |
+| `z` | buzz roll |
+| `r` | rimshot |
+| `c` | cross-stick |
+| `b` `k` `e` | bell, choke, edge (cymbals) |
+
+The `st` row puts sticking (`R`, `L`, `B`) under the notes in the same slots.
+
+### Instruments
+
+`hh` hi-hat, `hf` hi-hat foot, `sn` snare, `bd` bass drum, `rd` ride, `rb` ride bell,
+`cr` crash, `cr2`, `spl` splash, `ch` china, `t1` `t2` `t3` toms, `ft` floor tom, `ft2`,
+`cb` cowbell, `wb` woodblock, `tb` tambourine, `cl` clap, `bd2` second bass drum. Longer names
+work too (`kick`, `floor tom`, `hi-hat foot`). See `lib/library/instruments.dart`.
+
+## Variations
+
+A variation is plain text, one change per line, applied top to bottom. Selected variations
+stack in the order they were picked; "Write your own" in the app adds lines on top and shows
+errors while you type.
+
+| Change | Example |
+| --- | --- |
+| `time <meter> [continuous]` | `time 6/8`, `time 7/8 (2+2+3)`, `time 3/4 continuous` |
+| `tempo <bpm>` / `+10` / `80%` | `tempo 70%` |
+| `swing [16ths]` / `straight` | `swing` |
+| `replace <inst> with <inst> [where]` | `replace hh with ride on beats` |
+| `swap <inst> and <inst>` | `swap sn and bd` |
+| `add [ghost/accented] <inst> on <positions> [in <bars>]` | `add hf on 2 and 4`, `add crash with bd on 1 in bar 1` |
+| `remove [inst] [where]` | `remove sn except on 2 and 4` |
+| `keep only <insts>` | `keep only hh, sn` |
+| `accent` / `ghost` / `unaccent [inst] [where]` | `accent every 3rd note` |
+| `open` / `close` / `half-open [inst] [where]` | `open hh on 4&` |
+| `flam` `drag` `ruff` `buzz` `rimshot` `cross-stick` `bell` `choke` | `flam sn on 2 and 4` |
+| `plain [inst] [where]` | removes accents, ghosts and techniques |
+| `fill <grid> with [ghost] <inst> [where]` | `fill 16ths with ghost sn` |
+| `double <inst> [by <duration>]` | `double bd by 16th` |
+| `shift [inst] by <duration> [earlier]` | `shift bd by 16th` |
+| `half time` / `double time` | |
+| `play <grid> as <grid>` | `play 16ths as triplets` |
+| `sticking <letters or name> [lead left]` | `sticking paradiddle`, `sticking RLRRLL` |
+| `lead left` | swaps R and L |
+| `repeat <n>` / `bars <a>-<b>` | `repeat 2`, `bars 1-2` |
+| `use <part>` / `layer <part>` / `then <part>` | `use threes-2`, `layer bd-quarters` |
+
+**Positions**: `1`, `2 and 4`, `1&`, `3e`, `4a`, `&` (every "and"), `e`, `a`, `trip`, `let`,
+`beats`, `offbeats`, `backbeats`, `every 8th` (or just `8ths`), `every 16th` (`16ths`),
+`every triplet` (`triplets`), `every 3rd note`, `every 3rd 16th`, `every other 8th`, `everywhere`. In compound beats `&` and `a` are the second
+and third 8th.
+
+**Where**: `on <positions>`, `except <positions>`, `in bar 2`, `in bars 1-2`, `in last bar`,
+`in odd bars`, `with <inst>` (only where it also plays), `without <inst>`.
+
+**Durations**: `16th`, `8th`, `quarter`, `triplet`, `16th triplet`, `beat`, `1/8`, `2 16ths`.
+
+**Grids**: `8ths`, `16ths`, `32nds`, `triplets`, `16th triplets`/`sextuplets`, `quintuplets`, `septuplets`.
+
+### Changing the meter
+
+`time` maps beats one to one. Within a beat, straight subdivisions become triplet ones and
+back: a hi-hat playing every 8th keeps playing every note of the new grid; single notes move to
+the nearest slot (the "and" lands on the last triplet note, which gives the shuffle feel).
+By default each bar is rewritten on its own: a 4/4 bar in 3/4 keeps beats 1 to 3, and in 6/8 it
+keeps beats 1 and 2 (so the backbeat on 2 stays on beat 2). Add `continuous` to let the pattern
+run through every beat across barlines instead; it repeats until it lines up with the new bar.
+
+## Homework
+
+Any file can have a `homework:` list (the bundled one is `homework.yaml`):
+
+```yaml
+homework:
+  - title: Lesson 2 — ghost notes
+    date: 2026-12-01
+    due: 2026-12-08
+    notes: Keep the ghost notes low and even.
+    items:
+      - exercise: grooves/funk                         # collection-file/exercise-id
+        variations: [No ghosts (learn the frame first)] # variation names, applied in order
+        do: accent on 1                                 # extra changes (optional)
+        tempo: 70
+        note: Shown at the top of the exercise.
+      - exercise: pages/bass-drum-8ths
+        item: 5                                         # a numbered item of a page
+```
+
+The newest assignment is shown on the home screen; older ones are folded below it.

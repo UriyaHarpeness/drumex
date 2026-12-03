@@ -1,0 +1,30 @@
+# Homework: assignments that point at exercises (collection/exercise) with preset
+# variations, tempo and notes. The newest date is shown first.
+homework:
+  - title: Lesson 2 — ghost notes
+    date: 2026-12-01
+    due: 2026-12-08
+    notes: Keep the ghost notes low and even. Record yourself once at the end of the week.
+    items:
+      - exercise: grooves/funk
+        variations: [No ghosts (learn the frame first)]
+        tempo: 70
+        note: Frame first. Only add the ghosts once this feels easy.
+      - exercise: grooves/funk
+        tempo: 76
+      - exercise: rudiments/paradiddle
+        variations: [Accents on the hi-hat]
+        tempo: 80
+      - exercise: pages/bass-drum-8ths
+        item: 5
+        note: Numbers 5 to 8, each one until it's easy.
+
+  - title: Lesson 1 — time and sticking
+    date: 2026-11-24
+    items:
+      - exercise: grooves/rock-basic
+        variations: [Hi-hat foot on 2 and 4]
+        note: Loop the bar at 80, then speed up each loop to 100.
+      - exercise: rudiments/singles
+        do: accent on beats
+        tempo: 90

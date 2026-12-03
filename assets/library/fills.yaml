@@ -1,0 +1,64 @@
+collection: Fills
+category: Fills and phrasing
+order: 50
+description: Four-bar phrases with a fill in the last bar. Parts from other files are used as collection/part.
+
+parts:
+  fill-16ths: |
+    sn | xxxx xxxx .... .... |
+    t1 | .... .... xxxx .... |
+    ft | .... .... .... xxxx |
+    st | RLRL RLRL RLRL RLRL |
+
+  fill-triplets: |
+    sn | xxx xxx ... ... |
+    t1 | ... ... xxx ... |
+    ft | ... ... ... xxx |
+    st | RLR LRL RLR LRL |
+
+  fill-half-bar: |
+    hh | x.x. x.x. .... .... |
+    sn | .... X... xxxx xxxx |
+    bd | x... .... .... .... |
+
+  crash-one: |
+    cr | x... .... .... .... |
+    bd | x... .... .... .... |
+
+exercises:
+  - id: phrase-16ths
+    title: Rock phrase, 16th-note fill
+    level: 2
+    tempo: 90
+    tags: [fills, rock, phrasing]
+    description: Three bars of time, one bar of fill, then crash back in on 1.
+    part: grooves/rock-8ths x3 then fill-16ths then crash-one
+    variations:
+      - name: Triplet fill
+        do: |
+          bars 1-3
+          then fill-triplets
+          then crash-one
+      - name: Half-bar fill
+        do: |
+          bars 1-3
+          then fill-half-bar
+          then crash-one
+      - name: Flams on the toms
+        do: flam t1 ft on beats
+      - name: Accent each beat of the fill
+        do: accent on beats in bar 4
+      - name: Just the fill and the crash
+        do: bars 4-5
+
+  - id: fill-only
+    title: Triplet fill around the kit
+    level: 1
+    tempo: 80
+    tags: [fills, triplets]
+    part: fill-triplets
+    variations:
+      - name: Bass drum on the beats
+        do: add bd on beats
+      - name: Lead left
+        do: lead left

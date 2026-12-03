@@ -1,0 +1,134 @@
+collection: Rudiments
+category: Technique
+order: 20
+description: Sticking patterns on the snare. Every one can move around the kit with a variation.
+
+parts:
+  singles: |
+    sn | xxxx xxxx xxxx xxxx |
+    st | RLRL RLRL RLRL RLRL |
+
+  doubles: |
+    sn | xxxx xxxx xxxx xxxx |
+    st | RRLL RRLL RRLL RRLL |
+
+  paradiddle: |
+    sn | Xxxx Xxxx Xxxx Xxxx |
+    st | RLRR LRLL RLRR LRLL |
+
+  paradiddle-diddle: |
+    sn | Xxxxxx Xxxxxx Xxxxxx Xxxxxx |
+    st | RLRRLL RLRRLL RLRRLL RLRRLL |
+
+  flam-taps: |
+    sn | fx fx fx fx |
+    st | RR LL RR LL |
+
+  drags: |
+    sn | d.x. d.x. d.x. d.x. |
+    st | R.L. L.R. R.L. L.R. |
+
+  triplet-singles:
+    time: 4/4
+    tab: |
+      sn | Xxx Xxx Xxx Xxx |
+      st | RLR LRL RLR LRL |
+
+exercises:
+  - id: singles
+    title: Single strokes
+    level: 1
+    tempo: 100
+    tags: [singles, 16ths]
+    part: singles
+    variations:
+      - name: Lead left
+        do: lead left
+      - name: Accent every 3rd note
+        description: Accents in groups of three, over the barline.
+        do: |
+          repeat 3
+          accent every 3rd note
+      - name: Right hand on the floor tom
+        do: |
+          replace sn with ft
+          replace ft with sn on e and a
+      - name: Bass drum on quarters
+        do: add bd on beats
+      - name: As triplets
+        do: play 16ths as triplets
+      - name: As quintuplets
+        do: play 16ths as quintuplets
+
+  - id: doubles
+    title: Double strokes
+    level: 1
+    tempo: 90
+    tags: [doubles, 16ths]
+    part: doubles
+    variations:
+      - name: Accent the first of each pair
+        do: accent on beats and &
+      - name: Buzz the downbeats
+        do: buzz sn on beats
+
+  - id: paradiddle
+    title: Paradiddle
+    level: 2
+    tempo: 90
+    tags: [paradiddle, 16ths]
+    part: paradiddle
+    variations:
+      - name: Accents on the hi-hat
+        description: The classic groove application; accents go to the hi-hat, taps to the snare.
+        do: |
+          replace sn with hh on beats
+          add bd on 1 and 3
+      - name: Around the toms
+        do: |
+          replace sn with t1 on 1 and 3
+          replace sn with ft on 2 and 4
+      - name: Inverted (lead left)
+        do: lead left
+      - name: As 6/8
+        do: time 6/8 continuous
+
+  - id: paradiddle-diddle
+    title: Paradiddle-diddle
+    level: 2
+    tempo: 80
+    tags: [paradiddle, sextuplets]
+    part: paradiddle-diddle
+    variations:
+      - name: As 16ths (over the barline)
+        do: play sextuplets as 16ths
+
+  - id: flam-taps
+    title: Flam taps
+    level: 3
+    tempo: 80
+    tags: [flams, 8ths]
+    part: flam-taps
+    variations:
+      - name: Accent the flams
+        do: accent on beats
+
+  - id: drags
+    title: Drag taps
+    level: 3
+    tempo: 80
+    tags: [drags]
+    part: drags
+
+  - id: triplet-singles
+    title: Triplet singles
+    level: 1
+    tempo: 110
+    tags: [singles, triplets]
+    part: triplet-singles
+    variations:
+      - name: Accent every 4th note
+        description: Four over three. It lines up again after a full bar.
+        do: accent every 4th note
+      - name: Bass drum on the beat
+        do: add bd on beats

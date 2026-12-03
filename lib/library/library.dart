@@ -1,0 +1,748 @@
+import 'package:drum_notation/drum_notation.dart';
+import 'package:drum_notation/samples.dart';
+import 'package:flutter/services.dart';
+import 'package:yaml/yaml.dart';
+
+import 'instruments.dart';
+import 'pattern.dart';
+import 'tab.dart';
+import 'variation.dart';
+
+/// A problem found while loading or building the library, pointing at a file and line.
+class LibraryIssue implements Exception {
+  final String file;
+  final int? line;
+  final String message;
+
+  /// What was being built, like "Grooves › Rock beat › In 6/8".
+  final String? where;
+
+  const LibraryIssue(this.file, this.line, this.message, {this.where});
+
+  @override
+  String toString() => '$file${line == null ? '' : ':$line'}: ${where == null ? '' : '$where: '}$message';
+}
+
+/// A named part: a tab, or a cell (a short stream on one instrument).
+class PartDef {
+  final String name;
+  final String file;
+
+  /// File line of the first line of the tab.
+  final int line;
+  final Pattern Function() _build;
+
+  PartDef(this.name, this.file, this.line, this._build);
+
+  Pattern build() {
+    try {
+      return _build();
+    } on SourceError catch (e) {
+      throw LibraryIssue(file, line + e.line - 1, e.message, where: 'part "$name"');
+    }
+  }
+}
+
+class VariationDef {
+  final String name;
+  final String? description;
+  final String source;
+  final int line;
+
+  const VariationDef({required this.name, required this.source, this.description, this.line = 1});
+}
+
+/// One numbered exercise on a page of short ones (like a page of a drum book).
+class ExerciseItem {
+  /// 1-based, as printed.
+  final int number;
+  final String? title;
+
+  /// A part expression, like [Exercise.part].
+  final String part;
+  final int line;
+
+  const ExerciseItem({required this.number, required this.part, this.title, this.line = 1});
+
+  String get label => title == null ? 'No. $number' : 'No. $number: $title';
+}
+
+class Exercise {
+  final Collection collection;
+  final String id;
+  final String title;
+  final String? description;
+
+  /// 1 (beginner) to 5 (advanced).
+  final int? level;
+  final double? tempo;
+  final List<String> tags;
+  final List<VariationDef> variations;
+  final int line;
+
+  /// A part expression like `groove`, `a + b`, `a then b` or `cells-3*`.
+  final String? part;
+  final int partLine;
+
+  /// Numbered exercises (a book page). When set, [part] is unused; each item is played
+  /// over [over] if given, and variations apply to every item.
+  final List<ExerciseItem> items;
+
+  /// A part every item is layered with (the hands, when the items are bass drum lines).
+  final String? over;
+  final int overLine;
+
+  /// A fixed score (built-in showcase); variations don't apply to these.
+  final Score Function()? score;
+
+  Exercise({
+    required this.collection,
+    required this.id,
+    required this.title,
+    this.description,
+    this.level,
+    this.tempo,
+    this.tags = const [],
+    this.variations = const [],
+    this.line = 1,
+    this.part,
+    this.partLine = 1,
+    this.items = const [],
+    this.over,
+    this.overLine = 1,
+    this.score,
+  });
+
+  String get fullId => '${collection.id}/$id';
+
+  bool get supportsVariations => score == null;
+
+  String get file => collection.file;
+
+  bool get hasItems => items.isNotEmpty;
+
+  /// The exercise before any variation; for a page of [items], the item at index [item].
+  Pattern pattern({int item = 0}) {
+    final lib = collection.library;
+    Pattern p;
+    if (hasItems) {
+      final it = items[item];
+      final where = '$title › ${it.label}';
+      p = lib.resolvePart(it.part, collection, file: file, line: it.line, where: where);
+      final base = over;
+      if (base != null) p = p.layer(lib.resolvePart(base, collection, file: file, line: overLine, where: where));
+    } else {
+      final expr = part;
+      if (expr == null) throw LibraryIssue(file, line, 'exercise "$id" has no part or tab', where: title);
+      p = lib.resolvePart(expr, collection, file: file, line: partLine, where: title);
+    }
+    if (tempo != null) p = p.copyWith(tempo: () => tempo);
+    return p.copyWith(tempo: () => p.tempo ?? 100);
+  }
+
+  /// Builds the score with [applied] variations (in order) and any [custom] text on top.
+  /// For a page of [items], builds the item at index [item], or all of them in a row (each
+  /// numbered) when [item] is null.
+  Score build({List<VariationDef> applied = const [], String? custom, int? item}) {
+    final fixed = score;
+    if (fixed != null) return fixed();
+    final changes = [
+      ...applied,
+      if (custom != null && custom.trim().isNotEmpty) VariationDef(name: 'Custom', source: custom),
+    ];
+    final names = [for (final v in changes) v.name];
+    if (!hasItems) return _vary(pattern(), changes).toScore(title: title, subtitle: _subtitle(names));
+    if (item != null) {
+      return _vary(
+        pattern(item: item),
+        changes,
+      ).toScore(title: title, subtitle: _subtitle([items[item].label, ...names]));
+    }
+    Pattern? all;
+    final labels = <int, String>{};
+    for (var i = 0; i < items.length; i++) {
+      final p = _vary(pattern(item: i), changes).fitted();
+      labels[all?.barCount ?? 0] = '${items[i].number}';
+      all = all == null ? p : all.then(p);
+    }
+    return all!.toScore(title: title, subtitle: _subtitle(names), labels: labels);
+  }
+
+  static String? _subtitle(List<String> parts) => parts.isEmpty ? null : parts.join(' · ');
+
+  Pattern _vary(Pattern p, List<VariationDef> changes) {
+    final context = collection.library.contextFor(collection);
+    for (final v in changes) {
+      try {
+        p = applyVariation(p, v.source, context);
+      } on SourceError catch (e) {
+        throw LibraryIssue(
+          file,
+          v.name == 'Custom' ? e.line : v.line + e.line - 1,
+          e.message,
+          where: '$title › ${v.name}',
+        );
+      }
+    }
+    return p;
+  }
+}
+
+class Collection {
+  final Library library;
+  final String id;
+  final String file;
+  final String title;
+  final String category;
+  final String? description;
+  final int order;
+  final Map<String, PartDef> parts = {};
+  final List<Exercise> exercises = [];
+
+  Collection(
+    this.library, {
+    required this.id,
+    required this.file,
+    required this.title,
+    required this.category,
+    this.description,
+    this.order = 100,
+  });
+
+  Set<String> get tags => {for (final e in exercises) ...e.tags};
+}
+
+class AssignmentItem {
+  final String exerciseId;
+  final List<String> variations;
+  final String? custom;
+  final double? tempo;
+  final String? note;
+  final Exercise? exercise;
+
+  /// For a page of numbered exercises, the 1-based number to open.
+  final int? item;
+
+  const AssignmentItem({
+    required this.exerciseId,
+    this.item,
+    this.variations = const [],
+    this.custom,
+    this.tempo,
+    this.note,
+    this.exercise,
+  });
+
+  List<VariationDef> get variationDefs => [
+    for (final name in variations) ...?exercise?.variations.where((v) => v.name.toLowerCase() == name.toLowerCase()),
+  ];
+}
+
+/// One homework assignment (a lesson's worth of exercises).
+class Assignment {
+  final String title;
+  final DateTime? date;
+  final DateTime? due;
+  final String? notes;
+  final List<AssignmentItem> items;
+
+  const Assignment({required this.title, this.date, this.due, this.notes, this.items = const []});
+}
+
+/// All collections, exercises and homework. See `docs/authoring.md` for the file format.
+class Library {
+  final List<Collection> collections = [];
+  final List<Assignment> homework = [];
+  final List<LibraryIssue> issues = [];
+
+  Library._();
+
+  Iterable<Exercise> get exercises => collections.expand((c) => c.exercises);
+
+  Exercise? exercise(String fullId) {
+    for (final e in exercises) {
+      if (e.fullId == fullId) return e;
+    }
+    return null;
+  }
+
+  List<String> get categories {
+    final seen = <String>[];
+    for (final c in collections) {
+      if (!seen.contains(c.category)) seen.add(c.category);
+    }
+    return seen;
+  }
+
+  /// Loads every `assets/library/*.yaml` file from [bundle].
+  static Future<Library> load(AssetBundle bundle, {bool showcase = true}) async {
+    final manifest = await AssetManifest.loadFromAssetBundle(bundle);
+    final files = <String, String>{};
+    for (final path in manifest.listAssets()) {
+      if (path.startsWith('assets/library/') && (path.endsWith('.yaml') || path.endsWith('.yml'))) {
+        files[path.substring('assets/library/'.length)] = await bundle.loadString(path);
+      }
+    }
+    return Library.parse(files, showcase: showcase);
+  }
+
+  /// Parses library files (name → YAML text).
+  factory Library.parse(Map<String, String> files, {bool showcase = true}) {
+    final lib = Library._();
+    final names = files.keys.toList()..sort();
+    final pendingHomework = <(String, YamlList)>[];
+    for (final name in names) {
+      try {
+        final doc = loadYamlNode(files[name]!, sourceUrl: Uri.file(name));
+        if (doc is! YamlMap) throw LibraryIssue(name, 1, 'expected a map with "collection:" or "homework:"');
+        if (doc['homework'] != null) {
+          final list = doc.nodes['homework'];
+          if (list is! YamlList) throw LibraryIssue(name, _line(doc), '"homework" must be a list');
+          pendingHomework.add((name, list));
+        }
+        if (doc['collection'] != null) lib._parseCollection(name, doc);
+      } on YamlException catch (e) {
+        lib.issues.add(LibraryIssue(name, (e.span?.start.line ?? 0) + 1, e.message));
+      } on LibraryIssue catch (e) {
+        lib.issues.add(e);
+      }
+    }
+    if (showcase) lib._addShowcase();
+    lib.collections.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.title.compareTo(b.title));
+    for (final (name, list) in pendingHomework) {
+      lib._parseHomework(name, list);
+    }
+    lib.homework.sort((a, b) => (b.date ?? DateTime(0)).compareTo(a.date ?? DateTime(0)));
+    return lib;
+  }
+
+  void _addShowcase() {
+    final c = Collection(
+      this,
+      id: 'showcase',
+      file: '(built in)',
+      title: 'Notation showcase',
+      category: 'Reference',
+      description: 'Every notation feature the renderer supports.',
+      order: 1000,
+    );
+    for (final MapEntry(key: name, value: build) in sampleScores.entries) {
+      c.exercises.add(
+        Exercise(
+          collection: c,
+          id: name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+          title: name,
+          score: build,
+          tags: const ['reference'],
+        ),
+      );
+    }
+    collections.add(c);
+  }
+
+  void _parseCollection(String file, YamlMap doc) {
+    final id = file.replaceAll(RegExp(r'\.ya?ml$'), '');
+    final c = Collection(
+      this,
+      id: id,
+      file: file,
+      title: _string(doc, 'collection', file)!,
+      category: _string(doc, 'category', file) ?? 'Exercises',
+      description: _string(doc, 'description', file),
+      order: (doc['order'] as num?)?.toInt() ?? 100,
+    );
+    final defaultTime = _meter(doc, file);
+    final parts = doc.nodes['parts'];
+    if (parts is YamlMap) {
+      for (final entry in parts.nodes.entries) {
+        final name = (entry.key as YamlNode).value.toString();
+        try {
+          c.parts[name] = _part(name, entry.value, file, defaultTime);
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+    } else if (parts != null) {
+      issues.add(LibraryIssue(file, _line(parts), '"parts" must be a map of name: tab'));
+    }
+    final cells = doc.nodes['cells'];
+    if (cells != null) {
+      for (final node in cells is YamlList ? cells.nodes : [cells]) {
+        try {
+          _cells(c, node, file, defaultTime);
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+    }
+    final exercises = doc.nodes['exercises'];
+    if (exercises is YamlList) {
+      for (final node in exercises.nodes) {
+        try {
+          c.exercises.add(_exercise(c, node, file, defaultTime));
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+    } else if (exercises != null) {
+      issues.add(LibraryIssue(file, _line(exercises), '"exercises" must be a list'));
+    }
+    final ids = <String>{};
+    for (final e in c.exercises) {
+      if (!ids.add(e.id)) issues.add(LibraryIssue(file, e.line, 'duplicate exercise id "${e.id}"'));
+    }
+    collections.add(c);
+  }
+
+  PartDef _part(String name, YamlNode node, String file, TimeSignature? defaultTime) {
+    if (node is YamlScalar) {
+      final text = node.value.toString();
+      final line = _contentLine(node);
+      return PartDef(name, file, line, () => parseTab(text, time: defaultTime ?? TimeSignature.fourFour));
+    }
+    if (node is YamlMap) {
+      final time = _meter(node, file) ?? defaultTime ?? TimeSignature.fourFour;
+      final tab = node.nodes['tab'];
+      if (tab is! YamlScalar) throw LibraryIssue(file, _line(node), 'part "$name" needs a "tab"');
+      return PartDef(name, file, _contentLine(tab), () => parseTab(tab.value.toString(), time: time));
+    }
+    throw LibraryIssue(file, _line(node), 'part "$name" must be a tab (text) or a map with "tab"');
+  }
+
+  /// `cells: {name: 3s, grid: 16th, instrument: sn, items: [x.., .x.]}` defines parts
+  /// `3s-1`, `3s-2`, ... (and `3s` for all of them in a row).
+  void _cells(Collection c, YamlNode node, String file, TimeSignature? defaultTime) {
+    if (node is! YamlMap) {
+      throw LibraryIssue(file, _line(node), 'each "cells" entry needs name, grid, instrument and items');
+    }
+    final name = _string(node, 'name', file) ?? (throw LibraryIssue(file, _line(node), 'cells need a "name"'));
+    final gridText = _string(node, 'grid', file) ?? '16th';
+    final grid =
+        parseGrid(gridText.toLowerCase()) ??
+        (throw LibraryIssue(file, _line(node), '"$gridText" is not a grid (use 8th, 16th, triplet, ...)'));
+    final instText = _string(node, 'instrument', file) ?? 'sn';
+    final instrument =
+        instrumentFor(instText) ?? (throw LibraryIssue(file, _line(node), 'unknown instrument "$instText"'));
+    final items = node.nodes['items'];
+    if (items is! YamlList) throw LibraryIssue(file, _line(node), 'cells need a list of "items" like [x.., .x.]');
+    final time = _meter(node, file) ?? defaultTime ?? TimeSignature.fourFour;
+    final names = <String>[];
+    for (var k = 0; k < items.nodes.length; k++) {
+      final item = items.nodes[k];
+      final partName = '$name-${k + 1}';
+      final text = item.value.toString();
+      final line = _line(item);
+      c.parts[partName] = PartDef(partName, file, line, () => parseCell(text, instrument, grid, time: time, line: 1));
+      names.add(partName);
+    }
+    c.parts[name] = PartDef(name, file, _line(node), () {
+      var p = c.parts[names.first]!.build();
+      for (final n in names.skip(1)) {
+        p = p.copyWith(
+          hits: [...p.hits, ...c.parts[n]!.build().hits.map((h) => h.at(h.time + p.length))],
+          length: p.length + c.parts[n]!.build().length,
+        );
+      }
+      return p;
+    });
+  }
+
+  Exercise _exercise(Collection c, YamlNode node, String file, TimeSignature? defaultTime) {
+    if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each exercise must be a map with id, title and part');
+    final line = _line(node);
+    final id = _string(node, 'id', file) ?? (throw LibraryIssue(file, line, 'exercise needs an "id"'));
+    final title = _string(node, 'title', file) ?? id;
+    final time = _meter(node, file) ?? defaultTime;
+    String? part = _string(node, 'part', file);
+    var partLine = node.nodes['part'] == null ? line : _line(node.nodes['part']!);
+    final tab = node.nodes['tab'];
+    if (tab != null) {
+      if (part != null) throw LibraryIssue(file, line, 'exercise "$id" has both "part" and "tab"; use one');
+      final inline = '_${c.id}_$id';
+      c.parts[inline] = _part(inline, tab, file, time);
+      part = inline;
+      partLine = _contentLine(tab);
+    }
+    final items = <ExerciseItem>[];
+    final itemNodes = node.nodes['items'];
+    if (itemNodes != null) {
+      if (part != null) throw LibraryIssue(file, line, 'exercise "$id" has both "items" and a part or tab; use one');
+      if (itemNodes is! YamlList || itemNodes.nodes.isEmpty) {
+        throw LibraryIssue(file, _line(itemNodes), '"items" must be a list of tabs or parts');
+      }
+      for (final n in itemNodes.nodes) {
+        items.add(_item(c, id, items.length + 1, n, file, time));
+      }
+    }
+    String? over;
+    var overLine = line;
+    final overNode = node.nodes['over'];
+    if (overNode != null) {
+      if (items.isEmpty) throw LibraryIssue(file, _line(overNode), '"over" only applies to exercises with "items"');
+      (over, overLine) = _partOrTab(c, '_${c.id}_${id}_over', overNode, file, time);
+    }
+    final variations = <VariationDef>[];
+    final vs = node.nodes['variations'];
+    if (vs is YamlList) {
+      for (final v in vs.nodes) {
+        if (v is YamlScalar) {
+          // A bare line is its own name.
+          variations.add(VariationDef(name: v.value.toString(), source: v.value.toString(), line: _line(v)));
+        } else if (v is YamlMap) {
+          final source = v.nodes['do'];
+          if (source is! YamlScalar) throw LibraryIssue(file, _line(v), 'variation needs a "do" with the changes');
+          variations.add(
+            VariationDef(
+              name: _string(v, 'name', file) ?? source.value.toString().split('\n').first,
+              description: _string(v, 'description', file),
+              source: source.value.toString(),
+              line: _contentLine(source),
+            ),
+          );
+        }
+      }
+    } else if (vs != null) {
+      throw LibraryIssue(file, _line(vs), '"variations" must be a list');
+    }
+    final tags = node['tags'];
+    final tempo = node['tempo'];
+    if (tempo != null && tempo is! num) throw LibraryIssue(file, _line(node.nodes['tempo']!), 'tempo must be a number');
+    return Exercise(
+      collection: c,
+      id: id,
+      title: title,
+      description: _string(node, 'description', file)?.trim(),
+      level: (node['level'] as num?)?.toInt(),
+      tempo: (tempo as num?)?.toDouble(),
+      tags: tags is List ? [for (final t in tags) t.toString()] : (tags == null ? const [] : [tags.toString()]),
+      variations: variations,
+      line: line,
+      part: part,
+      partLine: partLine,
+      items: items,
+      over: over,
+      overLine: overLine,
+    );
+  }
+
+  /// An item is a tab (text with `|`), a part expression, or a map with `tab` or `part`
+  /// and an optional `title`.
+  ExerciseItem _item(Collection c, String id, int number, YamlNode node, String file, TimeSignature? time) {
+    String? title;
+    var source = node;
+    if (node is YamlMap) {
+      title = _string(node, 'title', file);
+      source =
+          node.nodes['tab'] ??
+          node.nodes['part'] ??
+          (throw LibraryIssue(file, _line(node), 'item $number needs a "tab" or a "part"'));
+    }
+    final (part, line) = _partOrTab(c, '_${c.id}_${id}_$number', source, file, time);
+    return ExerciseItem(number: number, title: title, part: part, line: line);
+  }
+
+  /// Text with `|` is an inline tab (registered as part [inlineName]); anything else is a
+  /// part expression. Returns the expression and its line.
+  (String, int) _partOrTab(Collection c, String inlineName, YamlNode node, String file, TimeSignature? time) {
+    if (node is! YamlScalar) throw LibraryIssue(file, _line(node), 'expected a tab or a part name');
+    final text = node.value.toString();
+    if (!text.contains('|')) return (text.trim(), _line(node));
+    c.parts[inlineName] = _part(inlineName, node, file, time);
+    return (inlineName, _contentLine(node));
+  }
+
+  void _parseHomework(String file, YamlList list) {
+    for (final node in list.nodes) {
+      try {
+        if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each assignment must be a map');
+        final items = <AssignmentItem>[];
+        final nodes = node.nodes['items'];
+        for (final item in nodes is YamlList ? nodes.nodes : const <YamlNode>[]) {
+          if (item is! YamlMap) throw LibraryIssue(file, _line(item), 'each item needs an "exercise"');
+          final id =
+              _string(item, 'exercise', file) ?? (throw LibraryIssue(file, _line(item), 'item needs an "exercise"'));
+          final exercise = this.exercise(id);
+          if (exercise == null) {
+            final hint = suggest(id, exercises.map((e) => e.fullId));
+            issues.add(
+              LibraryIssue(
+                file,
+                _line(item),
+                'no exercise "$id"${hint == null ? '' : ' (did you mean "$hint"?)'}; use collection/exercise ids',
+              ),
+            );
+          }
+          final number = item['item'];
+          if (number != null &&
+              (number is! int || exercise != null && (number < 1 || number > exercise.items.length))) {
+            issues.add(
+              LibraryIssue(
+                file,
+                _line(item.nodes['item']!),
+                exercise != null && !exercise.hasItems
+                    ? '"$id" has no numbered items'
+                    : '"item" must be a number from 1 to ${exercise?.items.length ?? '?'}',
+              ),
+            );
+          }
+          final vs = item['variations'];
+          final names = vs is List ? [for (final v in vs) v.toString()] : (vs == null ? <String>[] : [vs.toString()]);
+          for (final n in names) {
+            if (exercise != null && !exercise.variations.any((v) => v.name.toLowerCase() == n.toLowerCase())) {
+              issues.add(LibraryIssue(file, _line(item), '"$id" has no variation named "$n"'));
+            }
+          }
+          items.add(
+            AssignmentItem(
+              exerciseId: id,
+              exercise: exercise,
+              item: number is int && exercise != null && number >= 1 && number <= exercise.items.length ? number : null,
+              variations: names,
+              custom: _string(item, 'do', file),
+              tempo: (item['tempo'] as num?)?.toDouble(),
+              note: _string(item, 'note', file)?.trim(),
+            ),
+          );
+        }
+        homework.add(
+          Assignment(
+            title: _string(node, 'title', file) ?? 'Homework',
+            date: _date(node, 'date', file),
+            due: _date(node, 'due', file),
+            notes: _string(node, 'notes', file)?.trim(),
+            items: items,
+          ),
+        );
+      } on LibraryIssue catch (e) {
+        issues.add(e);
+      }
+    }
+  }
+
+  /// Variation context for exercises of [c]: its own parts by name, every part as
+  /// `collection/part`.
+  VariationContext contextFor(Collection c) => VariationContext(
+    parts: {
+      for (final other in collections)
+        for (final p in other.parts.values) '${other.id}/${p.name}': p.build,
+      for (final p in c.parts.values) p.name: p.build,
+    },
+  );
+
+  /// Resolves `a`, `a + b` (together), `a then b` (in a row), `a x2`, `cells-*` (all
+  /// matching parts in a row), and `collection/part`.
+  Pattern resolvePart(String expr, Collection c, {required String file, required int line, String? where}) {
+    final parts = contextFor(c).parts;
+    Pattern one(String name) {
+      var n = name.trim();
+      var times = 1;
+      final m = RegExp(r'^(.*?)\s*[x×](\d+)$').firstMatch(n);
+      if (m != null) {
+        n = m[1]!;
+        times = int.parse(m[2]!);
+      }
+      Pattern p;
+      if (n.endsWith('*')) {
+        final prefix = n.substring(0, n.length - 1);
+        final matches = c.parts.keys.where((k) => k.startsWith(prefix) && !k.startsWith('_')).toList();
+        if (matches.isEmpty) throw LibraryIssue(file, line, 'no parts match "$n"', where: where);
+        p = parts[matches.first]!();
+        for (final k in matches.skip(1)) {
+          p = p.then(parts[k]!());
+        }
+      } else {
+        final build = parts[n];
+        if (build == null) {
+          final hint = suggest(n, parts.keys);
+          throw LibraryIssue(
+            file,
+            line,
+            'no part named "$n"${hint == null ? '' : ' (did you mean "$hint"?)'}',
+            where: where,
+          );
+        }
+        p = build();
+      }
+      return times > 1 ? p.fitted().repeated(times) : p;
+    }
+
+    Pattern? result;
+    for (final seq in expr.split(RegExp(r'\s+then\s+'))) {
+      Pattern? layered;
+      for (final name in seq.split('+')) {
+        final p = one(name);
+        layered = layered == null ? p : layered.layer(p);
+      }
+      result = result == null ? layered : result.then(layered!);
+    }
+    return result!;
+  }
+
+  /// Builds every exercise and every variation, collecting problems.
+  List<LibraryIssue> validate() {
+    final out = [...issues];
+    for (final c in collections) {
+      for (final p in c.parts.values) {
+        try {
+          p.build().toScore();
+        } on LibraryIssue catch (e) {
+          out.add(e);
+        }
+      }
+      for (final e in c.exercises) {
+        try {
+          e.build();
+          for (final v in e.variations) {
+            try {
+              e.build(applied: [v]);
+            } on LibraryIssue catch (issue) {
+              out.add(issue);
+            }
+          }
+        } on LibraryIssue catch (issue) {
+          out.add(issue);
+        } catch (error) {
+          out.add(LibraryIssue(e.file, e.line, 'could not build: $error', where: e.title));
+        }
+      }
+    }
+    final seen = <String>{};
+    return [
+      for (final i in out)
+        if (seen.add(i.toString())) i,
+    ];
+  }
+}
+
+int _line(YamlNode node) => node.span.start.line + 1;
+
+/// First line of a scalar's text (the line after `|` for block scalars).
+int _contentLine(YamlNode node) {
+  final style = node is YamlScalar ? node.style : null;
+  final block = style == ScalarStyle.LITERAL || style == ScalarStyle.FOLDED;
+  return _line(node) + (block ? 1 : 0);
+}
+
+String? _string(YamlMap map, String key, String file) {
+  final v = map.nodes[key];
+  if (v == null || v.value == null) return null;
+  if (v is! YamlScalar) throw LibraryIssue(file, _line(v), '"$key" must be text');
+  return v.value.toString();
+}
+
+TimeSignature? _meter(YamlMap map, String file) {
+  final node = map.nodes['time'];
+  if (node == null) return null;
+  try {
+    return parseMeter(node.value.toString());
+  } on SourceError catch (e) {
+    throw LibraryIssue(file, _line(node), e.message);
+  }
+}
+
+DateTime? _date(YamlMap map, String key, String file) {
+  final text = _string(map, key, file);
+  if (text == null) return null;
+  return DateTime.tryParse(text) ??
+      (throw LibraryIssue(file, _line(map.nodes[key]!), '"$text" is not a date like 2026-12-01'));
+}

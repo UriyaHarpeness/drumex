@@ -1,0 +1,79 @@
+# Pages: many short numbered exercises on one page, like a page of a groove book.
+# `over` is layered with every item, so the items only need the line that changes.
+collection: Groove pages
+category: Time keeping
+order: 15
+description: Pages of short numbered grooves. Pick a number to practise it, or play the whole page.
+
+parts:
+  hands-8ths: |
+    hh | xxxxxxxx |
+    sn | ..x...x. |
+
+  hands-16ths: |
+    hh | xxxx xxxx xxxx xxxx |
+    sn | .... x... .... x... |
+
+exercises:
+  - id: bass-drum-8ths
+    title: Bass drum on 8ths
+    level: 1
+    tempo: 80
+    tags: [rock, 8ths, bass drum]
+    description: |
+      The hands stay the same; only the bass drum changes. Play each one until it feels
+      automatic, then move to the next.
+    over: hands-8ths
+    items:
+      - bd | x...x... |
+      - bd | x.x.x... |
+      - bd | x...x.x. |
+      - bd | x.x.x.x. |
+      - bd | x..xx... |
+      - bd | xx..x... |
+      - bd | x...xx.. |
+      - bd | x.x..x.. |
+      - bd | ...xx... |
+      - bd | x..x..x. |
+      - bd | xx..xx.. |
+      - bd | x.xxx.x. |
+      - title: Two bars
+        tab: bd | x...x.x. | x.x..x.. |
+      - title: Two bars, with a crash
+        tab: |
+          cr | x....... | ........ |
+          bd | x..x.x.. | x.x.x..x |
+    variations:
+      - name: Ride instead of hi-hat
+        do: replace hh with ride
+      - name: Quarter-note hi-hat
+        do: remove hh on &
+      - name: Open hat on the last and
+        do: open hh on 4&
+      - name: Hi-hat foot on 2 and 4
+        do: add hf on 2 and 4
+      - name: Each one twice
+        do: repeat 2
+
+  - id: bass-drum-16ths
+    title: Bass drum on 16ths
+    level: 2
+    tempo: 70
+    tags: [rock, 16ths, bass drum]
+    over: hands-16ths
+    items:
+      - bd | x... ..x. x... .... |
+      - bd | x... ...x x... .... |
+      - bd | x..x ..x. x... .... |
+      - bd | x... .x.. x..x .... |
+      - bd | x.x. ..x. x... ..x. |
+      - bd | x... ...x ..x. .x.. |
+      - bd | xx.. ..x. x... ..xx |
+      - bd | x..x .x.. ..x. x..x |
+    variations:
+      - name: One hand on 8ths
+        do: remove hh on e and a
+      - name: Ghosts in the gaps
+        do: add ghost sn on 2e and 4a
+      - name: Each one twice
+        do: repeat 2

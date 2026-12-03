@@ -1,0 +1,44 @@
+# Reading: long exercises, read top to bottom like a page of a reading book.
+# One row per line of music: repeating an instrument starts the next line.
+collection: Reading
+category: Reading
+order: 40
+description: Long syncopation and reading exercises, written a line of four bars at a time.
+
+parts:
+  syncopation-16ths: |
+    sn | x.....x.x..x.... | ..x...x..x..x... | ....x...x..x.... | ..x..x..x....... |
+    sn | x..x...x..x...x. | ..x.x...x..x.... | x..x....x..x.... | x..x..x...x.x... |
+    sn | x..........x.... | ..x..x.....x.... | ...x.......x.... | x.x..x..x..x...x |
+    sn | ....x...x.x.x..x | x..xx..xx.x.x... | ..x..x..x..x..x. | .x..x..x...x.... |
+
+exercises:
+  - id: syncopation-16ths
+    title: Sixteenth-note syncopation
+    level: 3
+    tempo: 70
+    tags: [reading, 16ths, syncopation]
+    description: |
+      Sixteen bars of syncopated sixteenths on the snare. Count out loud and keep the
+      bass drum on quarters (the first variation) once the reading is steady.
+    part: syncopation-16ths
+    variations:
+      - name: Bass drum on quarters
+        do: add bd on beats
+      - name: Hi-hat foot on 2 and 4
+        do: add hf on 2 and 4
+      - name: Fill in with singles
+        description: Play every sixteenth; the written notes are accents, the rest are ghosts.
+        do: |
+          accent sn
+          fill 16ths with ghost sn
+          sticking singles
+      - name: Accents on the hi-hat
+        description: Hi-hat on every sixteenth, accented where the snare is written.
+        do: |
+          replace sn with hh
+          accent hh
+          fill 16ths with hh
+          add sn on 2 and 4
+      - name: Lines 1 and 2 only
+        do: bars 1-8

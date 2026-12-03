@@ -1,0 +1,291 @@
+import 'dart:io';
+
+import 'package:drum_notation/drum_notation.dart';
+import 'package:drumx/library/library.dart';
+import 'package:drumx/library/pattern.dart';
+import 'package:drumx/library/tab.dart';
+import 'package:drumx/library/variation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const rock = '''
+hh | xxxxxxxx |
+sn | ..x...x. |
+bd | x...x.x. |
+''';
+
+List<String> times(Pattern p, String instrument) => [
+  for (final h in p.hits)
+    if (h.instrument == instrument) h.time.toString(),
+];
+
+/// Every element of a voice, flattened to "kind:duration" strings.
+List<String> shape(List<VoiceElement> voice) => [
+  for (final e in voice)
+    switch (e) {
+      NoteEvent() => 'n${e.duration}',
+      Rest() => 'r${e.duration}',
+      Tuplet() => 't${e.actual}:${e.normal}[${shape(e.children).join(' ')}]',
+    },
+];
+
+void main() {
+  group('tab', () {
+    test('beats, subdivisions and strokes', () {
+      final p = parseTab(rock);
+      expect(p.length, Fraction(1));
+      expect(times(p, Drums.snare), ['1/4', '3/4']);
+      expect(times(p, Drums.bass), ['0', '1/2', '3/4']);
+      final s = p.toScore();
+      expect(shape(s.measures.single.up).length, 8);
+      expect(shape(s.measures.single.down), ['n1/4', 'r1/4', 'n1/4', 'n1/4']);
+    });
+
+    test('groups set tuplets, 2: spans beats', () {
+      final p = parseTab('''
+sn | xxx xxxxx x.x. 2:xxx |
+''', time: const TimeSignature(5, 4));
+      final up = p.toScore().measures.single.up;
+      expect(shape(up), [
+        't3:2[n1/8 n1/8 n1/8]',
+        't5:4[n1/16 n1/16 n1/16 n1/16 n1/16]',
+        'n1/8',
+        'n1/8',
+        't3:2[n1/4 n1/4 n1/4]',
+      ]);
+    });
+
+    test('sticking, accents and errors with positions', () {
+      final p = parseTab('''
+sn | XgxgXgxg |
+st | RLRLRLRL |
+''');
+      expect(p.hits.first.articulations, {Articulation.accent});
+      expect(p.hits[1].modifiers, {NoteModifier.ghost});
+      expect(p.hits.map((h) => h.sticking).join(), 'RLRLRLRL');
+      expect(
+        () => parseTab('snr | x... |'),
+        throwsA(isA<SourceError>().having((e) => e.message, 'm', contains('did you mean'))),
+      );
+      expect(
+        () => parseTab('sn | x... |\nbd | x... | x... |'),
+        throwsA(isA<SourceError>().having((e) => e.line, 'line', 2)),
+      );
+      expect(
+        () => parseTab('sn | x x x |'),
+        throwsA(isA<SourceError>().having((e) => e.message, 'm', contains('3 of 4'))),
+      );
+    });
+
+    test('time directive and blank lines continue the part', () {
+      final p = parseTab('''
+sn | x... x... x... x... |
+
+time 3/4
+sn | x x x |
+''');
+      expect(p.bars.map((b) => b.time.beats), [4, 3]);
+      expect(p.length, Fraction(7, 4));
+    });
+
+    test('repeating an instrument starts the next line', () {
+      final p = parseTab('''
+sn | x.....x.x..x.... | ..x............. |
+sn | x............... | ...............x |
+st | R............... | ...............L |
+''');
+      expect(p.bars, hasLength(4));
+      expect(times(p, Drums.snare), ['0', '3/8', '1/2', '11/16', '9/8', '2', '63/16']);
+      expect(p.hits.last.sticking, 'L');
+    });
+  });
+
+  group('variations', () {
+    final base = parseTab(rock);
+
+    test('replace, add, remove, keep', () {
+      final p = applyVariation(base, '''
+replace hh with ride
+add hf on 2 and 4
+remove bd on 3
+''');
+      expect(times(p, Drums.ride).length, 8);
+      expect(times(p, Drums.hihatFoot), ['1/4', '3/4']);
+      expect(times(p, Drums.bass), ['0', '3/4']);
+      expect(applyVariation(base, 'keep only sn').hits.length, 2);
+    });
+
+    test('positions: labels, every nth, bars', () {
+      final sn = parseTab('sn | xxxx xxxx xxxx xxxx |');
+      for (final where in ['on every 16th', 'on 16ths', 'everywhere']) {
+        expect(times(applyVariation(sn, 'add hh $where'), Drums.hihat), hasLength(16), reason: where);
+      }
+      expect(times(applyVariation(sn, 'add hh on every 8th'), Drums.hihat), hasLength(8));
+      expect(times(applyVariation(sn, 'add hh on 8ths'), Drums.hihat), hasLength(8));
+      expect(times(applyVariation(sn, 'add hh on every other 8th'), Drums.hihat), ['0', '1/4', '1/2', '3/4']);
+      expect(times(applyVariation(sn, 'add hh on every 4th note'), Drums.hihat), ['0', '1/4', '1/2', '3/4']);
+      final fine = parseTab('sn | x... x... x... x... |');
+      expect(times(applyVariation(fine, 'add hh on every 32nd'), Drums.hihat), hasLength(32));
+      expect(times(applyVariation(fine, 'add hh on every 3rd 32th'), Drums.hihat), hasLength(11));
+      expect(times(applyVariation(sn, 'add hh on every 3 16ths'), Drums.hihat), hasLength(6));
+      expect(times(applyVariation(sn, 'accent sn on every dotted 8th'), Drums.snare), hasLength(16));
+      expect(
+        [
+          for (final h in applyVariation(sn, 'accent sn on every dotted 8th').hits)
+            if (h.articulations.isNotEmpty) h.time.toString(),
+        ],
+        ['0', '3/16', '3/8', '9/16', '3/4', '15/16'],
+      );
+      expect(times(applyVariation(sn, 'add bd on 1 and the and of 2'), Drums.bass), ['0', '3/8']);
+      expect(times(applyVariation(sn, 'add bd on the e of 3'), Drums.bass), ['9/16']);
+      final p = applyVariation(base, 'accent hh on &');
+      expect(
+        [
+          for (final h in p.hits)
+            if (h.articulations.isNotEmpty) h.time.toString(),
+        ],
+        ['1/8', '3/8', '5/8', '7/8'],
+      );
+      final q = applyVariation(base, 'repeat 2\naccent hh every 3rd note');
+      expect(
+        [
+          for (final h in q.hits)
+            if (h.articulations.isNotEmpty) h.time.toString(),
+        ],
+        ['0', '3/8', '3/4', '9/8', '3/2', '15/8'],
+      );
+      final r = applyVariation(base, 'repeat 2\nadd crash with bd in bar 2');
+      expect(times(r, Drums.crash), ['1', '3/2', '7/4']);
+    });
+
+    test('fill, double, shift, sticking', () {
+      final f = applyVariation(base, 'fill 16ths with ghost sn');
+      final ghosts = [
+        for (final h in f.hits)
+          if (h.modifiers.contains(NoteModifier.ghost)) h,
+      ];
+      expect(ghosts.length, 8);
+      final d = applyVariation(base, 'double sn by 16th');
+      expect(times(d, Drums.snare), ['1/4', '5/16', '3/4', '13/16']);
+      final s = applyVariation(base, 'shift bd by 8th');
+      expect(times(s, Drums.bass), ['1/8', '5/8', '7/8']);
+      final st = applyVariation(base, 'sticking paradiddle');
+      expect(
+        [
+          for (final h in st.hits)
+            if (h.sticking != null) h.sticking,
+        ].join(),
+        'RLRRLRLL',
+      );
+    });
+
+    test('4/4 to 6/8: lines fill, backbeat stays on the beat', () {
+      final p = applyVariation(base, 'time 6/8');
+      expect(p.bars.single.time, const TimeSignature(6, 8));
+      expect(times(p, Drums.hihat).length, 6);
+      expect(times(p, Drums.snare), ['3/8']);
+      final c = applyVariation(base, 'time 6/8 continuous');
+      expect(c.bars.length, 2);
+      expect(times(c, Drums.snare), ['3/8', '9/8']);
+    });
+
+    test('play 16ths as triplets lines up after three bars', () {
+      final cell = parseCell('x..x', Drums.snare, Fraction(1, 16));
+      final p = applyVariation(cell, 'play 16ths as triplets').fitted();
+      expect(p.barCount, 1);
+      expect(p.length, Fraction(1));
+      final score = p.toScore();
+      expect(shape(score.measures.single.up)[1], startsWith('t3:2'));
+    });
+
+    test('errors name the line and suggest', () {
+      expect(
+        () => Variation.parse('tempo 90\nreplase hh with ride'),
+        throwsA(
+          isA<SourceError>()
+              .having((e) => e.line, 'line', 2)
+              .having((e) => e.message, 'message', contains('did you mean "replace"')),
+        ),
+      );
+      expect(() => Variation.parse('add sn'), throwsA(isA<SourceError>()));
+      expect(() => applyVariation(base, 'bars 3'), throwsA(isA<SourceError>()));
+    });
+  });
+
+  group('cells and layering', () {
+    test('three over four lines up after three bars', () {
+      final three = parseCell('x..', Drums.snare, Fraction(1, 16));
+      final four = parseCell('x...', Drums.bass, Fraction(1, 16));
+      final layered = three.layer(four);
+      expect(layered.length, Fraction(3, 4));
+      final p = layered.fitted();
+      expect(p.toScore().measures.length, 3);
+      expect(times(p, Drums.snare).length, 16);
+    });
+  });
+
+  group('pages of numbered items', () {
+    final library = Library.parse({
+      'page.yaml': '''
+collection: Page
+parts:
+  hands: |
+    hh | xxxxxxxx |
+    sn | ..x...x. |
+exercises:
+  - id: bd
+    title: Bass drum
+    over: hands
+    items:
+      - bd | x...x... |
+      - title: Two bars
+        tab: bd | x.x..... | x...x.x. |
+    variations:
+      - name: Twice
+        do: repeat 2
+''',
+      'homework.yaml': '''
+homework:
+  - title: Lesson
+    items:
+      - exercise: page/bd
+        item: 2
+      - exercise: page/bd
+        item: 9
+''',
+    }, showcase: false);
+    final e = library.exercise('page/bd')!;
+
+    test('one item is played over the shared part', () {
+      final score = e.build(item: 1);
+      expect(score.measures, hasLength(2));
+      expect(score.subtitle, 'No. 2: Two bars');
+      expect(times(e.pattern(item: 1), Drums.hihat), hasLength(16));
+    });
+
+    test('the whole page numbers each item', () {
+      final score = e.build(applied: [e.variations.single]);
+      expect([for (final m in score.measures) m.label], ['1', null, '2', null, null, null]);
+      expect(score.measures[1].barline, BarlineType.double);
+    });
+
+    test('homework opens an item and reports a bad number', () {
+      final items = library.homework.single.items;
+      expect(items.first.item, 2);
+      expect(items.last.item, isNull);
+      expect(library.issues.single.message, contains('from 1 to 2'));
+    });
+  });
+
+  test('every library file builds, with every variation', () {
+    final dir = Directory('assets/library');
+    final files = {
+      for (final f in dir.listSync().whereType<File>())
+        if (f.path.endsWith('.yaml')) f.uri.pathSegments.last: f.readAsStringSync(),
+    };
+    expect(files, isNotEmpty);
+    final library = Library.parse(files);
+    final issues = library.validate();
+    expect(issues, isEmpty, reason: issues.join('\n'));
+    expect(library.exercises.length, greaterThan(10));
+  });
+}
