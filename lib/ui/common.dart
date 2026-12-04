@@ -137,8 +137,14 @@ class _BarsPerLineEntryState extends State<_BarsPerLineEntry> {
         const SizedBox(height: 4),
         SegmentedButton<int>(
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: [for (final n in barsPerLineChoices) ButtonSegment(value: n, label: Text(n == 0 ? 'Auto' : '$n'))],
+          style: const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+          ),
+          segments: [
+            for (final n in barsPerLineChoices)
+              ButtonSegment(value: n, label: Text(n == 0 ? 'Auto' : '$n', maxLines: 1, softWrap: false)),
+          ],
           selected: {_selected},
           onSelectionChanged: (v) {
             setState(() => _selected = v.single);
