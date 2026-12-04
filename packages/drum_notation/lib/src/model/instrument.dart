@@ -31,12 +31,17 @@ class InstrumentDef {
   /// The voice notes of this instrument go to when routed automatically.
   final Voice voice;
 
+  /// A short name written at the start of each line, level with [staffPosition] (like "R" and
+  /// "L" on a two-line staff for the hands).
+  final String? staffLabel;
+
   const InstrumentDef({
     required this.id,
     required this.name,
     required this.staffPosition,
     this.notehead = NoteheadShape.normal,
     this.voice = Voice.up,
+    this.staffLabel,
   });
 
   InstrumentDef copyWith({String? name, int? staffPosition, NoteheadShape? notehead, Voice? voice}) => InstrumentDef(
@@ -45,6 +50,7 @@ class InstrumentDef {
     staffPosition: staffPosition ?? this.staffPosition,
     notehead: notehead ?? this.notehead,
     voice: voice ?? this.voice,
+    staffLabel: staffLabel,
   );
 
   Map<String, Object?> toJson() => {
@@ -53,6 +59,7 @@ class InstrumentDef {
     'staffPosition': staffPosition,
     'notehead': notehead.name,
     'voice': voice.name,
+    if (staffLabel != null) 'staffLabel': staffLabel,
   };
 
   factory InstrumentDef.fromJson(Map<String, Object?> m) => InstrumentDef(
@@ -61,6 +68,7 @@ class InstrumentDef {
     staffPosition: m['staffPosition'] as int,
     notehead: NoteheadShape.values.byName((m['notehead'] as String?) ?? 'normal'),
     voice: Voice.values.byName((m['voice'] as String?) ?? 'up'),
+    staffLabel: m['staffLabel'] as String?,
   );
 }
 
@@ -88,6 +96,10 @@ abstract final class Drums {
   static const woodblock = 'woodblock';
   static const tambourine = 'tambourine';
   static const clap = 'clap';
+
+  /// The hands on a practice pad, for a two-line staff (see [Score.staffLines]).
+  static const rightHand = 'rightHand';
+  static const leftHand = 'leftHand';
 }
 
 /// The notation key: maps instrument ids to their staff position and notehead.
@@ -133,6 +145,9 @@ class DrumKit {
       notehead: NoteheadShape.circleX,
       voice: Voice.down,
     ),
+    // On a two-line staff these sit on the upper and lower line.
+    InstrumentDef(id: Drums.rightHand, name: 'Right hand', staffPosition: 3, staffLabel: 'R'),
+    InstrumentDef(id: Drums.leftHand, name: 'Left hand', staffPosition: -3, voice: Voice.down, staffLabel: 'L'),
   ]);
 
   factory DrumKit.of(Iterable<InstrumentDef> defs) => DrumKit({for (final d in defs) d.id: d});

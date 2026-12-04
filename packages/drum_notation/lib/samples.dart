@@ -306,10 +306,62 @@ Score meters() => Score(
 );
 
 /// All sample scores by name.
+/// Pad practice on a two-line staff: right hand above, left hand below, a flam and both
+/// hands together.
+Score hands() {
+  const r = Drums.rightHand;
+  const l = Drums.leftHand;
+  final acc = {Articulation.accent};
+  return Score(
+    title: 'Hands',
+    subtitle: 'Right hand reads, left hand plays fives',
+    tempo: Tempo(80),
+    staffLines: 2,
+    measures: [
+      Measure(
+        up: [
+          _n(r, _e, arts: acc),
+          Rest(_s),
+          _n(r, _s),
+          Rest(_e),
+          _n(r, _e),
+          _n(
+            r,
+            _q,
+            arts: acc,
+            grace: GraceNotes.flam(instrument: l),
+          ),
+          Rest(_e),
+          _n(r, _e),
+        ],
+        down: [
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+          _n(l, _s),
+          Rest(_s),
+          _n(l, _s),
+        ],
+      ),
+    ],
+  );
+}
+
 Map<String, Score Function()> get sampleScores => {
   'Rock beat': rockBeat,
   'Funk groove': funkGroove,
   'Techniques': techniques,
   'Polyrhythms': polyrhythms,
   'Meters': meters,
+  'Hands': hands,
 };

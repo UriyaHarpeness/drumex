@@ -128,6 +128,11 @@ class Score {
   final DrumKit kit;
   final List<Measure> measures;
 
+  /// Staff lines: 5 for the drum set, 2 for the hands on a pad (right hand on the upper
+  /// line, left on the lower), or 1. With 2 lines they are at staff positions 3 and -3, three
+  /// spaces apart; with 1, at 0.
+  final int staffLines;
+
   Score({
     this.title,
     this.subtitle,
@@ -137,7 +142,9 @@ class Score {
     this.timeSignature = TimeSignature.fourFour,
     DrumKit? kit,
     required this.measures,
-  }) : kit = kit ?? DrumKit.standard();
+    this.staffLines = 5,
+  }) : assert(staffLines == 5 || staffLines == 2 || staffLines == 1, 'staffLines is 5, 2 or 1'),
+       kit = kit ?? DrumKit.standard();
 
   Map<String, Object?> toJson() => {
     if (title != null) 'title': title,
@@ -148,6 +155,7 @@ class Score {
     'timeSignature': timeSignature.toJson(),
     'kit': kit.toJson(),
     'measures': [for (final m in measures) m.toJson()],
+    if (staffLines != 5) 'staffLines': staffLines,
   };
 
   /// Parses a score. When `kit` is missing the standard kit is used; a `kitOverrides`
@@ -167,6 +175,7 @@ class Score {
       timeSignature: m['timeSignature'] == null ? TimeSignature.fourFour : TimeSignature.fromJson(m['timeSignature']),
       kit: kit,
       measures: [for (final e in m['measures'] as List) Measure.fromJson(e)],
+      staffLines: (m['staffLines'] as num?)?.toInt() ?? 5,
     );
   }
 }

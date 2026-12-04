@@ -162,6 +162,48 @@ class _Layout {
 
   double _y(int p) => 2 * sp - p * sp / 2;
 
+  /// Staff positions of the lines, top first.
+  late final List<int> _lines = switch (score.staffLines) {
+    2 => const [3, -3],
+    1 => const [0],
+    _ => const [4, 2, 0, -2, -4],
+  };
+
+  /// Top and bottom of barlines: the outer lines, or two spaces around a single line.
+  late final double _staffTop = _y(_lines.length == 1 ? 2 : _lines.first);
+  late final double _staffBottom = _y(_lines.length == 1 ? -2 : _lines.last);
+
+  /// Labels ("R", "L") written before the clef, by staff position.
+  late final Map<int, String> _staffLabels = {
+    if (score.staffLines != 5)
+      for (final d in score.kit.instruments.values)
+        if (d.staffLabel != null && _usedInstruments.contains(d.id)) d.staffPosition: d.staffLabel!,
+  };
+  late final TextStyle _staffLabelStyle = _ts(1.3, weight: FontWeight.w600);
+  late final double _labelWidth = _staffLabels.isEmpty
+      ? 0
+      : _staffLabels.values.map((l) => text.size(l, _staffLabelStyle).width).reduce(math.max) + 0.6 * sp;
+
+  late final Set<String> _usedInstruments = () {
+    final used = <String>{};
+    void visit(VoiceElement e) {
+      switch (e) {
+        case NoteEvent():
+          for (final n in e.notes) {
+            used.add(n.instrument);
+          }
+        case Tuplet():
+          e.children.forEach(visit);
+        case Rest():
+      }
+    }
+
+    for (final m in score.measures) {
+      [...m.up, ...m.down, ...?m.combined].forEach(visit);
+    }
+    return used;
+  }();
+
   // ---------------------------------------------------------------------------------------
   // Entry point.
 
@@ -295,7 +337,13 @@ class _Layout {
         _drawTimeSig(headerTimeSig, x0 + _headerWidth() + 1.0 * sp, headerTimeSigWidth);
       }
       if (style.showMeasureNumbers && s > 0 && ms.first.source.label == null) {
-        _textAt('${ms.first.nm.index + 1}', x0, -1.0 * sp, _measureNumberStyle, baselineAt: true);
+        _textAt(
+          '${ms.first.nm.index + 1}',
+          x0 + _labelWidth,
+          _staffTop - 1.0 * sp,
+          _measureNumberStyle,
+          baselineAt: true,
+        );
       }
       contentWidth = math.max(contentWidth, x1 - pad.left);
       _systemStaffLeft.add(x0);
@@ -303,7 +351,7 @@ class _Layout {
 
       // Lanes and spanners that depend on the system's extents.
       var bounds = _bounds(_cmds);
-      bounds = bounds.expandToInclude(Rect.fromLTRB(x0, -0.5 * sp, x1, 4.5 * sp));
+      bounds = bounds.expandToInclude(Rect.fromLTRB(x0, _staffTop - 0.5 * sp, x1, _staffBottom + 0.5 * sp));
       _drawLanes(s, ms, lanes, bounds);
       bounds = _bounds(_cmds).expandToInclude(bounds);
 
@@ -345,7 +393,7 @@ class _Layout {
   /// together where possible.
   static int _evenCount(int cap) => const [16, 12, 8, 6, 4, 3, 2, 1].firstWhere((n) => n <= cap);
 
-  double _headerWidth() => (0.6 + Glyphs.unpitchedPercussionClef1.width + 0.4) * sp;
+  double _headerWidth() => _labelWidth + (0.6 + Glyphs.unpitchedPercussionClef1.width + 0.4) * sp;
 
   double _solveStretch(List<_MeasurePlan> ms, double target) {
     double total(double f) => ms.fold<double>(0, (a, p) => a + _measureWidth(p, f) * sp);
@@ -580,7 +628,11 @@ class _Layout {
       g.restGlyph = glyph;
       final isWhole = glyph == Glyphs.restWhole || glyph == Glyphs.restDoubleWhole;
       final isHalf = glyph == Glyphs.restHalf;
-      if (!twoVoices) {
+      if (_lines.length == 2) {
+        // Each hand's rests stay outside its own line, away from the other hand.
+        final line = up ? _lines.first : _lines.last;
+        g.restP = isWhole || isHalf ? line : line + (up ? 1 : -1);
+      } else if (!twoVoices) {
         g.restP = isWhole ? 2 : 0;
       } else if (up) {
         g.restP = isWhole ? 4 : (isHalf ? 2 : 2);
@@ -779,12 +831,19 @@ class _Layout {
 
   void _drawStaff(double x0, double x1) {
     final t = EngravingDefaults.staffLineThickness * sp;
-    for (var i = 0; i < 5; i++) {
-      _line(x0, i * sp, x1, i * sp, t);
+    for (final p in _lines) {
+      _line(x0 + _labelWidth, _y(p), x1, _y(p), t);
     }
   }
 
-  void _drawClef(double x0) => _glyph(Glyphs.unpitchedPercussionClef1, x0 + 0.6 * sp, _y(0));
+  /// The clef, after the line labels when there are any.
+  void _drawClef(double x0) {
+    for (final MapEntry(key: p, value: label) in _staffLabels.entries) {
+      final size = text.size(label, _staffLabelStyle);
+      _textAt(label, x0 + _labelWidth - 0.6 * sp - size.width, _y(p) - size.height / 2, _staffLabelStyle);
+    }
+    _glyph(Glyphs.unpitchedPercussionClef1, x0 + _labelWidth + 0.6 * sp, _y(0));
+  }
 
   void _drawTimeSig(TimeSignature ts, double x, double width) {
     if (ts.symbol != TimeSignatureSymbol.numeric) {
@@ -813,13 +872,13 @@ class _Layout {
       case BarlineType.none:
         return;
       case BarlineType.single:
-        _line(x - thin / 2, 0, x - thin / 2, 4 * sp, thin);
+        _line(x - thin / 2, _staffTop, x - thin / 2, _staffBottom, thin);
       case BarlineType.double:
-        _line(x - thin / 2, 0, x - thin / 2, 4 * sp, thin);
-        _line(x - thin * 1.5 - sep, 0, x - thin * 1.5 - sep, 4 * sp, thin);
+        _line(x - thin / 2, _staffTop, x - thin / 2, _staffBottom, thin);
+        _line(x - thin * 1.5 - sep, _staffTop, x - thin * 1.5 - sep, _staffBottom, thin);
       case BarlineType.end:
-        _line(x - thick / 2, 0, x - thick / 2, 4 * sp, thick);
-        _line(x - thick - sep - thin / 2, 0, x - thick - sep - thin / 2, 4 * sp, thin);
+        _line(x - thick / 2, _staffTop, x - thick / 2, _staffBottom, thick);
+        _line(x - thick - sep - thin / 2, _staffTop, x - thick - sep - thin / 2, _staffBottom, thin);
     }
   }
 
@@ -946,6 +1005,8 @@ class _Layout {
   void _ledgers(int p, double left, double right, int key, double scale) {
     final t = EngravingDefaults.legerLineThickness * sp * scale;
     final ext = EngravingDefaults.legerLineExtension * sp * scale;
+    // Ledger lines extend a five-line staff; on fewer lines notes off the lines just float.
+    if (_lines.length != 5) return;
     if (p >= 6) {
       for (var l = 6; l <= p; l += 2) {
         _line(left - ext, _y(l), right + ext, _y(l), t, key: key);
@@ -1318,7 +1379,7 @@ class _Layout {
     for (final span in spans) {
       final items = span.allItems.where((i) => i.visible && _drawn[i] != null).toList();
       if (items.isEmpty) continue;
-      var extreme = up ? 0.0 : 4 * sp;
+      var extreme = up ? _staffTop : _staffBottom;
       for (final it in items) {
         final d = _drawn[it]!;
         extreme = up ? math.min(extreme, d.outer) : math.max(extreme, d.outer);
@@ -1806,23 +1867,8 @@ class _Layout {
   }
 
   double _drawLegend(double y, double x0, double width) {
-    final used = <String>{};
-    for (final m in score.measures) {
-      void visit(VoiceElement e) {
-        switch (e) {
-          case NoteEvent():
-            for (final n in e.notes) {
-              used.add(n.instrument);
-            }
-          case Tuplet():
-            e.children.forEach(visit);
-          case Rest():
-        }
-      }
-
-      [...m.up, ...m.down, ...?m.combined].forEach(visit);
-    }
-    final defs = [for (final id in used) score.kit[id]]..sort((a, b) => b.staffPosition.compareTo(a.staffPosition));
+    final defs = [for (final id in _usedInstruments) score.kit[id]]
+      ..sort((a, b) => b.staffPosition.compareTo(a.staffPosition));
     if (defs.isEmpty) return y;
     final nameStyle = _ts(1.0);
     final slot = defs.map((d) => text.size(d.name, nameStyle).width / sp).fold<double>(3.2, math.max) * 0.55 + 0.8;
@@ -1865,7 +1911,7 @@ class _Layout {
       names.add((d.name, hx + glyph.width * sp / 2));
       x += slot * sp;
     }
-    final namesY = math.max(_bounds(local).bottom, 4 * sp) + 0.6 * sp;
+    final namesY = math.max(_bounds(local).bottom, _staffBottom) + 0.6 * sp;
     for (var i = 0; i < names.length; i++) {
       final row = i.isEven ? 0 : 1;
       _textAt(names[i].$1, names[i].$2, namesY + row * 1.4 * sp, nameStyle, align: TextAlign.center);
