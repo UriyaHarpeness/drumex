@@ -53,7 +53,13 @@ class VariationDef {
   final String source;
   final int line;
 
-  const VariationDef({required this.name, required this.source, this.description, this.line = 1});
+  /// The file it was written in, when it comes from another file's variation set.
+  final String? file;
+
+  const VariationDef({required this.name, required this.source, this.description, this.line = 1, this.file});
+
+  VariationDef inFile(String f) =>
+      VariationDef(name: name, source: source, description: description, line: line, file: file ?? f);
 }
 
 /// One numbered exercise on a page of short ones (like a page of a drum book).
@@ -218,7 +224,7 @@ class Exercise {
         p = applyVariation(p, v.source, context);
       } on SourceError catch (e) {
         throw LibraryIssue(
-          file,
+          v.file ?? file,
           v.name == 'Custom' ? e.line : v.line + e.line - 1,
           e.message,
           where: '$title › ${v.name}',
@@ -242,6 +248,17 @@ class Collection {
   final Map<String, PartDef> parts = {};
   final List<Exercise> exercises = [];
 
+  /// A source file (`source:`): material for other files, like the pages of a book. Each page
+  /// can also be opened on its own.
+  final bool isSource;
+  final String? author;
+
+  /// Page numbers and their optional titles; each page is also the part named by its number.
+  final Map<int, String?> pages = {};
+
+  /// Named lists of variations other files can use (`- set: name`).
+  final Map<String, List<VariationDef>> variationSets = {};
+
   Collection(
     this.library, {
     required this.id,
@@ -250,7 +267,15 @@ class Collection {
     required this.category,
     this.description,
     this.order = 100,
+    this.isSource = false,
+    this.author,
   });
+
+  /// Shown on the home screen: everything but sources with nothing to open.
+  bool get visible => !isSource || exercises.isNotEmpty;
+
+  /// "Page 37" or "Page 37: Eighth-note rests".
+  String pageTitle(int n) => pages[n] == null ? 'Page $n' : 'Page $n: ${pages[n]}';
 
   Set<String> get tags => {for (final e in exercises) ...e.tags};
 }
@@ -292,11 +317,26 @@ class Assignment {
   const Assignment({required this.title, this.date, this.due, this.notes, this.items = const []});
 }
 
+/// A `set:` entry waiting for every file's variation sets.
+class _SetRef {
+  final Collection collection;
+  final List<VariationDef> into;
+  final int index;
+  final String name;
+  final String file;
+  final int line;
+
+  _SetRef(this.collection, this.into, this.index, this.name, this.file, this.line);
+}
+
 /// All collections, exercises and homework. See `docs/authoring.md` for the file format.
 class Library {
   final List<Collection> collections = [];
   final List<Assignment> homework = [];
   final List<LibraryIssue> issues = [];
+
+  /// `- set: name` entries, filled in once every file is read.
+  final List<_SetRef> _setRefs = [];
 
   Library._();
 
@@ -312,7 +352,7 @@ class Library {
   List<String> get categories {
     final seen = <String>[];
     for (final c in collections) {
-      if (!seen.contains(c.category)) seen.add(c.category);
+      if (c.visible && !seen.contains(c.category)) seen.add(c.category);
     }
     return seen;
   }
@@ -343,13 +383,17 @@ class Library {
           if (list is! YamlList) throw LibraryIssue(name, _line(doc), '"homework" must be a list');
           pendingHomework.add((name, list));
         }
-        if (doc['collection'] != null) lib._parseCollection(name, doc);
+        if (doc['collection'] != null && doc['source'] != null) {
+          throw LibraryIssue(name, _line(doc), 'a file is a "collection" or a "source", not both');
+        }
+        if (doc['collection'] != null || doc['source'] != null) lib._parseCollection(name, doc);
       } on YamlException catch (e) {
         lib.issues.add(LibraryIssue(name, (e.span?.start.line ?? 0) + 1, e.message));
       } on LibraryIssue catch (e) {
         lib.issues.add(e);
       }
     }
+    lib._resolveSets();
     if (showcase) lib._addShowcase();
     lib.collections.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.title.compareTo(b.title));
     for (final (name, list) in pendingHomework) {
@@ -385,14 +429,17 @@ class Library {
 
   void _parseCollection(String file, YamlMap doc) {
     final id = file.replaceAll(RegExp(r'\.ya?ml$'), '');
+    final isSource = doc['source'] != null;
     final c = Collection(
       this,
       id: id,
       file: file,
-      title: _string(doc, 'collection', file)!,
-      category: _string(doc, 'category', file) ?? 'Exercises',
+      title: _string(doc, isSource ? 'source' : 'collection', file)!,
+      category: _string(doc, 'category', file) ?? (isSource ? 'Sources' : 'Exercises'),
       description: _string(doc, 'description', file),
-      order: (doc['order'] as num?)?.toInt() ?? 100,
+      order: (doc['order'] as num?)?.toInt() ?? (isSource ? 900 : 100),
+      isSource: isSource,
+      author: _string(doc, 'author', file),
     );
     final defaultTime = _meter(doc, file);
     final parts = doc.nodes['parts'];
@@ -417,6 +464,53 @@ class Library {
           issues.add(e);
         }
       }
+    }
+    final sets = doc.nodes['variation-sets'];
+    if (sets is YamlMap) {
+      for (final entry in sets.nodes.entries) {
+        final name = (entry.key as YamlNode).value.toString();
+        try {
+          final list = _variations(c, entry.value, file, sets: false);
+          c.variationSets[name] = [for (final v in list) v.inFile(file)];
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+    } else if (sets != null) {
+      issues.add(LibraryIssue(file, _line(sets), '"variation-sets" must be a map of name: list of variations'));
+    }
+    final pages = doc.nodes['pages'];
+    if (pages is YamlMap) {
+      for (final entry in pages.nodes.entries) {
+        final key = entry.key as YamlNode;
+        try {
+          final n = key.value;
+          if (n is! int || n < 0) throw LibraryIssue(file, _line(key), 'pages are numbered, like "37:"');
+          String? title;
+          var node = entry.value;
+          if (node is YamlMap) title = _string(node, 'title', file);
+          c.parts['$n'] = _part('$n', node, file, defaultTime);
+          c.pages[n] = title;
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+    } else if (pages != null) {
+      issues.add(LibraryIssue(file, _line(pages), '"pages" must be a map of page number: tab'));
+    }
+    if (isSource) {
+      if (doc['exercises'] != null) {
+        issues.add(LibraryIssue(file, _line(doc.nodes['exercises']!), 'a source has pages, not exercises'));
+      }
+      for (final n in c.pages.keys.toList()..sort()) {
+        try {
+          c.exercises.add(_pageExercise(c, n, doc, file));
+        } on LibraryIssue catch (e) {
+          issues.add(e);
+        }
+      }
+      collections.add(c);
+      return;
     }
     final exercises = doc.nodes['exercises'];
     if (exercises is YamlList) {
@@ -524,29 +618,7 @@ class Library {
       if (items.isEmpty) throw LibraryIssue(file, _line(overNode), '"over" only applies to exercises with "items"');
       (over, overLine) = _partOrTab(c, '_${c.id}_${id}_over', overNode, file, time);
     }
-    final variations = <VariationDef>[];
-    final vs = node.nodes['variations'];
-    if (vs is YamlList) {
-      for (final v in vs.nodes) {
-        if (v is YamlScalar) {
-          // A bare line is its own name.
-          variations.add(VariationDef(name: v.value.toString(), source: v.value.toString(), line: _line(v)));
-        } else if (v is YamlMap) {
-          final source = v.nodes['do'];
-          if (source is! YamlScalar) throw LibraryIssue(file, _line(v), 'variation needs a "do" with the changes');
-          variations.add(
-            VariationDef(
-              name: _string(v, 'name', file) ?? source.value.toString().split('\n').first,
-              description: _string(v, 'description', file),
-              source: source.value.toString(),
-              line: _contentLine(source),
-            ),
-          );
-        }
-      }
-    } else if (vs != null) {
-      throw LibraryIssue(file, _line(vs), '"variations" must be a list');
-    }
+    final variations = _variations(c, node.nodes['variations'], file);
     final tags = node['tags'];
     final tempo = node['tempo'];
     if (tempo != null && tempo is! num) throw LibraryIssue(file, _line(node.nodes['tempo']!), 'tempo must be a number');
@@ -572,6 +644,86 @@ class Library {
         final YamlScalar s => VariationDef(name: 'Exercise', source: s.value.toString(), line: _contentLine(s)),
         final n => throw LibraryIssue(file, _line(n), '"do" must be text with one change per line'),
       },
+    );
+  }
+
+  /// A list of variations: bare lines, maps with `do`, and (when [sets]) `set: name` entries
+  /// that bring in a variation set from this or another file.
+  List<VariationDef> _variations(Collection c, YamlNode? vs, String file, {bool sets = true}) {
+    final variations = <VariationDef>[];
+    if (vs == null) return variations;
+    if (vs is! YamlList) throw LibraryIssue(file, _line(vs), '"variations" must be a list');
+    for (final v in vs.nodes) {
+      if (v is YamlScalar) {
+        // A bare line is its own name.
+        variations.add(VariationDef(name: v.value.toString(), source: v.value.toString(), line: _line(v)));
+      } else if (v is YamlMap && v['set'] != null) {
+        if (!sets) throw LibraryIssue(file, _line(v), 'a variation set cannot include another set');
+        _setRefs.add(_SetRef(c, variations, variations.length, v['set'].toString(), file, _line(v)));
+      } else if (v is YamlMap) {
+        final source = v.nodes['do'];
+        if (source is! YamlScalar) throw LibraryIssue(file, _line(v), 'variation needs a "do" with the changes');
+        variations.add(
+          VariationDef(
+            name: _string(v, 'name', file) ?? source.value.toString().split('\n').first,
+            description: _string(v, 'description', file),
+            source: source.value.toString(),
+            line: _contentLine(source),
+          ),
+        );
+      }
+    }
+    return variations;
+  }
+
+  /// Fills in `set:` entries, now that every file's sets are known.
+  void _resolveSets() {
+    // Last first, so earlier positions in the same list stay valid.
+    for (final ref in _setRefs.reversed) {
+      final slash = ref.name.lastIndexOf('/');
+      final owner = slash < 0
+          ? ref.collection
+          : collections.where((c) => c.id == ref.name.substring(0, slash)).firstOrNull;
+      final setName = ref.name.substring(slash + 1);
+      final set = owner?.variationSets[setName];
+      if (set == null) {
+        final known = [
+          for (final c in collections)
+            for (final s in c.variationSets.keys) c == ref.collection ? s : '${c.id}/$s',
+        ];
+        final hint = suggest(ref.name, known);
+        issues.add(
+          LibraryIssue(
+            ref.file,
+            ref.line,
+            'no variation set named "${ref.name}"${hint == null ? '' : ' (did you mean "$hint"?)'}',
+          ),
+        );
+        continue;
+      }
+      ref.into.insertAll(ref.index, set);
+    }
+    _setRefs.clear();
+  }
+
+  /// A page of a source, to open on its own with the source's tempo, layout and variations.
+  Exercise _pageExercise(Collection c, int n, YamlMap doc, String file) {
+    final tempo = doc['tempo'];
+    final tags = doc['tags'];
+    return Exercise(
+      collection: c,
+      id: '$n',
+      title: c.pageTitle(n),
+      description: c.author == null ? null : '${c.title}, by ${c.author}.',
+      level: (doc['level'] as num?)?.toInt(),
+      tempo: tempo is num ? tempo.toDouble() : null,
+      tags: tags is List ? [for (final t in tags) t.toString()] : const [],
+      variations: _variations(c, doc.nodes['variations'], file),
+      line: _line(doc.nodes['pages']!),
+      part: '$n',
+      partLine: c.parts['$n']!.line,
+      layout: _layout(doc.nodes['layout'], file),
+      pad: _kit(doc, file),
     );
   }
 
@@ -721,6 +873,46 @@ class Library {
 
   /// Resolves `a`, `a + b` (together), `a then b` (in a row), `a x2`, `cells-*` (all
   /// matching parts in a row), and `collection/part`.
+  static final _pageList = RegExp(r'^(?:([\w.-]+)/)?(\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*)$');
+
+  /// `syncopation/37-38, 40`: the pages in a row, each starting with a boxed "p. 37".
+  /// A range takes the pages the source has in it, so it can skip over missing ones.
+  Pattern _joinPages(String text, Collection c, {required String file, required int line, String? where}) {
+    final m = _pageList.firstMatch(text)!;
+    final owner = m[1] == null ? c : collections.where((o) => o.id == m[1]).firstOrNull;
+    if (owner == null) {
+      final hint = suggest(m[1]!, [for (final o in collections) o.id]);
+      throw LibraryIssue(
+        file,
+        line,
+        'no file named "${m[1]}"${hint == null ? '' : ' (did you mean "$hint"?)'}',
+        where: where,
+      );
+    }
+    final numbers = <int>[];
+    for (final range in m[2]!.split(',')) {
+      final ends = range.split('-').map((e) => int.parse(e.trim())).toList();
+      if (ends.length == 1) {
+        if (!owner.pages.containsKey(ends.first)) {
+          throw LibraryIssue(file, line, '${owner.id} has no page ${ends.first}', where: where);
+        }
+        numbers.add(ends.first);
+      } else {
+        final inRange = (owner.pages.keys.where((k) => k >= ends.first && k <= ends.last).toList()..sort());
+        if (inRange.isEmpty) {
+          throw LibraryIssue(file, line, '${owner.id} has no pages ${ends.first}-${ends.last}', where: where);
+        }
+        numbers.addAll(inRange);
+      }
+    }
+    Pattern? joined;
+    for (final n in numbers) {
+      final page = owner.parts['$n']!.build().labelled('p. $n');
+      joined = joined == null ? page : joined.then(page);
+    }
+    return joined!;
+  }
+
   Pattern resolvePart(String expr, Collection c, {required String file, required int line, String? where}) {
     final parts = contextFor(c).parts;
     Pattern one(String name) {
@@ -740,6 +932,8 @@ class Library {
         for (final k in matches.skip(1)) {
           p = p.then(parts[k]!());
         }
+      } else if (parts[n] == null && _pageList.hasMatch(n)) {
+        p = _joinPages(n, c, file: file, line: line, where: where);
       } else {
         final build = parts[n];
         if (build == null) {

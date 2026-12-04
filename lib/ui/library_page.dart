@@ -177,7 +177,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final c in _lib.collections.where((c) => c.category == category))
+                    for (final c in _lib.collections.where((c) => c.visible && c.category == category))
                       SizedBox(
                         width: width,
                         child: _CollectionCard(collection: c, clickSound: widget.clickSound),
@@ -228,7 +228,10 @@ class _CollectionCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 [
-                  '${c.exercises.length} exercises',
+                  c.isSource
+                      ? '${c.exercises.length} ${c.exercises.length == 1 ? 'page' : 'pages'}'
+                      : '${c.exercises.length} exercises',
+                  if (c.author != null) c.author!,
                   if (levels.isNotEmpty)
                     levels.first == levels.last
                         ? levelNames[levels.first]!

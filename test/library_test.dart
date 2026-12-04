@@ -548,10 +548,18 @@ homework:
 
     test('the pad collection', () {
       final lib = Library.parse({
-        for (final f in ['pad.yaml', 'reading.yaml']) f: File('assets/library/$f').readAsStringSync(),
+        for (final f in ['pad.yaml', 'reading.yaml', 'syncopation.yaml', 'groupings.yaml'])
+          f: File('assets/library/$f').readAsStringSync(),
       });
-      expect(lib.issues, isEmpty);
+      expect(lib.validate(), isEmpty);
       final pad = lib.collections.firstWhere((c) => c.id == 'pad');
+      final odd = pad.exercises.firstWhere((e) => e.id == 'syncopation-odd-groupings');
+      expect(odd.variations.map((v) => v.name), [
+        'Left hand in threes',
+        'Left hand in fives',
+        'Left hand in sevens',
+        'Lines 1 and 2 only',
+      ]);
       expect(pad.exercises.every((e) => e.pad), isTrue);
       final fives = pad.exercises.firstWhere((e) => e.id == 'syncopation-over-fives');
       final r = fives.render();
@@ -567,6 +575,99 @@ homework:
         'x.yaml': 'collection: X\nexercises:\n  - id: a\n    title: A\n    kit: tabla\n    tab: "sn | x... |"\n',
       });
       expect(lib.issues.single.message, contains('kit must be'));
+    });
+  });
+
+  group('sources', () {
+    const book = '''
+source: Stick Control
+author: G. L. Stone
+tempo: 80
+pages:
+  5: "sn | xxxx |"
+  6:
+    title: Doubles
+    tab: "sn | x.x. |"
+  8: "sn | ..xx |"
+variations:
+  - name: Bass on beats
+    do: add bd on beats
+  - set: extras
+variation-sets:
+  extras:
+    - name: Hi-hat foot
+      do: add hf on 2 and 4
+''';
+
+    test('pages open on their own, under Sources', () {
+      final lib = Library.parse({'stone.yaml': book});
+      expect(lib.issues, isEmpty);
+      final c = lib.collections.firstWhere((c) => c.id == 'stone');
+      expect((c.isSource, c.category, c.author), (true, 'Sources', 'G. L. Stone'));
+      expect(c.exercises.map((e) => e.title), ['Page 5', 'Page 6: Doubles', 'Page 8']);
+      expect(c.exercises.map((e) => e.fullId), ['stone/5', 'stone/6', 'stone/8']);
+      final page = c.exercises[1];
+      expect(page.tempo, 80);
+      expect(page.variations.map((v) => v.name), ['Bass on beats', 'Hi-hat foot']);
+      expect(lib.validate(), isEmpty);
+      expect(lib.categories, contains('Sources'));
+    });
+
+    test('a source with only variation sets stays off the home screen', () {
+      final lib = Library.parse({
+        'sets.yaml': 'source: Sets\nvariation-sets:\n  a:\n    - add bd on beats\n',
+        'x.yaml':
+            'collection: X\nexercises:\n  - id: a\n    title: A\n    tab: "sn | x... |"\n'
+            '    variations:\n      - set: sets/a\n',
+      });
+      expect(lib.issues, isEmpty);
+      expect(lib.categories, isNot(contains('Sources')));
+      expect(lib.collections.firstWhere((c) => c.id == 'x').exercises.single.variations.single.file, 'sets.yaml');
+    });
+
+    test('page lists join pages with a label on each', () {
+      final lib = Library.parse({
+        'stone.yaml': book,
+        'x.yaml':
+            'collection: X\nexercises:\n  - id: a\n    title: A\n    part: stone/5-8\n'
+            '  - id: b\n    title: B\n    part: stone/8, 5\n  - id: c\n    title: C\n    part: stone/6\n',
+      });
+      expect(lib.issues, isEmpty);
+      final x = lib.collections.firstWhere((c) => c.id == 'x');
+      final a = x.exercises[0].pattern();
+      expect(a.barCount, 3);
+      expect(a.labels, {0: 'p. 5', 1: 'p. 6', 2: 'p. 8'});
+      expect(x.exercises[1].pattern().labels, {0: 'p. 8', 1: 'p. 5'});
+      expect(x.exercises[2].pattern().labels, isEmpty);
+      final score = x.exercises[0].build();
+      expect(score.measures.map((m) => m.label), ['p. 5', 'p. 6', 'p. 8']);
+      expect(applyVariation(a, 'bars 2-3').labels, {0: 'p. 6', 1: 'p. 8'});
+      final twice = lib.resolvePart('stone/5, 8 x2', x, file: 'x.yaml', line: 1);
+      expect(twice.labels, {0: 'p. 5', 1: 'p. 8', 2: 'p. 5', 3: 'p. 8'});
+    });
+
+    test('mistakes are reported where they are written', () {
+      final lib = Library.parse({
+        'stone.yaml': book,
+        'x.yaml':
+            'collection: X\nexercises:\n  - id: a\n    title: A\n    part: stone/7\n'
+            '    variations:\n      - set: stone/extra\n',
+      });
+      expect(lib.issues.single.toString(), contains('did you mean "stone/extras"'));
+      final issues = lib.validate().map((i) => i.toString());
+      expect(issues, contains(contains('stone has no page 7')));
+      final bad = Library.parse({'b.yaml': 'source: B\npages:\n  one: "sn | x |"\n'});
+      expect(bad.issues.single.message, contains('numbered'));
+    });
+
+    test('sets from another file point at that file', () {
+      final lib = Library.parse({
+        'sets.yaml': 'source: Sets\nvariation-sets:\n  a:\n    - name: Bad\n      do: add zz on beats\n',
+        'x.yaml':
+            'collection: X\nexercises:\n  - id: a\n    title: A\n    tab: "sn | x... |"\n'
+            '    variations:\n      - set: sets/a\n',
+      });
+      expect(lib.validate().single.file, 'sets.yaml');
     });
   });
 }

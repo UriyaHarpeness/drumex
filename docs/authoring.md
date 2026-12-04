@@ -194,6 +194,68 @@ The `st` row puts sticking (`R`, `L`, `B`) under the notes in the same slots.
 the right and left hand on a pad (also `R` / `L`, `right` / `left`). Longer names work too
 (`kick`, `floor tom`, `hi-hat foot`). See `lib/library/instruments.dart`.
 
+## Sources: books, pages and shared variations
+
+A file that starts with `source:` instead of `collection:` holds material for other files, like
+the pages of a reading book. Its pages are numbered as in the book (they can skip numbers), each
+with an optional title:
+
+```yaml
+source: Syncopation
+author: Ted Reed                # optional, shown on the card
+tempo: 70                       # tempo, level, tags, layout, kit and variations apply to every page
+layout:
+  bars-per-line: 4
+pages:
+  37: |
+    sn | x.....x.x..x.... | ..x...x..x..x... |
+  38:
+    title: Eighth-note rests
+    tab: |
+      sn | x..x...x..x...x. | ..x.x...x..x.... |
+  40: |
+    sn | ....x.x...x.x... | ...xx.x..x..x... |
+variations:
+  - name: Bass drum on quarters
+    do: add bd on beats
+```
+
+Sources are listed under "Sources" on the home screen, where every page can be opened and
+practiced on its own ("Page 38: Eighth-note rests"); homework can name one as
+`syncopation/38`. Other files use pages as parts:
+
+| Part | Plays |
+| --- | --- |
+| `syncopation/37` | page 37 |
+| `syncopation/37-40` | pages 37, 38 and 40 (a range takes the pages the source has) |
+| `syncopation/37, 40 x2` | pages 37 and 40, twice |
+| `syncopation/40 then fills/a` | page 40, then another part |
+
+When more than one page is played, each starts after a double barline with a boxed "p. 37".
+
+Any file can also define `variation-sets`, named lists of variations, and use them in a
+`variations` list with `- set: name` (in the same file) or `- set: file/name`. A source with only
+variation sets has nothing to open, so it is not shown on the home screen:
+
+```yaml
+source: Odd groupings
+variation-sets:
+  odd-groupings:
+    - name: Left hand in fives
+      do: add lh on 1, 3 and 4 of every 5/16
+    - name: Left hand in sevens
+      do: add lh on 1, 3, 5 and 6 of every 7/16
+```
+
+```yaml
+    part: syncopation/1-2
+    do: replace sn with rh
+    variations:
+      - set: groupings/odd-groupings
+      - name: Lines 1 and 2 only
+        do: bars 1-8
+```
+
 ## Pad practice
 
 Mark pad homework with `kit: pad`; it gets a "Pad" label in the library and in homework. A part
@@ -211,7 +273,7 @@ parts:
 exercises:
   - id: syncopation-over-fives
     kit: pad
-    part: reading/syncopation-16ths
+    part: syncopation/1-2
     do: |                     # changes applied to the part before any variations
       replace sn with rh
       add lh on 1, 3 and 4 of every 5/16

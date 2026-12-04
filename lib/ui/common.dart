@@ -184,10 +184,7 @@ class PadBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          'Pad',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onTertiaryContainer),
-        ),
+        child: Text('Pad', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onTertiaryContainer)),
       ),
     );
   }

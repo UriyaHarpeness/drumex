@@ -89,6 +89,9 @@ class Pattern {
   final double? tempo;
   final SwingFeel swing;
 
+  /// Boxed labels by bar index (like page numbers), each after a double barline.
+  final Map<int, String> labels;
+
   Pattern({
     required List<Hit> hits,
     required this.length,
@@ -96,6 +99,7 @@ class Pattern {
     TimeSignature? time,
     this.tempo,
     this.swing = SwingFeel.none,
+    this.labels = const {},
   }) : hits = List.unmodifiable([...hits]..sort((a, b) => a.time.compareTo(b.time))),
        time = time ?? (bars.isNotEmpty ? bars.first.time : TimeSignature.fourFour);
 
@@ -112,6 +116,7 @@ class Pattern {
     TimeSignature? time,
     double? Function()? tempo,
     SwingFeel? swing,
+    Map<int, String>? labels,
   }) => Pattern(
     hits: hits ?? this.hits,
     length: length ?? this.length,
@@ -119,7 +124,11 @@ class Pattern {
     time: time ?? this.time,
     tempo: tempo != null ? tempo() : this.tempo,
     swing: swing ?? this.swing,
+    labels: labels ?? this.labels,
   );
+
+  /// This pattern with [label] on its first bar.
+  Pattern labelled(String label) => copyWith(labels: {...labels, 0: label});
 
   /// Start times of the bars (fitted patterns) or of [time]-sized bars (streams).
   List<Fraction> get barStarts {
@@ -183,7 +192,15 @@ class Pattern {
       out.addAll(hits.map((h) => h.at(h.time + offset)));
     }
     final specs = <BarSpec>[for (var k = 0; k < times; k++) ...bars];
-    return copyWith(hits: out, length: length.scale(times), bars: specs);
+    return copyWith(
+      hits: out,
+      length: length.scale(times),
+      bars: specs,
+      labels: {
+        for (var k = 0; k < times; k++)
+          for (final MapEntry(key: i, value: label) in labels.entries) i + k * bars.length: label,
+      },
+    );
   }
 
   /// This pattern followed by [other] (both fitted to bars).
@@ -194,6 +211,7 @@ class Pattern {
       hits: [...a.hits, ...b.hits.map((h) => h.at(h.time + a.length))],
       length: a.length + b.length,
       bars: [...a.bars, ...b.bars],
+      labels: {...a.labels, for (final MapEntry(key: i, value: label) in b.labels.entries) i + a.bars.length: label},
     );
   }
 
@@ -225,6 +243,7 @@ class Pattern {
       hits: merged,
       tempo: () => tempo ?? other.tempo,
       swing: swing != SwingFeel.none ? swing : other.swing,
+      labels: labels.isNotEmpty ? labels : other.labels,
     );
   }
 
@@ -241,6 +260,10 @@ class Pattern {
       ],
       length: end - start,
       bars: f.bars.sublist(from, to + 1),
+      labels: {
+        for (final MapEntry(key: i, value: label) in f.labels.entries)
+          if (i >= from && i <= to) i - from: label,
+      },
     );
   }
 
@@ -249,6 +272,7 @@ class Pattern {
   Score toScore({String? title, String? subtitle, String? composer, DrumKit? kit, Map<int, String> labels = const {}}) {
     final k = kit ?? DrumKit.standard();
     final f = fitted();
+    labels = {...f.labels, ...labels};
     final starts = f.barStarts;
     final used = {for (final h in f.hits) k[h.instrument].voice};
     final measures = <Measure>[];
