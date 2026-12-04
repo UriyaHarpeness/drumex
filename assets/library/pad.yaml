@@ -1,0 +1,63 @@
+# Pad practice: hands only. Parts with notes for both hands at once are shown with a line
+# per hand (right hand above, left below); the Display menu switches between that and
+# sticking letters on one line.
+collection: Pad practice
+category: Technique
+order: 25
+description: Practice pad work for the hands, from accented singles to one hand reading over another.
+
+parts:
+  accented-singles: |
+    sn | XxxxXxxxXxxxXxxx |
+    st | RLRLRLRLRLRLRLRL |
+
+  singles-with-doubles: |
+    sn | XxxxXxxxXxxxXxxx |
+    st | BLRLBLRLBLRLBLRL |
+
+exercises:
+  - id: accented-singles
+    title: Accented singles
+    kit: pad
+    level: 1
+    tempo: 90
+    tags: [singles, accents]
+    description: Alternating sixteenths with an accent on every beat.
+    part: accented-singles
+    variations:
+      - name: Accents on the "e"
+        do: |
+          unaccent
+          accent on e
+      - name: Lead left
+        do: lead left
+
+  - id: both-hands-on-the-beat
+    title: Both hands on the beat
+    kit: pad
+    level: 2
+    tempo: 80
+    tags: [singles, unison]
+    description: Singles with both hands together on every beat, written B in the sticking.
+    part: singles-with-doubles
+
+  - id: syncopation-over-fives
+    title: Syncopation over fives
+    kit: pad
+    level: 4
+    tempo: 60
+    tags: [reading, independence, 5/16]
+    description: >-
+      The right hand reads the sixteenth-note syncopation page while the left hand plays the
+      1st, 3rd and 4th sixteenth of every group of five.
+    part: reading/syncopation-16ths
+    do: |
+      replace sn with rh
+      add lh on 1, 3 and 4 of every 5/16
+    layout:
+      bars-per-line: 4
+    variations:
+      - name: Left hand reads
+        do: swap rh and lh
+      - name: Lines 1 and 2 only
+        do: bars 1-8

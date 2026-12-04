@@ -116,6 +116,12 @@ class Exercise {
   /// The author's suggested bar layout, if any.
   final BarLayout? layout;
 
+  /// Practice pad homework (`kit: pad`) rather than the full drum set.
+  final bool pad;
+
+  /// Changes (`do:`) applied to the part before any variations, like giving a part to one hand.
+  final VariationDef? prepare;
+
   Exercise({
     required this.collection,
     required this.id,
@@ -133,6 +139,8 @@ class Exercise {
     this.overLine = 1,
     this.score,
     this.layout,
+    this.pad = false,
+    this.prepare,
   });
 
   String get fullId => '${collection.id}/$id';
@@ -158,6 +166,8 @@ class Exercise {
       if (expr == null) throw LibraryIssue(file, line, 'exercise "$id" has no part or tab', where: title);
       p = lib.resolvePart(expr, collection, file: file, line: partLine, where: title);
     }
+    final changes = prepare;
+    if (changes != null) p = _vary(p, [changes]);
     if (tempo != null) p = p.copyWith(tempo: () => tempo);
     return p.copyWith(tempo: () => p.tempo ?? 100);
   }
@@ -165,21 +175,30 @@ class Exercise {
   /// Builds the score with [applied] variations (in order) and any [custom] text on top.
   /// For a page of [items], builds the item at index [item], or all of them in a row (each
   /// numbered) when [item] is null.
-  Score build({List<VariationDef> applied = const [], String? custom, int? item}) {
+  Score build({List<VariationDef> applied = const [], String? custom, int? item, HandsView hands = HandsView.auto}) =>
+      render(applied: applied, custom: custom, item: item, hands: hands).score;
+
+  /// [build], also telling whether the part is for the hands only (so it can be shown as
+  /// sticking letters or a line per hand).
+  ({Score score, bool handsOnly}) render({
+    List<VariationDef> applied = const [],
+    String? custom,
+    int? item,
+    HandsView hands = HandsView.auto,
+  }) {
     final fixed = score;
-    if (fixed != null) return fixed();
+    if (fixed != null) return (score: fixed(), handsOnly: false);
     final changes = [
       ...applied,
       if (custom != null && custom.trim().isNotEmpty) VariationDef(name: 'Custom', source: custom),
     ];
     final names = [for (final v in changes) v.name];
-    if (!hasItems) return _vary(pattern(), changes).toScore(title: title, subtitle: _subtitle(names));
-    if (item != null) {
-      return _vary(
-        pattern(item: item),
-        changes,
-      ).toScore(title: title, subtitle: _subtitle([items[item].label, ...names]));
-    }
+    ({Score score, bool handsOnly}) done(Pattern p, String? subtitle, [Map<int, String> labels = const {}]) => (
+      score: p.withHandsView(hands).toScore(title: title, subtitle: subtitle, labels: labels),
+      handsOnly: p.isHandsOnly,
+    );
+    if (!hasItems) return done(_vary(pattern(), changes), _subtitle(names));
+    if (item != null) return done(_vary(pattern(item: item), changes), _subtitle([items[item].label, ...names]));
     Pattern? all;
     final labels = <int, String>{};
     for (var i = 0; i < items.length; i++) {
@@ -187,7 +206,7 @@ class Exercise {
       labels[all?.barCount ?? 0] = '${items[i].number}';
       all = all == null ? p : all.then(p);
     }
-    return all!.toScore(title: title, subtitle: _subtitle(names), labels: labels);
+    return done(all!, _subtitle(names), labels);
   }
 
   static String? _subtitle(List<String> parts) => parts.isEmpty ? null : parts.join(' · ');
@@ -547,7 +566,24 @@ class Library {
       over: over,
       overLine: overLine,
       layout: _layout(node.nodes['layout'], file),
+      pad: _kit(node, file),
+      prepare: switch (node.nodes['do']) {
+        null => null,
+        final YamlScalar s => VariationDef(name: 'Exercise', source: s.value.toString(), line: _contentLine(s)),
+        final n => throw LibraryIssue(file, _line(n), '"do" must be text with one change per line'),
+      },
     );
+  }
+
+  /// `kit: pad` or `kit: drums` (the default).
+  bool _kit(YamlMap node, String file) {
+    final kit = node['kit'];
+    if (kit == null) return false;
+    return switch (kit.toString().toLowerCase()) {
+      'pad' || 'practice pad' => true,
+      'drums' || 'drum set' || 'drumset' || 'kit' => false,
+      _ => throw LibraryIssue(file, _line(node.nodes['kit']!), 'kit must be "pad" or "drums"'),
+    };
   }
 
   /// `layout: {bars-per-line: 4}`; a bar count implies even bars.

@@ -190,8 +190,37 @@ The `st` row puts sticking (`R`, `L`, `B`) under the notes in the same slots.
 
 `hh` hi-hat, `hf` hi-hat foot, `sn` snare, `bd` bass drum, `rd` ride, `rb` ride bell,
 `cr` crash, `cr2`, `spl` splash, `ch` china, `t1` `t2` `t3` toms, `ft` floor tom, `ft2`,
-`cb` cowbell, `wb` woodblock, `tb` tambourine, `cl` clap, `bd2` second bass drum. Longer names
-work too (`kick`, `floor tom`, `hi-hat foot`). See `lib/library/instruments.dart`.
+`cb` cowbell, `wb` woodblock, `tb` tambourine, `cl` clap, `bd2` second bass drum, `rh` and `lh`
+the right and left hand on a pad (also `R` / `L`, `right` / `left`). Longer names work too
+(`kick`, `floor tom`, `hi-hat foot`). See `lib/library/instruments.dart`.
+
+## Pad practice
+
+Mark pad homework with `kit: pad`; it gets a "Pad" label in the library and in homework. A part
+for the hands can be written three ways:
+
+```yaml
+parts:
+  singles: |                  # one drum with sticking; B is both hands
+    sn | XxxxXxxxXxxxXxxx |
+    st | BLRLRLRLBLRLRLRL |
+  two-hands: |                # a row per hand
+    R | x.....x.x..x.... |
+    L | x.xx.x.xx.x.xx.x |
+
+exercises:
+  - id: syncopation-over-fives
+    kit: pad
+    part: reading/syncopation-16ths
+    do: |                     # changes applied to the part before any variations
+      replace sn with rh
+      add lh on 1, 3 and 4 of every 5/16
+```
+
+When some note is played by both hands, the part is shown on a two-line staff: the right hand on
+the upper line with stems up, the left hand on the lower line with stems down, and a flam's grace
+note on the other hand's line. Otherwise it is shown on one line with the sticking under it. The
+Display menu's "Hands" options switch between the two for any hands-only part.
 
 ## Variations
 

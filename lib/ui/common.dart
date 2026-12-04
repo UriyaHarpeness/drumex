@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
 import '../library/library.dart';
+import '../library/pattern.dart';
 
 const _themeNames = {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'};
 
@@ -39,7 +40,10 @@ class DisplayMenuButton extends StatelessWidget {
   /// The open exercise's suggested bar layout, shown until the bar options are changed.
   final BarLayout? layoutHint;
 
-  const DisplayMenuButton({super.key, this.layoutHint});
+  /// The open part is for the hands only, so it can be shown as sticking or a line per hand.
+  final bool handsOnly;
+
+  const DisplayMenuButton({super.key, this.layoutHint, this.handsOnly = false});
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +62,16 @@ class DisplayMenuButton extends StatelessWidget {
           child: const Text('One long line'),
         ),
         const PopupMenuDivider(),
+        if (handsOnly) ...[
+          const PopupMenuItem(enabled: false, height: 32, child: Text('Hands')),
+          for (final (view, label) in const [
+            (HandsView.auto, 'Two lines when both hands play'),
+            (HandsView.sticking, 'One line with sticking'),
+            (HandsView.voices, 'A line per hand'),
+          ])
+            CheckedPopupMenuItem(value: 'hands:${view.name}', checked: s.hands == view, child: Text(label)),
+          const PopupMenuDivider(),
+        ],
         const PopupMenuItem(enabled: false, height: 32, child: Text('Bars')),
         CheckedPopupMenuItem(value: 'even', checked: bars.even, child: const Text('Even bar widths')),
         if (bars.even) _BarsPerLineEntry(selected: bars.perLine, onSelected: (n) => s.barsPerLine = n),
@@ -94,6 +108,8 @@ class DisplayMenuButton extends StatelessWidget {
             s.evenBars = !bars.even;
           case ['proportional']:
             s.proportional = !bars.proportional;
+          case ['hands', final name]:
+            s.hands = HandsView.values.byName(name);
           case ['follow']:
             s.followExerciseLayout();
           case ['cursor', final name]:
@@ -154,6 +170,27 @@ class _BarsPerLineEntryState extends State<_BarsPerLineEntry> {
       ],
     ),
   );
+}
+
+/// A small "Pad" label for practice pad exercises.
+class PadBadge extends StatelessWidget {
+  const PadBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Practice pad',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(6)),
+        child: Text(
+          'Pad',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onTertiaryContainer),
+        ),
+      ),
+    );
+  }
 }
 
 const levelNames = {1: 'Beginner', 2: 'Easy', 3: 'Intermediate', 4: 'Advanced', 5: 'Expert'};

@@ -24,6 +24,8 @@ const instrumentAliases = <String, List<String>>{
   Drums.woodblock: ['wb', 'woodblock', 'block'],
   Drums.tambourine: ['tb', 'tambourine', 'tamb'],
   Drums.clap: ['cl', 'clap'],
+  Drums.rightHand: ['rh', 'right', 'right hand', 'r'],
+  Drums.leftHand: ['lh', 'left', 'left hand', 'l'],
 };
 
 final Map<String, String> _byAlias = {

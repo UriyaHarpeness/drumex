@@ -480,4 +480,93 @@ homework:
       expect(e.layout?.perLine, 4);
     });
   });
+
+  group('hands on a pad', () {
+    List<String> hands(Pattern p, String hand) => [
+      for (final h in p.hits)
+        if (h.instrument == hand) h.time.toString(),
+    ];
+
+    test('a row per hand is written on two lines', () {
+      final p = parseTab('R | x.x.x.x. |\nL | ..x...x. |');
+      expect(hands(p, Drums.rightHand), hasLength(4));
+      expect(p.isHandsOnly, isTrue);
+      expect(p.hasBothHands, isTrue);
+      expect(p.toScore().staffLines, 2);
+    });
+
+    test('B in the sticking splits into both hands; letters stay on one line', () {
+      final p = parseTab('sn | xxxxxxxx |\nst | BLRLBLRL |');
+      expect(p.isHandsOnly, isTrue);
+      final two = p.withHandsView(HandsView.auto);
+      expect(hands(two, Drums.rightHand), hasLength(4));
+      expect(hands(two, Drums.leftHand), hasLength(6));
+      expect(two.hits.every((h) => h.sticking == null), isTrue);
+      expect(two.toScore().staffLines, 2);
+      final one = p.withHandsView(HandsView.sticking);
+      expect(one.toScore().staffLines, 5);
+      expect(one.hits.map((h) => h.sticking).join(), 'BLRLBLRL');
+    });
+
+    test('alternating singles stay on one line unless asked', () {
+      final p = parseTab('sn | xxxxxxxx |\nst | RLRLRLRL |');
+      expect(p.hasBothHands, isFalse);
+      expect(p.withHandsView(HandsView.auto).toScore().staffLines, 5);
+      expect(p.withHandsView(HandsView.voices).toScore().staffLines, 2);
+    });
+
+    test('hand lines merge back to sticking letters', () {
+      final p = parseTab('R | X.x. |\nL | x..x |').withHandsView(HandsView.sticking);
+      expect(
+        [for (final h in p.hits) (h.instrument, h.sticking)],
+        [(Drums.snare, 'B'), (Drums.snare, 'R'), (Drums.snare, 'L')],
+      );
+      expect(p.hits.first.articulations, {Articulation.accent});
+    });
+
+    test('parts with feet or other drums are left alone', () {
+      final p = parseTab(rock);
+      expect(p.isHandsOnly, isFalse);
+      expect(identical(p.withHandsView(HandsView.voices), p), isTrue);
+    });
+
+    test('a flam on one hand is played by the other', () {
+      final score = parseTab('R | f... |').toScore();
+      final first = score.measures.first.up.first as NoteEvent;
+      expect(first.grace?.instrument, Drums.leftHand);
+    });
+
+    test('variations put a part in one hand and a figure in the other', () {
+      final p = applyVariation(
+        parseTab('sn | x.....x.x..x.... |'),
+        'replace sn with rh\nadd lh on 1, 3 and 4 of every 5/16',
+      );
+      expect(hands(p, Drums.rightHand), hasLength(4));
+      expect(hands(p, Drums.leftHand), isNotEmpty);
+      expect(p.isHandsOnly, isTrue);
+    });
+
+    test('the pad collection', () {
+      final lib = Library.parse({
+        for (final f in ['pad.yaml', 'reading.yaml']) f: File('assets/library/$f').readAsStringSync(),
+      });
+      expect(lib.issues, isEmpty);
+      final pad = lib.collections.firstWhere((c) => c.id == 'pad');
+      expect(pad.exercises.every((e) => e.pad), isTrue);
+      final fives = pad.exercises.firstWhere((e) => e.id == 'syncopation-over-fives');
+      final r = fives.render();
+      expect(r.handsOnly, isTrue);
+      expect(r.score.staffLines, 2);
+      expect(fives.render(hands: HandsView.sticking).score.staffLines, 5);
+      final singles = pad.exercises.firstWhere((e) => e.id == 'accented-singles').render();
+      expect((r.handsOnly, singles.score.staffLines), (true, 5));
+    });
+
+    test('bad kit values are reported', () {
+      final lib = Library.parse({
+        'x.yaml': 'collection: X\nexercises:\n  - id: a\n    title: A\n    kit: tabla\n    tab: "sn | x... |"\n',
+      });
+      expect(lib.issues.single.message, contains('kit must be'));
+    });
+  });
 }

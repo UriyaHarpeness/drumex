@@ -29,4 +29,30 @@ void main() {
       expect(inside.contains(tester.getRect(text).bottomRight), isTrue, reason: '"$label" overflows');
     }
   });
+
+  testWidgets('hands options appear only for hands-only parts', (tester) async {
+    Future<void> open({required bool handsOnly}) async {
+      await tester.pumpWidget(
+        AppScope(
+          settings: AppSettings(),
+          child: MaterialApp(
+            home: Scaffold(
+              appBar: AppBar(
+                actions: [DisplayMenuButton(key: UniqueKey(), handsOnly: handsOnly)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(DisplayMenuButton));
+      await tester.pumpAndSettle();
+    }
+
+    await open(handsOnly: true);
+    expect(find.text('A line per hand'), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await open(handsOnly: false);
+    expect(find.text('A line per hand'), findsNothing);
+  });
 }

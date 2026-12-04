@@ -282,6 +282,7 @@ class _AssignmentCard extends StatelessWidget {
                 dense: true,
                 leading: const Icon(Icons.play_circle_outline),
                 enabled: item.exercise != null,
+                trailing: item.exercise?.pad == true ? const PadBadge() : null,
                 title: Text(
                   [
                     item.exercise?.title ?? '${item.exerciseId} (missing)',
@@ -407,6 +408,7 @@ class ExerciseTile extends StatelessWidget {
         children: [
           Flexible(child: Text(e.title)),
           if (e.level != null) ...[const SizedBox(width: 8), LevelBadge(e.level!)],
+          if (e.pad) ...[const SizedBox(width: 6), const PadBadge()],
         ],
       ),
       subtitle: Text(

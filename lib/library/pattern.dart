@@ -3,6 +3,17 @@ import 'package:drum_notation/drum_notation.dart';
 /// Ornaments written before a note.
 enum Grace { flam, drag, ruff }
 
+/// The hands on a pad, written on their own lines.
+const handInstruments = {Drums.rightHand, Drums.leftHand};
+
+/// How hands-only parts are shown: sticking letters on one line, or a line per hand.
+enum HandsView {
+  /// A line per hand when some note is played by both hands, letters otherwise.
+  auto,
+  sticking,
+  voices,
+}
+
 /// One stroke at an absolute [time] (whole notes from the start of the pattern).
 class Hit {
   final String instrument;
@@ -272,7 +283,9 @@ class Pattern {
       previous = spec.time;
     }
     final first = f.bars.first.time;
+    final hands = f.hits.isNotEmpty && f.hits.every((h) => handInstruments.contains(h.instrument));
     return Score(
+      staffLines: hands ? 2 : 5,
       title: title,
       subtitle: subtitle,
       composer: composer,
@@ -375,7 +388,11 @@ List<VoiceElement> _compileSegment(List<Hit> hits, Fraction start, Fraction leng
 
 NoteEvent _event(List<Hit> chord, Fraction duration) {
   final grace = chord.map((h) => h.grace).firstWhere((g) => g != null, orElse: () => null);
-  final graceInstrument = chord.firstWhere((h) => h.grace != null, orElse: () => chord.first).instrument;
+  var graceInstrument = chord.firstWhere((h) => h.grace != null, orElse: () => chord.first).instrument;
+  // A flam on one hand is played by the other.
+  if (handInstruments.contains(graceInstrument)) {
+    graceInstrument = graceInstrument == Drums.rightHand ? Drums.leftHand : Drums.rightHand;
+  }
   final sticking = chord.map((h) => h.sticking).firstWhere((s) => s != null, orElse: () => null);
   final dynamic = chord.map((h) => h.dynamic).firstWhere((d) => d != null, orElse: () => null);
   final hairpin = chord.map((h) => h.hairpin).firstWhere((m) => m != null, orElse: () => null);
@@ -406,4 +423,83 @@ List<VoiceElement> _mergeRests(List<VoiceElement> elements) {
     }
   }
   return out;
+}
+
+/// Pad parts: one line per hand, or one drum with sticking letters.
+extension Hands on Pattern {
+  bool get _writtenForHands => hits.isNotEmpty && hits.every((h) => handInstruments.contains(h.instrument));
+
+  /// Every note is for the hands: written on the hand lines, or all on one drum with R, L or
+  /// B under every note.
+  bool get isHandsOnly {
+    if (hits.isEmpty) return false;
+    if (_writtenForHands) return true;
+    final instruments = {for (final h in hits) h.instrument};
+    return instruments.length == 1 && hits.every((h) => const {'R', 'L', 'B'}.contains(h.sticking?.toUpperCase()));
+  }
+
+  /// Some note is played by both hands at once.
+  bool get hasBothHands {
+    if (_writtenForHands) {
+      final right = {
+        for (final h in hits)
+          if (h.instrument == Drums.rightHand) h.time,
+      };
+      return hits.any((h) => h.instrument == Drums.leftHand && right.contains(h.time));
+    }
+    return hits.any((h) => h.sticking?.toUpperCase() == 'B');
+  }
+
+  /// [view] applied to a hands-only part; other parts are returned unchanged.
+  Pattern withHandsView(HandsView view) {
+    if (!isHandsOnly) return this;
+    final voices = switch (view) {
+      HandsView.auto => hasBothHands,
+      HandsView.sticking => false,
+      HandsView.voices => true,
+    };
+    return voices ? _inTwoVoices() : _onOneLine();
+  }
+
+  Pattern _inTwoVoices() {
+    if (_writtenForHands) return copyWith(hits: [for (final h in hits) h.copyWith(sticking: () => null)]);
+    return copyWith(
+      hits: [
+        for (final h in hits)
+          ...switch (h.sticking!.toUpperCase()) {
+            'R' => [h.copyWith(instrument: Drums.rightHand, sticking: () => null)],
+            'L' => [h.copyWith(instrument: Drums.leftHand, sticking: () => null)],
+            _ => [
+              h.copyWith(instrument: Drums.rightHand, sticking: () => null),
+              h.copyWith(instrument: Drums.leftHand, sticking: () => null, grace: () => null),
+            ],
+          },
+      ],
+    );
+  }
+
+  /// The hand lines merged onto the snare, with R, L or B under each note.
+  Pattern _onOneLine() {
+    if (!_writtenForHands) return this;
+    final byTime = <Fraction, List<Hit>>{};
+    for (final h in hits) {
+      byTime.putIfAbsent(h.time, () => []).add(h);
+    }
+    return copyWith(
+      hits: [
+        for (final MapEntry(key: t, value: at) in byTime.entries)
+          Hit(
+            Drums.snare,
+            t,
+            modifiers: {for (final h in at) ...h.modifiers},
+            articulations: {for (final h in at) ...h.articulations},
+            grace: at.map((h) => h.grace).firstWhere((g) => g != null, orElse: () => null),
+            buzz: at.any((h) => h.buzz),
+            sticking: at.length > 1 ? 'B' : (at.single.instrument == Drums.rightHand ? 'R' : 'L'),
+            dynamic: at.map((h) => h.dynamic).firstWhere((d) => d != null, orElse: () => null),
+            hairpin: at.map((h) => h.hairpin).firstWhere((m) => m != null, orElse: () => null),
+          ),
+      ],
+    );
+  }
 }

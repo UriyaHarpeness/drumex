@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 
 import '../app_settings.dart';
 import '../library/library.dart';
+import '../library/pattern.dart';
 import '../metronome.dart';
 import '../practice_panel.dart';
 import 'common.dart';
@@ -61,23 +62,28 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   late int? _item = widget.initialItem == null ? null : widget.initialItem! - 1;
   late Score _score;
   LibraryIssue? _error;
+
+  /// The part is for the hands only, so the hands view applies; and the view it was built with.
+  bool _handsOnly = false;
+  HandsView? _builtHands;
   bool _showDetails = true;
 
   Exercise get _exercise => widget.exercise;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final settings = AppScope.of(context);
+    _player.syncOffset = Duration(milliseconds: settings.syncOffsetMs);
+    if (settings.hands == _builtHands) return;
+    final first = _builtHands == null;
+    _builtHands = settings.hands;
     _rebuild();
     final tempo = widget.tempo;
     final base = _score.tempo?.bpm;
-    if (tempo != null && base != null) _player.settings = _player.settings.copyWith(tempoScale: tempo / base);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _player.syncOffset = Duration(milliseconds: AppScope.of(context).syncOffsetMs);
+    if (first && tempo != null && base != null) {
+      _player.settings = _player.settings.copyWith(tempoScale: tempo / base);
+    }
   }
 
   @override
@@ -92,7 +98,9 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   void _rebuild() {
     final Score score;
     try {
-      score = _exercise.build(applied: _applied, custom: _custom, item: _item);
+      final r = _exercise.render(applied: _applied, custom: _custom, item: _item, hands: _builtHands ?? HandsView.auto);
+      score = r.score;
+      _handsOnly = r.handsOnly;
       _error = null;
     } on LibraryIssue catch (e) {
       _error = e;
@@ -106,7 +114,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 
   Score _fallback() {
     try {
-      return _exercise.build(item: _item);
+      return _exercise.build(item: _item, hands: _builtHands ?? HandsView.auto);
     } on LibraryIssue {
       return Score(measures: const [Measure()]);
     }
@@ -353,7 +361,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               onPressed: () => setState(() => _showDetails = !_showDetails),
             ),
           const ThemeButton(),
-          DisplayMenuButton(layoutHint: _exercise.layout),
+          DisplayMenuButton(layoutHint: _exercise.layout, handsOnly: _handsOnly),
           PopupMenuButton<String>(
             tooltip: 'Export',
             icon: const Icon(Icons.ios_share),
@@ -444,6 +452,7 @@ class _VariationPanel extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (exercise.level != null) LevelBadge(exercise.level!),
+          if (exercise.pad) const PadBadge(),
           if (exercise.tempo != null) Text('${exercise.tempo!.round()} bpm', style: theme.textTheme.labelMedium),
           for (final t in exercise.tags)
             Text('#$t', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary)),
