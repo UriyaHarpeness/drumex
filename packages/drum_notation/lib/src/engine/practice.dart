@@ -36,7 +36,8 @@ class PracticeSettings {
   final int clickSubdivision;
 
   /// Gap click: the click plays for [gapClickBars] bars, then is silent for [gapSilentBars],
-  /// counting from the first bar of the range. Off when either is 0.
+  /// counting bars from the start of playback and on through every loop (so a one-bar loop
+  /// clicks some passes and is silent for others). Off when either is 0.
   final int gapClickBars;
   final int gapSilentBars;
 
@@ -271,8 +272,10 @@ class PracticePlan {
   final Score _score;
   List<_Onset>? _notes;
 
-  /// First bar of the range, where the gap click starts counting.
+  /// First and last bar of the range, and the bar the first pass starts in.
   final int _fromBar;
+  final int _toBar;
+  final int _firstBar;
 
   PracticePlan._(
     this._score,
@@ -283,12 +286,14 @@ class PracticePlan {
     this.firstPosition,
     this.countInSeconds,
     this._fromBar,
+    this._toBar,
+    this._firstBar,
   );
 
   factory PracticePlan(Score score, PracticeSettings settings, {double? startPosition, ScoreTimeline? timeline}) {
     final t = timeline ?? ScoreTimeline(score);
     final n = t.measureStarts.length;
-    if (n == 0) return PracticePlan._(score, t, settings, 0, 0, 0, 0, 0);
+    if (n == 0) return PracticePlan._(score, t, settings, 0, 0, 0, 0, 0, 0, 0);
     final from = (settings.fromMeasure ?? 0).clamp(0, n - 1);
     final to = (settings.toMeasure ?? n - 1).clamp(from, n - 1);
     final start = t.measureStarts[from].toDouble();
@@ -298,7 +303,7 @@ class PracticePlan {
     final m = t.measureAt(first);
     final countIn =
         settings.countInBars * t.measureLengths[m].toDouble() * t.secondsPerWhole[m] / _clampScale(settings.tempoScale);
-    return PracticePlan._(score, t, settings, start, end, first, countIn, from);
+    return PracticePlan._(score, t, settings, start, end, first, countIn, from, to, m);
   }
 
   static double _clampScale(double s) => math.max(s, 0.05);
@@ -391,7 +396,7 @@ class PracticePlan {
       for (var m = timeline.measureAt(passFrom); m < n; m++) {
         final barStart = timeline.measureStarts[m].toDouble();
         if (barStart >= rangeEnd - 1e-9) break;
-        if (isSilentBar(m)) continue;
+        if (isSilentBar(k, m)) continue;
         final ts = timeline.timeSignatures[m];
         for (final (offset, accent, beat) in _beatGrid(ts)) {
           final pos = barStart + offset;
@@ -406,12 +411,18 @@ class PracticePlan {
     return out;
   }
 
-  /// Whether the gap click is silent in bar [measure].
-  bool isSilentBar(int measure) {
+  /// Bars played before bar [measure] of pass [pass], counting from the start of playback.
+  int barsBefore(int pass, int measure) {
+    if (pass == 0) return measure - _firstBar;
+    return (_toBar - _firstBar + 1) + (pass - 1) * (_toBar - _fromBar + 1) + (measure - _fromBar);
+  }
+
+  /// Whether the gap click is silent in bar [measure] of pass [pass].
+  bool isSilentBar(int pass, int measure) {
     final s = settings;
     if (!s.hasGap) return false;
     final cycle = s.gapClickBars + s.gapSilentBars;
-    return (measure - _fromBar) % cycle >= s.gapClickBars;
+    return barsBefore(pass, measure) % cycle >= s.gapClickBars;
   }
 
   /// Notes with `from <= time < to`, in order (none unless [PracticeSettings.playNotes]).

@@ -54,6 +54,26 @@ void main() {
     }
   });
 
+  test('hi-hats and cymbals are mostly high frequencies', () {
+    // Energy left after a crude low-pass (an 8-sample average, about 5 kHz) is the low part.
+    double lowShare(DrumSound sound) {
+      final data = ByteData.sublistView(drumSoundWav(sound));
+      final x = [for (var i = 44; i + 1 < data.lengthInBytes; i += 2) data.getInt16(i, Endian.little) / 32768];
+      var total = 0.0, low = 0.0;
+      for (var i = 8; i < x.length; i++) {
+        final avg = x.sublist(i - 8, i).reduce((a, b) => a + b) / 8;
+        total += x[i] * x[i];
+        low += avg * avg;
+      }
+      return low / total;
+    }
+
+    for (final sound in [DrumSound.hatClosed, DrumSound.hatOpen, DrumSound.crash, DrumSound.tambourine]) {
+      expect(lowShare(sound), lessThan(0.1), reason: sound.name);
+    }
+    expect(lowShare(DrumSound.kick), greaterThan(0.5));
+  });
+
   test('instruments and modifiers pick their sounds', () {
     expect(drumSoundFor(Drums.bass, const {}), DrumSound.kick);
     expect(drumSoundFor(Drums.snare, const {NoteModifier.rimshot}), DrumSound.rimshot);

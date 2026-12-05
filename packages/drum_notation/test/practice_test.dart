@@ -122,7 +122,7 @@ void main() {
     expect(clicks.map((c) => c.beat), [1, null, 2, null, 3, null, 4, null]);
   });
 
-  test('the gap click drops out on a cycle from the first bar of the range', () {
+  test('the gap click counts bars from the start of playback', () {
     final plan = PracticePlan(
       _bars(6),
       const PracticeSettings(click: true, gapClickBars: 2, gapSilentBars: 1, fromMeasure: 1),
@@ -130,7 +130,23 @@ void main() {
     final bars = {for (final c in plan.clicksBetween(0, 100)) (c.time / 2).floor() + 1};
     // Bar indexes 1 and 2 click, 3 is silent, 4 and 5 click.
     expect(bars, {1, 2, 4, 5});
-    expect([for (var m = 1; m < 6; m++) plan.isSilentBar(m)], [false, false, true, false, false]);
+    expect([for (var m = 1; m < 6; m++) plan.isSilentBar(0, m)], [false, false, true, false, false]);
+  });
+
+  test('the gap click carries on through a short loop', () {
+    // A one-bar loop, two bars on and two off: passes 0 and 1 click, 2 and 3 are silent, ...
+    final plan = PracticePlan(
+      _bars(3),
+      const PracticeSettings(click: true, loop: true, gapClickBars: 2, gapSilentBars: 2, fromMeasure: 1, toMeasure: 1),
+    );
+    final passes = {for (final c in plan.clicksBetween(0, 16)) (c.time / 2).floor()};
+    expect(passes, {0, 1, 4, 5});
+    // Two bars looped, one on and one off: the second bar of every pass is silent.
+    final two = PracticePlan(
+      _bars(2),
+      const PracticeSettings(click: true, loop: true, gapClickBars: 1, gapSilentBars: 1),
+    );
+    expect({for (final c in two.clicksBetween(0, 8)) (c.time / 2).floor()}, {0, 2});
   });
 
   group('notes', () {

@@ -99,20 +99,27 @@ List<double> _synth(DrumSound sound) {
       final wood = math.sin(2 * math.pi * 1250 * t) + 0.6 * math.sin(2 * math.pi * 2150 * t);
       return 0.6 * wood * math.exp(-t / 0.012) + 0.2 * noise.next() * math.exp(-t / 0.003);
     }),
-    DrumSound.hatClosed => _render(0.08, (t) => 0.6 * _metal(t, noise) * math.exp(-t / 0.018)),
-    DrumSound.hatOpen => _render(0.45, (t) => 0.5 * _metal(t, noise) * math.exp(-t / 0.15)),
-    DrumSound.hatFoot => _render(0.07, (t) => 0.4 * _metal(t, noise) * math.exp(-t / 0.012)),
-    DrumSound.ride => _render(1.2, (t) {
-      final ping = math.sin(2 * math.pi * 3150 * t) * math.exp(-t / 0.15);
-      return 0.25 * _metal(t, noise) * math.exp(-t / 0.4) + 0.2 * ping;
-    }),
-    DrumSound.rideBell => _render(1.0, (t) {
-      final bell = math.sin(2 * math.pi * 1180 * t) + 0.7 * math.sin(2 * math.pi * 2480 * t);
-      return 0.35 * bell * math.exp(-t / 0.3) + 0.1 * _metal(t, noise) * math.exp(-t / 0.2);
-    }),
-    DrumSound.crash => _render(1.6, (t) => 0.55 * _metal(t, noise, wash: 0.8) * math.exp(-t / 0.55)),
-    DrumSound.china => _render(1.2, (t) => 0.55 * _metal(t, noise, wash: 1) * math.exp(-t / 0.35)),
-    DrumSound.splash => _render(0.7, (t) => 0.5 * _metal(t, noise, wash: 0.8) * math.exp(-t / 0.2)),
+    DrumSound.hatClosed => _metal(0.12, noise, decay: 0.028, cutoff: 7500),
+    DrumSound.hatOpen => _metal(0.6, noise, decay: 0.22, cutoff: 6500),
+    // The foot "chick": short, with a little of the cymbals' low clank.
+    DrumSound.hatFoot => _mix(
+      _metal(0.08, noise, decay: 0.018, cutoff: 5000),
+      _render(0.08, (t) => 0.25 * noise.next() * math.exp(-t / 0.006)),
+    ),
+    DrumSound.ride => _mix(
+      _metal(1.4, noise, decay: 0.5, cutoff: 5000, tone: 0.8),
+      _render(1.4, (t) => 0.3 * math.sin(2 * math.pi * 3150 * t) * math.exp(-t / 0.25)),
+    ),
+    DrumSound.rideBell => _mix(
+      _metal(1.2, noise, decay: 0.3, cutoff: 5000),
+      _render(1.2, (t) {
+        final bell = math.sin(2 * math.pi * 1180 * t) + 0.6 * math.sin(2 * math.pi * 2480 * t);
+        return 0.6 * bell * math.exp(-t / 0.35);
+      }),
+    ),
+    DrumSound.crash => _metal(2.0, noise, decay: 0.7, cutoff: 4000, tone: 0.4),
+    DrumSound.china => _metal(1.5, noise, decay: 0.45, cutoff: 3000, tone: 1),
+    DrumSound.splash => _metal(0.9, noise, decay: 0.25, cutoff: 5000, tone: 0.4),
     DrumSound.tomHigh => _tom(260, noise),
     DrumSound.tomMid => _tom(200, noise),
     DrumSound.tomLow => _tom(150, noise),
@@ -122,7 +129,7 @@ List<double> _synth(DrumSound sound) {
       return 0.25 * ring * math.exp(-t / 0.08);
     }),
     DrumSound.woodblock => _render(0.1, (t) => 0.7 * math.sin(2 * math.pi * 1000 * t) * math.exp(-t / 0.02)),
-    DrumSound.tambourine => _render(0.25, (t) => 0.45 * _metal(t, noise) * math.exp(-t / 0.06)),
+    DrumSound.tambourine => _metal(0.3, noise, decay: 0.07, cutoff: 8000, tone: 0.2),
     DrumSound.clap => _render(0.25, (t) {
       // A few quick bursts, then a short tail.
       final bursts = [0.0, 0.009, 0.018].map((s) => t >= s ? math.exp(-(t - s) / 0.004) : 0.0).reduce(math.max);
@@ -140,15 +147,51 @@ List<double> _tom(double f, _Noise noise) => _render(0.5, (t) {
   return 0.8 * math.sin(phase) * math.exp(-t / 0.18) + 0.15 * noise.next() * math.exp(-t / 0.004);
 });
 
-/// Cymbal-like: inharmonic square partials plus high noise; [wash] adds more noise.
-double _metal(double t, _Noise noise, {double wash = 0.5}) {
+/// Hi-hats and cymbals: six inharmonic square waves (as in classic drum machines) and noise,
+/// high-passed at [cutoff] so only the shimmer is left, decaying over [decay] seconds.
+/// [tone] is how much of the squares is mixed in relative to the noise.
+List<double> _metal(double seconds, _Noise noise, {required double decay, required double cutoff, double tone = 1}) {
   const partials = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
-  var v = 0.0;
-  for (final p in partials) {
-    v += _square(p * 2.4 * t);
+  final raw = _render(seconds, (t) {
+    var v = 0.0;
+    for (final p in partials) {
+      v += _square(p * t);
+    }
+    return tone * v / partials.length + 0.6 * noise.next();
+  });
+  final out = _highPass(_highPass(raw, cutoff), cutoff);
+  for (var i = 0; i < out.length; i++) {
+    final t = i / _rate;
+    out[i] *= math.exp(-t / decay) * math.min(1.0, t / 0.0005);
   }
-  return 0.12 * v + wash * noise.high();
+  return out;
 }
+
+/// A second-order high-pass filter (RBJ cookbook).
+List<double> _highPass(List<double> x, double cutoff, {double q = 0.707}) {
+  final w = 2 * math.pi * cutoff / _rate;
+  final cosW = math.cos(w);
+  final alpha = math.sin(w) / (2 * q);
+  final a0 = 1 + alpha;
+  final b0 = (1 + cosW) / 2 / a0, b1 = -(1 + cosW) / a0, b2 = b0;
+  final a1 = -2 * cosW / a0, a2 = (1 - alpha) / a0;
+  final y = List<double>.filled(x.length, 0);
+  var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+  for (var i = 0; i < x.length; i++) {
+    final v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x[i];
+    y2 = y1;
+    y1 = v;
+    y[i] = v;
+  }
+  return y;
+}
+
+/// [a] and [b] played together.
+List<double> _mix(List<double> a, List<double> b) => [
+  for (var i = 0; i < math.max(a.length, b.length); i++) (i < a.length ? a[i] : 0) + (i < b.length ? b[i] : 0),
+];
 
 double _square(double cycles) => (cycles % 1) < 0.5 ? 1 : -1;
 
