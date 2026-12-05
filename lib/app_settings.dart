@@ -11,6 +11,7 @@ class AppSettings extends ChangeNotifier {
   bool _counts = true;
   bool _sticking = true;
   bool _legend = false;
+  bool _straightBeams = false;
   CursorMode _cursor = CursorMode.stepped;
   NotationLayoutMode _layout = NotationLayoutMode.page;
   int _syncOffsetMs = 0;
@@ -32,6 +33,9 @@ class AppSettings extends ChangeNotifier {
   bool get counts => _counts;
   bool get sticking => _sticking;
   bool get legend => _legend;
+
+  /// Keep every beam horizontal instead of following the notes' slope.
+  bool get straightBeams => _straightBeams;
   CursorMode get cursor => _cursor;
   NotationLayoutMode get layout => _layout;
   int get syncOffsetMs => _syncOffsetMs;
@@ -67,6 +71,7 @@ class AppSettings extends ChangeNotifier {
   set counts(bool v) => _update(() => _counts = v);
   set sticking(bool v) => _update(() => _sticking = v);
   set legend(bool v) => _update(() => _legend = v);
+  set straightBeams(bool v) => _update(() => _straightBeams = v);
   set cursor(CursorMode v) => _update(() => _cursor = v);
   set layout(NotationLayoutMode v) => _update(() => _layout = v);
   set syncOffsetMs(int v) => _update(() => _syncOffsetMs = v);
@@ -86,6 +91,7 @@ class AppSettings extends ChangeNotifier {
       showCounts: _counts,
       showSticking: _sticking,
       showLegend: _legend,
+      slopedBeams: !_straightBeams,
       cursorMode: _cursor,
       evenMeasures: bars.even,
       measuresPerSystem: bars.perLine,
@@ -105,6 +111,7 @@ class AppSettings extends ChangeNotifier {
       _counts = p.getBool('counts') ?? _counts;
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
+      _straightBeams = p.getBool('straightBeams') ?? _straightBeams;
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
       _zoom = (p.getDouble('zoom') ?? _zoom).clamp(minZoom, maxZoom);
       _evenBars = p.getBool('evenBars');
@@ -128,6 +135,7 @@ class AppSettings extends ChangeNotifier {
     p.setBool('counts', _counts);
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);
+    p.setBool('straightBeams', _straightBeams);
     p.setInt('syncOffsetMs', _syncOffsetMs);
     p.setDouble('zoom', _zoom);
     void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);

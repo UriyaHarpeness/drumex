@@ -1,0 +1,62 @@
+source: Mini-Monster Book of Rock Drumming
+author: Joel Rothman
+level: 3
+tags: [reading]
+layout:
+  bars-per-line: 4
+
+pages:
+  1:
+    title: One-Measure Rock Beats (The Snare on Two and Four)
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+      sn | ..x...x. |
+    items:
+      - bd | x.x.x.x. |
+      - bd | x...x... |
+      - bd | x...xx.. |
+      - bd | xx..x... |
+      - bd | xx..xx.. |
+      - bd | x..xx... |
+      - bd | x...x..x |
+      - bd | x..xx..x |
+      - bd | x..xxx.. |
+      - bd | x..xxx.x |
+      - bd | xx.xx... |
+      - bd | xx.xx..x |
+      - bd | xx.xxx.. |
+      - bd | xx.xxx.x |
+      - bd | x..x...x |
+      - bd | x..x.x.. |
+      - bd | x....x.x |
+      - bd | x..x.x.x |
+      - bd | xx...x.x |
+      - bd | xx.x.x.x |
+
+  5:
+    title: 1/16 Note Variations For Snare Drum (Bass Drum Part Omitted)
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+    items:
+      - sn | .x..x....x..x... |
+      - sn | ....x..x....x..x |
+      - sn | .x..x..x....x... |
+      - sn | ....x..x.x..x... |
+      - sn | .x..x..x.x..x... |
+      - sn | ....x..x.x..x..x |
+      - sn | .x..x..x.x..x..x |
+      - sn | ....xx......xx.. |
+      - sn | .x..xx...x..xx.. |
+      - sn | ....xx.x....xx.x |
+      - sn | .x..xx.x.x..xx.x |
+      - sn | ....x.xx....x.xx |
+      - sn | .x..x.xx.x..x.xx |
+      - sn | .xx.x....xx.x... |
+      - sn | .xx.x..x.xx.x..x |
+      - sn | .xx.xx.x.xx.xx.x |
+      - sn | .x.xx..x.x.xx..x |
+      - sn | .x.xxx.x.x.xxx.x |
+      - sn | .x..x..x..x..x.x |
+      - sn | x..x..x..x..x... |

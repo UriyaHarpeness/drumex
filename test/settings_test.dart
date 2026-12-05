@@ -1,5 +1,6 @@
 import 'package:drumx/app_settings.dart';
 import 'package:drumx/library/library.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -19,5 +20,12 @@ void main() {
     s.followExerciseLayout();
     expect(s.barLayout(hint).even, isTrue);
     expect(s.barLayout(hint).perLine, 4);
+  });
+
+  test('straight beams turn off sloped beams', () {
+    final s = AppSettings();
+    expect(s.notationStyle(Brightness.light).slopedBeams, isTrue);
+    s.straightBeams = true;
+    expect(s.notationStyle(Brightness.light).slopedBeams, isFalse);
   });
 }

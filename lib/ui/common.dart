@@ -59,6 +59,7 @@ class DisplayMenuButton extends StatelessWidget {
         CheckedPopupMenuItem(value: 'counts', checked: s.counts, child: const Text('Counts')),
         CheckedPopupMenuItem(value: 'sticking', checked: s.sticking, child: const Text('Sticking')),
         CheckedPopupMenuItem(value: 'legend', checked: s.legend, child: const Text('Legend')),
+        CheckedPopupMenuItem(value: 'straight', checked: s.straightBeams, child: const Text('Straight beams')),
         CheckedPopupMenuItem(
           value: 'layout',
           checked: s.layout == NotationLayoutMode.continuous,
@@ -105,6 +106,8 @@ class DisplayMenuButton extends StatelessWidget {
             s.sticking = !s.sticking;
           case ['legend']:
             s.legend = !s.legend;
+          case ['straight']:
+            s.straightBeams = !s.straightBeams;
           case ['layout']:
             s.layout = s.layout == NotationLayoutMode.page ? NotationLayoutMode.continuous : NotationLayoutMode.page;
           case ['even']:

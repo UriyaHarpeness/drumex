@@ -5,7 +5,6 @@
 # One row per line of music: repeating an instrument starts the next line.
 source: The New Breed
 author: Gary Chester
-tempo: 70
 level: 3
 tags: [reading, 16ths, syncopation]
 layout:
@@ -14,6 +13,7 @@ layout:
 pages:
   16:
     title: II-A
+    time: 4/4
     tab: |
       sn | x.....x.x..x.... | ..x...x..x..x... | ....x...x..x.... | ..x..x..x....... |
       sn | x..x...x..x...x. | ..x.x...x..x.... | x..x....x..x.... | x..x..x...x.x... |
@@ -26,6 +26,7 @@ pages:
 
   17:
     title: II-B
+    time: 4/4
     tab: |
       sn | x..xx..xx.x.x... | x.....x.x..xx... | ..x.x..xx.x...x. | ..x...x.x..xx... |
       sn | x.....x.x.....x. | x..xx...x..xx... | x.x...x.x.x...x. | x..xx.x.x......x |
@@ -36,10 +37,3 @@ pages:
       sn | ..x...x....x.x.. | ..x...x..x.....x | x....x.......x.. | x......xx..xx... |
       sn | ........x.x...x. | x.x...x.x.x.x.x. | x..xx.x.x.x.x..x | x.x...x.x...x.x. |
       sn | .x...x....x..x.. | ..x..x..x....x.. | .x..x..x.x..x.x. | ..x..x.....x...x |
-
-# Variations offered on every page when it is opened on its own.
-variations:
-  - name: Bass drum on quarters
-    do: add bd on beats
-  - name: Hi-hat foot on 2 and 4
-    do: add hf on 2 and 4
