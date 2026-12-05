@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/library/
+    - assets/sounds/count/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

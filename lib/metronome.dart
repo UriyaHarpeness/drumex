@@ -2,12 +2,18 @@ import 'dart:math' as math;
 
 import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
+
+import 'drum_sounds.dart';
 
 /// Metronome sound: a [ClickScheduler] that can be prepared ahead of playback.
 abstract class ClickSound implements ClickScheduler {
   /// Prepares the audio engine. Safe to call repeatedly.
   Future<void> init();
+
+  /// Says [beat] ("one", "two", ...) at [at] on the session clock, for a spoken count-in.
+  void scheduleCount(int beat, Duration at);
 
   void dispose();
 }
@@ -29,6 +35,12 @@ class SilentClickSound implements ClickSound {
   void schedule(PracticeClick click, Duration at) {}
 
   @override
+  void scheduleNote(PracticeNote note, Duration at) {}
+
+  @override
+  void scheduleCount(int beat, Duration at) {}
+
+  @override
   void stop() {}
 
   @override
@@ -43,7 +55,12 @@ class SoloudClickSound implements ClickSound {
   static const _sampleRate = 44100;
   static const _bufferSize = 512;
 
+  /// Spoken numbers for the count-in, 1 to this many.
+  static const countWords = 12;
+
   final Map<ClickAccent, AudioSource> _sources = {};
+  final Map<DrumSound, AudioSource> _drums = {};
+  final Map<int, AudioSource> _counts = {};
   AudioSource? _anchor;
   final List<SoundHandle> _pending = [];
   Future<void>? _init;
@@ -64,6 +81,17 @@ class SoloudClickSound implements ClickSound {
           ClickAccent.subdivision => (990.0, 0.4),
         };
         _sources[accent] = await soloud.loadMem('click_${accent.name}.wav', _wav(freq, gain));
+      }
+      for (final sound in DrumSound.values) {
+        _drums[sound] = await soloud.loadMem('drum_${sound.name}.wav', drumSoundWav(sound));
+      }
+      for (var n = 1; n <= countWords; n++) {
+        try {
+          final bytes = await rootBundle.load('assets/sounds/count/$n.wav');
+          _counts[n] = await soloud.loadMem('count_$n.wav', bytes.buffer.asUint8List());
+        } catch (e) {
+          debugPrint('No spoken count "$n": $e');
+        }
       }
       _anchor = await soloud.loadMem('click_anchor.wav', _wav(0, 0, seconds: 0.001));
       _ready = true;
@@ -99,8 +127,26 @@ class SoloudClickSound implements ClickSound {
   void schedule(PracticeClick click, Duration at) {
     final source = _sources[click.accent];
     if (!_ready || source == null) return;
-    _pending.add(SoLoud.instance.playClocked(source, at));
-    if (_pending.length > 32) _pending.removeAt(0);
+    _play(source, at);
+  }
+
+  @override
+  void scheduleNote(PracticeNote note, Duration at) {
+    final source = _drums[drumSoundFor(note.instrument, note.modifiers)];
+    if (!_ready || source == null) return;
+    _play(source, at, volume: note.velocity);
+  }
+
+  @override
+  void scheduleCount(int beat, Duration at) {
+    final source = _counts[beat];
+    if (!_ready || source == null) return;
+    _play(source, at);
+  }
+
+  void _play(AudioSource source, Duration at, {double volume = 1}) {
+    _pending.add(SoLoud.instance.playClocked(source, at, volume: volume));
+    if (_pending.length > 96) _pending.removeAt(0);
   }
 
   @override
@@ -115,10 +161,12 @@ class SoloudClickSound implements ClickSound {
   @override
   void dispose() {
     if (!_ready) return;
-    for (final s in [..._sources.values, ?_anchor]) {
+    for (final s in [..._sources.values, ..._drums.values, ..._counts.values, ?_anchor]) {
       SoLoud.instance.disposeSource(s);
     }
     _sources.clear();
+    _drums.clear();
+    _counts.clear();
     _ready = false;
   }
 }

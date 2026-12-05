@@ -12,6 +12,8 @@ class AppSettings extends ChangeNotifier {
   bool _sticking = true;
   bool _legend = false;
   bool _straightBeams = false;
+  bool _playNotes = false;
+  bool _spokenCountIn = false;
   CursorMode _cursor = CursorMode.stepped;
   NotationLayoutMode _layout = NotationLayoutMode.page;
   int _syncOffsetMs = 0;
@@ -36,6 +38,14 @@ class AppSettings extends ChangeNotifier {
 
   /// Keep every beam horizontal instead of following the notes' slope.
   bool get straightBeams => _straightBeams;
+
+  /// Play drum sounds for the notes during practice, not just the click.
+  bool get playNotes => _playNotes;
+  set playNotes(bool v) => _update(() => _playNotes = v);
+
+  /// Say "one, two, three, four" for the count-in instead of clicking.
+  bool get spokenCountIn => _spokenCountIn;
+  set spokenCountIn(bool v) => _update(() => _spokenCountIn = v);
   CursorMode get cursor => _cursor;
   NotationLayoutMode get layout => _layout;
   int get syncOffsetMs => _syncOffsetMs;
@@ -112,6 +122,8 @@ class AppSettings extends ChangeNotifier {
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
       _straightBeams = p.getBool('straightBeams') ?? _straightBeams;
+      _playNotes = p.getBool('playNotes') ?? _playNotes;
+      _spokenCountIn = p.getBool('spokenCountIn') ?? _spokenCountIn;
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
       _zoom = (p.getDouble('zoom') ?? _zoom).clamp(minZoom, maxZoom);
       _evenBars = p.getBool('evenBars');
@@ -136,6 +148,8 @@ class AppSettings extends ChangeNotifier {
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);
     p.setBool('straightBeams', _straightBeams);
+    p.setBool('playNotes', _playNotes);
+    p.setBool('spokenCountIn', _spokenCountIn);
     p.setInt('syncOffsetMs', _syncOffsetMs);
     p.setDouble('zoom', _zoom);
     void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);

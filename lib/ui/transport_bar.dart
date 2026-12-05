@@ -1,6 +1,7 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 
+import '../app_settings.dart';
 import '../practice_panel.dart';
 
 /// Play/stop, a live status line, and quick toggles for the practice tools.
@@ -70,6 +71,13 @@ class TransportBar extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: s.playNotes ? 'Drum sounds on' : 'Drum sounds off',
+                isSelected: s.playNotes,
+                icon: const Icon(Icons.music_off_outlined),
+                selectedIcon: const Icon(Icons.music_note),
+                onPressed: () => AppScope.read(context).playNotes = !s.playNotes,
               ),
               IconButton(
                 tooltip: s.loop ? 'Loop on' : 'Loop off',

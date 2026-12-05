@@ -54,8 +54,9 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     vsync: this,
     controller: _controller,
     settings: const PracticeSettings(countInBars: 1, click: true, loop: true),
-    clickScheduler: widget.clickSound,
+    clickScheduler: _sounds,
   )..addListener(_onPlayerChanged);
+  late final _sounds = PracticeSounds(widget.clickSound);
 
   late final List<VariationDef> _applied = [...widget.initialVariations];
   late String _custom = widget.initialCustom ?? '';
@@ -77,6 +78,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     super.didChangeDependencies();
     final settings = AppScope.of(context);
     _player.syncOffset = Duration(milliseconds: settings.syncOffsetMs);
+    _sounds.spokenCountIn = settings.spokenCountIn;
+    _player.settings = _player.settings.copyWith(playNotes: settings.playNotes);
     _followReload();
     if (settings.hands == _builtHands) return;
     final first = _builtHands == null;
@@ -298,9 +301,17 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         settings: _player.settings,
         measureCount: _score.measures.length,
         tempo: _tempo,
-        onChanged: (s) => _player.settings = s,
+        onChanged: (s) {
+          _player.settings = s;
+          if (s.playNotes != settings.playNotes) settings.playNotes = s.playNotes;
+        },
         syncOffsetMs: settings.syncOffsetMs,
         onSyncOffsetChanged: (ms) => settings.syncOffsetMs = ms,
+        instruments: instrumentsIn(_score),
+        muted: _sounds.muted,
+        onMutedChanged: (muted) => _sounds.muted = muted,
+        spokenCountIn: settings.spokenCountIn,
+        onSpokenCountInChanged: (v) => settings.spokenCountIn = v,
       ),
     );
   }
@@ -735,4 +746,65 @@ class _ItemPickerState extends State<_ItemPicker> {
       ),
     );
   }
+}
+
+/// The practice sounds for one exercise: instruments can be muted, and the count-in spoken.
+class PracticeSounds implements ClickScheduler {
+  final ClickSound sound;
+
+  /// Instrument ids not to play.
+  Set<String> muted = {};
+
+  /// Say the count-in beats instead of clicking them.
+  bool spokenCountIn = false;
+
+  PracticeSounds(this.sound);
+
+  @override
+  Duration get latency => sound.latency;
+
+  @override
+  void start(Duration now) => sound.start(now);
+
+  @override
+  void schedule(PracticeClick click, Duration at) {
+    if (!spokenCountIn || !click.countIn) return sound.schedule(click, at);
+    if (click.beat case final beat?) sound.scheduleCount(beat, at);
+  }
+
+  @override
+  void scheduleNote(PracticeNote note, Duration at) {
+    if (!muted.contains(note.instrument)) sound.scheduleNote(note, at);
+  }
+
+  @override
+  void stop() => sound.stop();
+}
+
+/// The instruments [score] uses, in kit order, with their names.
+List<(String, String)> instrumentsIn(Score score) {
+  final used = <String>{};
+  void walk(List<VoiceElement> elements) {
+    for (final e in elements) {
+      switch (e) {
+        case NoteEvent():
+          used.addAll(e.notes.map((n) => n.instrument));
+        case Tuplet():
+          walk(e.children);
+        case Rest():
+          break;
+      }
+    }
+  }
+
+  for (final m in score.measures) {
+    walk(m.combined ?? [...m.up, ...m.down]);
+  }
+  final kit = score.kit;
+  return [
+    for (final id in kit.instruments.keys)
+      if (used.contains(id)) (id, kit.instruments[id]!.name),
+    for (final id in used)
+      if (!kit.instruments.containsKey(id)) (id, id),
+  ];
 }

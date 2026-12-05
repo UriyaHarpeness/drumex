@@ -24,6 +24,14 @@ class PracticeSheet extends StatefulWidget {
   final int syncOffsetMs;
   final ValueChanged<int>? onSyncOffsetChanged;
 
+  /// The score's instruments (id, name), to mute when the notes are played.
+  final List<(String, String)> instruments;
+  final Set<String> muted;
+  final ValueChanged<Set<String>>? onMutedChanged;
+
+  final bool spokenCountIn;
+  final ValueChanged<bool>? onSpokenCountInChanged;
+
   const PracticeSheet({
     super.key,
     required this.settings,
@@ -32,6 +40,11 @@ class PracticeSheet extends StatefulWidget {
     required this.onChanged,
     this.syncOffsetMs = 0,
     this.onSyncOffsetChanged,
+    this.instruments = const [],
+    this.muted = const {},
+    this.onMutedChanged,
+    this.spokenCountIn = false,
+    this.onSpokenCountInChanged,
   });
 
   @override
@@ -41,6 +54,10 @@ class PracticeSheet extends StatefulWidget {
 class _PracticeSheetState extends State<PracticeSheet> {
   late PracticeSettings _s = widget.settings;
   late int _sync = widget.syncOffsetMs;
+  late final Set<String> _muted = {...widget.muted};
+  late bool _spoken = widget.spokenCountIn;
+
+  static const _gapChoices = [1, 2, 4];
 
   static const _minBpm = 30;
   static const _maxBpm = 260;
@@ -49,6 +66,8 @@ class _PracticeSheetState extends State<PracticeSheet> {
     setState(() => _s = s);
     widget.onChanged(s);
   }
+
+  static String _bars(int n) => n == 1 ? '1 bar' : '$n bars';
 
   @override
   Widget build(BuildContext context) {
@@ -205,12 +224,97 @@ class _PracticeSheetState extends State<PracticeSheet> {
                 onSelectionChanged: (v) => _set(_s.copyWith(countInBars: v.single)),
               ),
             ),
+            if (widget.onSpokenCountInChanged != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Say the count'),
+                subtitle: const Text('"One, two, three, four" instead of clicks'),
+                value: _spoken,
+                onChanged: _s.countInBars == 0
+                    ? null
+                    : (v) {
+                        setState(() => _spoken = v);
+                        widget.onSpokenCountInChanged!(v);
+                      },
+              ),
+            section(
+              'Sounds',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Play the notes'),
+                    subtitle: const Text('Drum sounds along with the click'),
+                    value: _s.playNotes,
+                    onChanged: (v) => _set(_s.copyWith(playNotes: v)),
+                  ),
+                  if (_s.playNotes && widget.instruments.length > 1 && widget.onMutedChanged != null) ...[
+                    Text('Tap to mute', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final (id, name) in widget.instruments)
+                          FilterChip(
+                            label: Text(name),
+                            selected: !_muted.contains(id),
+                            onSelected: (on) {
+                              setState(() => on ? _muted.remove(id) : _muted.add(id));
+                              widget.onMutedChanged!({..._muted});
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Metronome click'),
               value: _s.click,
               onChanged: (v) => _set(_s.copyWith(click: v)),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Gap click'),
+              subtitle: Text(
+                _s.hasGap
+                    ? 'Click for ${_bars(_s.gapClickBars)}, then silent for ${_bars(_s.gapSilentBars)}'
+                    : 'The click drops out for some bars; keep the time yourself',
+              ),
+              value: _s.hasGap,
+              onChanged: !_s.click ? null : (v) => _set(_s.copyWith(gapClickBars: v ? 2 : 0, gapSilentBars: v ? 2 : 0)),
+            ),
+            if (_s.hasGap && _s.click)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final (label, value, change) in [
+                      ('Click', _s.gapClickBars, (int n) => _s.copyWith(gapClickBars: n)),
+                      ('Silent', _s.gapSilentBars, (int n) => _s.copyWith(gapSilentBars: n)),
+                    ])
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(width: 52, child: Text(label)),
+                          SegmentedButton<int>(
+                            showSelectedIcon: false,
+                            segments: [for (final n in _gapChoices) ButtonSegment(value: n, label: Text('$n'))],
+                            selected: {_gapChoices.contains(value) ? value : 2},
+                            onSelectionChanged: (v) => _set(change(v.single)),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
             SegmentedButton<int>(
               segments: const [
                 ButtonSegment(value: 1, label: Text('Beats')),
