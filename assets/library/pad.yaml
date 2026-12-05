@@ -50,7 +50,7 @@ exercises:
     description: >-
       The right hand reads the sixteenth-note syncopation page while the left hand plays the
       1st, 3rd and 4th sixteenth of every group of five.
-    part: syncopation/1-2
+    part: the-new-breed/16
     do: |
       replace sn with rh
       add lh on 1, 3 and 4 of every 5/16
@@ -71,7 +71,7 @@ exercises:
     description: >-
       The right hand reads the sixteenth-note syncopation page while the left hand plays the
       1st, 3rd, 5th and 6th sixteenth of every group of seven.
-    part: syncopation/1-2
+    part: the-new-breed/16
     do: |
       replace sn with rh
       double rh
@@ -93,7 +93,7 @@ exercises:
     description: >-
       The right hand reads the syncopation pages; pick a left-hand grouping of three, five or
       seven sixteenths from the shared set.
-    part: syncopation/1-2
+    part: the-new-breed/16
     do: replace sn with rh
     layout:
       bars-per-line: 4

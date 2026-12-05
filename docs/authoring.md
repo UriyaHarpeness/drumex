@@ -233,6 +233,35 @@ practiced on its own ("Page 38: Eighth-note rests"); homework can name one as
 
 When more than one page is played, each starts after a double barline with a boxed "p. 37".
 
+A page with several short numbered exercises has `items` instead of a tab, written like the
+items of a [page of short exercises](#pages-of-short-exercises), with an optional `over` layered
+under every one and its own `tempo` or `time`:
+
+```yaml
+pages:
+  12:
+    title: Bass drum variations
+    tempo: 90
+    over: hh | xxxxxxxx |
+    items:
+      - bd | x...x... |             # 12.1
+      - bd | x.x.x... |             # 12.2
+      - title: Two bars             # 12.3
+        tab: |
+          bd | x..x.x.. | x.x.x..x |
+  13: |
+    sn | ..x...x. |
+```
+
+The page opens with a number picker, like any page of short exercises. Its exercises are
+named with a dot: homework can use `exercise: grooves/12.3`, and parts can play them:
+
+| Part | Plays |
+| --- | --- |
+| `grooves/12.3` | exercise 3 on page 12 (over the page's `over` part) |
+| `grooves/12.1-2, 13` | exercises 1 and 2 of page 12, then page 13 |
+| `grooves/12` | every exercise on page 12 in a row, each with a boxed "12.1", "12.2", ... |
+
 Any file can also define `variation-sets`, named lists of variations, and use them in a
 `variations` list with `- set: name` (in the same file) or `- set: file/name`. A source with only
 variation sets has nothing to open, so it is not shown on the home screen:

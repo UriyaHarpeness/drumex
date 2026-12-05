@@ -256,6 +256,13 @@ class Collection {
   /// Page numbers and their optional titles; each page is also the part named by its number.
   final Map<int, String?> pages = {};
 
+  /// Pages with several numbered exercises: their items, and the part layered under each.
+  final Map<int, List<ExerciseItem>> pageItems = {};
+  final Map<int, (String, int)> pageOver = {};
+
+  /// Per-page tempo, overriding the source's.
+  final Map<int, double> pageTempo = {};
+
   /// Named lists of variations other files can use (`- set: name`).
   final Map<String, List<VariationDef>> variationSets = {};
 
@@ -487,9 +494,17 @@ class Library {
           final n = key.value;
           if (n is! int || n < 0) throw LibraryIssue(file, _line(key), 'pages are numbered, like "37:"');
           String? title;
-          var node = entry.value;
-          if (node is YamlMap) title = _string(node, 'title', file);
-          c.parts['$n'] = _part('$n', node, file, defaultTime);
+          final node = entry.value;
+          if (node is YamlMap) {
+            title = _string(node, 'title', file);
+            final tempo = node['tempo'];
+            if (tempo is num) c.pageTempo[n] = tempo.toDouble();
+          }
+          if (node is YamlMap && node['items'] != null) {
+            _pageOfItems(c, n, node, file, _meter(node, file) ?? defaultTime);
+          } else {
+            c.parts['$n'] = _part('$n', node, file, defaultTime);
+          }
           c.pages[n] = title;
         } on LibraryIssue catch (e) {
           issues.add(e);
@@ -706,22 +721,64 @@ class Library {
     _setRefs.clear();
   }
 
+  /// A page with `items` (and maybe `over`): part `12.3` is item 3 (over the `over` part), and
+  /// part `12` is every item in a row, each labelled like "12.3".
+  void _pageOfItems(Collection c, int n, YamlMap node, String file, TimeSignature? time) {
+    if (node['tab'] != null) throw LibraryIssue(file, _line(node), 'page $n has both "items" and a "tab"; use one');
+    final list = node.nodes['items'];
+    if (list is! YamlList || list.nodes.isEmpty) {
+      throw LibraryIssue(file, _line(list!), '"items" must be a list of tabs or parts');
+    }
+    final items = <ExerciseItem>[];
+    for (final item in list.nodes) {
+      items.add(_item(c, '$n', items.length + 1, item, file, time));
+    }
+    c.pageItems[n] = items;
+    final overNode = node.nodes['over'];
+    if (overNode != null) c.pageOver[n] = _partOrTab(c, '_${c.id}_${n}_over', overNode, file, time);
+    for (final it in items) {
+      c.parts['$n.${it.number}'] = PartDef('$n.${it.number}', file, it.line, () => _pageItem(c, n, it.number));
+    }
+    c.parts['$n'] = PartDef('$n', file, items.first.line, () {
+      Pattern? all;
+      for (final it in items) {
+        final p = _pageItem(c, n, it.number).fitted().labelled('$n.${it.number}');
+        all = all == null ? p : all.then(p);
+      }
+      return all!;
+    });
+  }
+
+  /// Item [k] of page [n], layered over the page's `over` part.
+  Pattern _pageItem(Collection c, int n, int k) {
+    final it = c.pageItems[n]![k - 1];
+    final where = '${c.pageTitle(n)} › ${it.label}';
+    var p = resolvePart(it.part, c, file: c.file, line: it.line, where: where);
+    final over = c.pageOver[n];
+    if (over != null) p = p.layer(resolvePart(over.$1, c, file: c.file, line: over.$2, where: where));
+    return p;
+  }
+
   /// A page of a source, to open on its own with the source's tempo, layout and variations.
   Exercise _pageExercise(Collection c, int n, YamlMap doc, String file) {
     final tempo = doc['tempo'];
     final tags = doc['tags'];
+    final items = c.pageItems[n];
     return Exercise(
       collection: c,
       id: '$n',
       title: c.pageTitle(n),
       description: c.author == null ? null : '${c.title}, by ${c.author}.',
       level: (doc['level'] as num?)?.toInt(),
-      tempo: tempo is num ? tempo.toDouble() : null,
+      tempo: c.pageTempo[n] ?? (tempo is num ? tempo.toDouble() : null),
       tags: tags is List ? [for (final t in tags) t.toString()] : const [],
       variations: _variations(c, doc.nodes['variations'], file),
       line: _line(doc.nodes['pages']!),
-      part: '$n',
-      partLine: c.parts['$n']!.line,
+      part: items == null ? '$n' : null,
+      partLine: items == null ? c.parts['$n']!.line : 1,
+      items: items ?? const [],
+      over: c.pageOver[n]?.$1,
+      overLine: c.pageOver[n]?.$2 ?? 1,
       layout: _layout(doc.nodes['layout'], file),
       pad: _kit(doc, file),
     );
@@ -801,8 +858,15 @@ class Library {
         final nodes = node.nodes['items'];
         for (final item in nodes is YamlList ? nodes.nodes : const <YamlNode>[]) {
           if (item is! YamlMap) throw LibraryIssue(file, _line(item), 'each item needs an "exercise"');
-          final id =
+          var id =
               _string(item, 'exercise', file) ?? (throw LibraryIssue(file, _line(item), 'item needs an "exercise"'));
+          Object? number = item['item'];
+          // `book/12.3`: exercise 3 on page 12.
+          final dotted = RegExp(r'^(.+)\.(\d+)$').firstMatch(id);
+          if (this.exercise(id) == null && dotted != null && this.exercise(dotted[1]!) != null) {
+            id = dotted[1]!;
+            number = int.parse(dotted[2]!);
+          }
           final exercise = this.exercise(id);
           if (exercise == null) {
             final hint = suggest(id, exercises.map((e) => e.fullId));
@@ -814,13 +878,12 @@ class Library {
               ),
             );
           }
-          final number = item['item'];
           if (number != null &&
               (number is! int || exercise != null && (number < 1 || number > exercise.items.length))) {
             issues.add(
               LibraryIssue(
                 file,
-                _line(item.nodes['item']!),
+                _line(item.nodes['item'] ?? item),
                 exercise != null && !exercise.hasItems
                     ? '"$id" has no numbered items'
                     : '"item" must be a number from 1 to ${exercise?.items.length ?? '?'}',
@@ -873,9 +936,12 @@ class Library {
 
   /// Resolves `a`, `a + b` (together), `a then b` (in a row), `a x2`, `cells-*` (all
   /// matching parts in a row), and `collection/part`.
-  static final _pageList = RegExp(r'^(?:([\w.-]+)/)?(\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*)$');
+  static final _pageList = RegExp(
+    r'^(?:([\w.-]+)/)?(\d+(?:\.\d+)?(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\.\d+)?(?:\s*-\s*\d+)?)*)$',
+  );
 
-  /// `syncopation/37-38, 40`: the pages in a row, each starting with a boxed "p. 37".
+  /// `syncopation/37-38, 40` or `grooves/12.1-4`: the pages (or a page's numbered exercises) in
+  /// a row, each starting with a boxed "p. 37" (or "12.1").
   /// A range takes the pages the source has in it, so it can skip over missing ones.
   Pattern _joinPages(String text, Collection c, {required String file, required int line, String? where}) {
     final m = _pageList.firstMatch(text)!;
@@ -889,8 +955,31 @@ class Library {
         where: where,
       );
     }
-    final numbers = <int>[];
+    final numbers = <Object>[];
     for (final range in m[2]!.split(',')) {
+      final dot = RegExp(r'^\s*(\d+)\.(\d+)(?:\s*-\s*(\d+))?\s*$').firstMatch(range);
+      if (dot != null) {
+        final page = int.parse(dot[1]!);
+        final items = owner.pageItems[page];
+        if (items == null) {
+          throw LibraryIssue(
+            file,
+            line,
+            owner.pages.containsKey(page)
+                ? 'page $page of ${owner.id} has no numbered exercises'
+                : '${owner.id} has no page $page',
+            where: where,
+          );
+        }
+        final from = int.parse(dot[2]!), to = int.parse(dot[3] ?? dot[2]!);
+        if (from < 1 || to > items.length || from > to) {
+          throw LibraryIssue(file, line, 'page $page of ${owner.id} has exercises 1 to ${items.length}', where: where);
+        }
+        for (var k = from; k <= to; k++) {
+          numbers.add('$page.$k');
+        }
+        continue;
+      }
       final ends = range.split('-').map((e) => int.parse(e.trim())).toList();
       if (ends.length == 1) {
         if (!owner.pages.containsKey(ends.first)) {
@@ -907,7 +996,12 @@ class Library {
     }
     Pattern? joined;
     for (final n in numbers) {
-      final page = owner.parts['$n']!.build().labelled('p. $n');
+      final part = owner.parts['$n']!.build();
+      final page = n is String
+          ? part.labelled(n)
+          : owner.pageItems.containsKey(n)
+          ? part
+          : part.labelled('p. $n');
       joined = joined == null ? page : joined.then(page);
     }
     return joined!;

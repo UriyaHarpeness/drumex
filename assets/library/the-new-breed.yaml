@@ -1,10 +1,10 @@
 # A source: pages of music that exercises in other files use, like a reading book.
 # Pages are numbered as in the book and can skip numbers. Use them as parts:
-#   part: syncopation/1          one page
-#   part: syncopation/1-2, 4     pages in a row, each starting with a boxed page number
+#   part: the-new-breed/16         one page
+#   part: the-new-breed/16-17      pages in a row, each starting with a boxed page number
 # One row per line of music: repeating an instrument starts the next line.
 source: The New Breed
-description: Sixteenth-note syncopation on the snare, a line of four bars at a time.
+author: Gary Chester
 tempo: 70
 level: 3
 tags: [reading, 16ths, syncopation]
@@ -12,20 +12,30 @@ layout:
   bars-per-line: 4
 
 pages:
-  1:
-    title: Sixteenths
+  16:
+    title: II-A
     tab: |
       sn | x.....x.x..x.... | ..x...x..x..x... | ....x...x..x.... | ..x..x..x....... |
       sn | x..x...x..x...x. | ..x.x...x..x.... | x..x....x..x.... | x..x..x...x.x... |
       sn | x..........x.... | ..x..x.....x.... | ...x.......x.... | x.x..x..x..x...x |
       sn | ....x...x.x.x..x | x..xx..xx.x.x... | ..x..x..x..x..x. | .x..x..x...x.... |
-  2:
-    title: Sixteenths, continued
-    tab: |
       sn | ..x...x...x...x. | x..xx..xx..xx..x | x.x.x..xx.x.x..x | x.x...x....xx... |
       sn | ......x.....x... | ..x.....x.....x. | ....x.....x..... | x.....x.....x.x. |
       sn | x..xx..xx.x..x.. | ..x..x..x..x.... | .x.......x....x. | x..x.....x..x... |
       sn | ....x.x...x.x... | ...xx.x..x..x... | ..x..x....x..x.. | ..x..x.....xx... |
+
+  17:
+    title: II-B
+    tab: |
+      sn | x..xx..xx.x.x... | x.....x.x..xx... | ..x.x..xx.x...x. | ..x...x.x..xx... |
+      sn | x.....x.x.....x. | x..xx...x..xx... | x.x...x.x.x...x. | x..xx.x.x......x |
+      sn | x......xx......x | x.x...x.x..xx..x | x.....x...x.x..x | x.x...x.x..x.... |
+      sn | .x.......x...... | .x..x.x..x..x... | ..x..x....x..x.. | ..x..x..x...x... |
+      sn | x.x.x..x.x..x... | ..x..x..x..x.... | ...x.....x...... | .x.....x.x...... |
+      sn | x.......x..x.... | x..x....x.....x. | x..xx...x.x..x.. | ..x.x..xx....x.. |
+      sn | ..x...x....x.x.. | ..x...x..x.....x | x....x.......x.. | x......xx..xx... |
+      sn | ........x.x...x. | x.x...x.x.x.x.x. | x..xx.x.x.x.x..x | x.x...x.x...x.x. |
+      sn | .x...x....x..x.. | ..x..x..x....x.. | .x..x..x.x..x.x. | ..x..x.....x...x |
 
 # Variations offered on every page when it is opened on its own.
 variations:

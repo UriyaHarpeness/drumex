@@ -548,7 +548,7 @@ homework:
 
     test('the pad collection', () {
       final lib = Library.parse({
-        for (final f in ['pad.yaml', 'reading.yaml', 'syncopation.yaml', 'groupings.yaml'])
+        for (final f in ['pad.yaml', 'reading.yaml', 'the-new-breed.yaml', 'groupings.yaml'])
           f: File('assets/library/$f').readAsStringSync(),
       });
       expect(lib.validate(), isEmpty);
@@ -668,6 +668,71 @@ variation-sets:
             '    variations:\n      - set: sets/a\n',
       });
       expect(lib.validate().single.file, 'sets.yaml');
+    });
+
+    const grooves = '''
+source: Groove book
+pages:
+  12:
+    title: Bass drum variations
+    tempo: 90
+    over: hh | xxxxxxxx |
+    items:
+      - bd | x...x... |
+      - bd | x.x.x... |
+      - title: Two bars
+        tab: |
+          bd | x..x.x.. | x.x.x..x |
+  13: "sn | ..x...x. |"
+''';
+
+    test('a page can hold several numbered exercises', () {
+      final lib = Library.parse({'grooves.yaml': grooves});
+      expect(lib.validate(), isEmpty);
+      final c = lib.collections.firstWhere((c) => c.id == 'grooves');
+      final page = c.exercises.first;
+      expect((page.title, page.tempo, page.items.length), ('Page 12: Bass drum variations', 90, 3));
+      expect(page.items.last.label, 'No. 3: Two bars');
+      final one = page.pattern(item: 1);
+      expect(one.hits.where((h) => h.instrument == Drums.hihat), hasLength(8));
+      expect(c.exercises.last.hasItems, isFalse);
+    });
+
+    test('page items are parts: 12.3, ranges and whole pages', () {
+      final lib = Library.parse({
+        'grooves.yaml': grooves,
+        'x.yaml':
+            'collection: X\nexercises:\n'
+            '  - {id: a, title: A, part: grooves/12.2}\n'
+            '  - {id: b, title: B, part: "grooves/12.1-2, 13"}\n'
+            '  - {id: c, title: C, part: grooves/12}\n'
+            '  - {id: d, title: D, part: grooves/12.4}\n'
+            '  - {id: e, title: E, part: grooves/13.1}\n',
+      });
+      final x = lib.collections.firstWhere((c) => c.id == 'x');
+      final a = x.exercises[0].pattern();
+      expect(a.barCount, 1);
+      expect(a.labels, isEmpty);
+      expect(a.hits.where((h) => h.instrument == Drums.hihat), hasLength(8));
+      expect(x.exercises[1].pattern().labels, {0: '12.1', 1: '12.2', 2: 'p. 13'});
+      final whole = x.exercises[2].pattern();
+      expect(whole.barCount, 4);
+      expect(whole.labels, {0: '12.1', 1: '12.2', 2: '12.3'});
+      final issues = lib.validate().map((i) => i.message).toList();
+      expect(issues, contains('page 12 of grooves has exercises 1 to 3'));
+      expect(issues, contains('page 13 of grooves has no numbered exercises'));
+    });
+
+    test('homework can name an exercise on a page', () {
+      final lib = Library.parse({
+        'grooves.yaml': grooves,
+        'homework.yaml':
+            'homework:\n  - title: Week 1\n    items:\n      - exercise: grooves/12.3\n'
+            '      - exercise: grooves/12.9\n',
+      });
+      final items = lib.homework.single.items;
+      expect((items.first.exercise?.id, items.first.item), ('12', 3));
+      expect(lib.issues.single.message, contains('from 1 to 3'));
     });
   });
 }
