@@ -49,3 +49,6 @@ app.*.map.json
 
 # Golden test failure output
 **/test/failures/
+
+# Golden test diffs
+packages/drum_notation/test/failures/

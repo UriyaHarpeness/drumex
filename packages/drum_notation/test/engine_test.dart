@@ -13,7 +13,10 @@ String describe(List<NItem> items) => items
     .join(' ');
 
 Score bar(List<VoiceElement> up, {TimeSignature ts = TimeSignature.fourFour, List<VoiceElement> down = const []}) =>
-    Score(timeSignature: ts, measures: [Measure(up: up, down: down)]);
+    Score(
+      timeSignature: ts,
+      measures: [Measure(up: up, down: down)],
+    );
 
 NoteEvent sn(Fraction d, {bool tie = false}) => NoteEvent.single(Drums.snare, d, tie: tie);
 
@@ -76,10 +79,12 @@ void main() {
     });
 
     test('notes overflowing the bar are tied into the next one', () {
-      final s = Score(measures: [
-        Measure(up: [sn(f(3, 4)), sn(f(1, 2))]),
-        Measure(up: [sn(f(3, 4))]),
-      ]);
+      final s = Score(
+        measures: [
+          Measure(up: [sn(f(3, 4)), sn(f(1, 2))]),
+          Measure(up: [sn(f(3, 4))]),
+        ],
+      );
       final m = Normalizer(s).run();
       expect(describe(m[0].voices[Voice.up]!), 'n2. n4~');
       expect(describe(m[1].voices[Voice.up]!), 'n4 n4~ n2');
@@ -94,7 +99,11 @@ void main() {
     test('tuplets produce exact real time', () {
       final s = bar([
         Tuplet(5, 4, [for (var i = 0; i < 5; i++) sn(f(1, 16))]),
-        Tuplet(3, 2, [sn(f(1, 8)), Tuplet(3, 2, [sn(f(1, 16)), sn(f(1, 16)), sn(f(1, 16))]), sn(f(1, 8))]),
+        Tuplet(3, 2, [
+          sn(f(1, 8)),
+          Tuplet(3, 2, [sn(f(1, 16)), sn(f(1, 16)), sn(f(1, 16))]),
+          sn(f(1, 8)),
+        ]),
       ]);
       final items = voiceOf(s, 0, Voice.up);
       expect(items[1].start, f(1, 20));
@@ -107,12 +116,14 @@ void main() {
     });
 
     test('combined bars are routed to voices', () {
-      final s = Score(measures: [
-        Measure.combined([
-          NoteEvent([const Note(Drums.hihat), const Note(Drums.bass)], f(1, 4)),
-          NoteEvent([const Note(Drums.hihat)], f(3, 4)),
-        ])
-      ]);
+      final s = Score(
+        measures: [
+          Measure.combined([
+            NoteEvent([const Note(Drums.hihat), const Note(Drums.bass)], f(1, 4)),
+            NoteEvent([const Note(Drums.hihat)], f(3, 4)),
+          ]),
+        ],
+      );
       final m = Normalizer(s).run()[0];
       expect(describe(m.voices[Voice.up]!), 'n4 n4~ n2');
       expect(describe(m.voices[Voice.down]!), 'n4 r4 r2');
@@ -129,8 +140,15 @@ void main() {
     });
 
     test('content that does not fit throws', () {
-      expect(() => Normalizer(bar([Tuplet(3, 2, [sn(f(1, 2)), sn(f(1, 2)), sn(f(1, 2))]), sn(f(1, 2))])).run(),
-          throwsA(isA<NotationException>()));
+      expect(
+        () => Normalizer(
+          bar([
+            Tuplet(3, 2, [sn(f(1, 2)), sn(f(1, 2)), sn(f(1, 2))]),
+            sn(f(1, 2)),
+          ]),
+        ).run(),
+        throwsA(isA<NotationException>()),
+      );
     });
   });
 
@@ -151,7 +169,15 @@ void main() {
     });
 
     test('tuplets beam as a unit', () {
-      expect(groupSizes(bar([Tuplet(6, 4, [for (var i = 0; i < 6; i++) sn(f(1, 8))]), Rest(f(1, 4))])), [6]);
+      expect(
+        groupSizes(
+          bar([
+            Tuplet(6, 4, [for (var i = 0; i < 6; i++) sn(f(1, 8))]),
+            Rest(f(1, 4)),
+          ]),
+        ),
+        [6],
+      );
     });
 
     test('odd meter grouping', () {
@@ -196,10 +222,13 @@ void main() {
 
   group('timeline', () {
     test('tempo changes', () {
-      final s = Score(tempo: Tempo(120), measures: [
-        Measure(up: [sn(f(1, 1))]),
-        Measure(tempo: Tempo(60), up: [sn(f(1, 1))]),
-      ]);
+      final s = Score(
+        tempo: Tempo(120),
+        measures: [
+          Measure(up: [sn(f(1, 1))]),
+          Measure(tempo: Tempo(60), up: [sn(f(1, 1))]),
+        ],
+      );
       final t = ScoreTimeline(s);
       expect(t.totalSeconds, closeTo(2 + 4, 1e-9));
       expect(t.positionAtSeconds(4), closeTo(1.5, 1e-9));

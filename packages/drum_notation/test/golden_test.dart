@@ -12,20 +12,28 @@ import 'test_fonts.dart';
 void main() {
   setUpAll(loadTestFonts);
 
-  Future<void> pumpScore(WidgetTester tester, Score score, NotationStyle style,
-      {NotationController? controller, double width = 900, double height = 700}) async {
+  Future<void> pumpScore(
+    WidgetTester tester,
+    Score score,
+    NotationStyle style, {
+    NotationController? controller,
+    double width = 900,
+    double height = 700,
+  }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(Directionality(
-      textDirection: TextDirection.ltr,
-      child: RepaintBoundary(
-        child: ColoredBox(
-          color: style.backgroundColor ?? const Color(0xFFFFFFFF),
-          child: DrumNotationView(score: score, style: style, controller: controller, enableZoom: false),
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: RepaintBoundary(
+          child: ColoredBox(
+            color: style.backgroundColor ?? const Color(0xFFFFFFFF),
+            child: DrumNotationView(score: score, style: style, controller: controller, enableZoom: false),
+          ),
         ),
       ),
-    ));
+    );
   }
 
   for (final entry in sampleScores.entries) {
@@ -44,8 +52,13 @@ void main() {
   for (final mode in CursorMode.values) {
     testWidgets('golden: cursor ${mode.name}', (tester) async {
       final controller = NotationController();
-      await pumpScore(tester, funkGroove(), testStyle.copyWith(showLegend: false, cursorMode: mode),
-          controller: controller, height: 360);
+      await pumpScore(
+        tester,
+        funkGroove(),
+        testStyle.copyWith(showLegend: false, cursorMode: mode),
+        controller: controller,
+        height: 360,
+      );
       controller.position = 0.25 + 1 / 32;
       await tester.pump();
       await expectLater(find.byType(RepaintBoundary).first, matchesGoldenFile('goldens/cursor_${mode.name}.png'));

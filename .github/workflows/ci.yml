@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+
+jobs:
+  test:
+    # The notation goldens were rendered on macOS (with its Arial); other runners draw text differently.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.5
+          cache: true
+
+      - name: Install packages
+        run: |
+          flutter pub get
+          (cd packages/drum_notation && flutter pub get)
+
+      - name: Check formatting
+        run: |
+          dart format --set-exit-if-changed -o none -l 120 lib test
+          (cd packages/drum_notation && dart format --set-exit-if-changed -o none lib test)
+
+      - name: Analyze
+        run: |
+          flutter analyze
+          (cd packages/drum_notation && flutter analyze)
+
+      - name: Test the app
+        run: flutter test
+
+      - name: Test drum_notation
+        run: (cd packages/drum_notation && flutter test)
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: packages/drum_notation/test/failures
+          if-no-files-found: ignore

@@ -9,7 +9,10 @@ Future<void> loadTestFonts() async {
   final bravura = FontLoader('packages/drum_notation/Bravura')
     ..addFont(Future.value(ByteData.sublistView(File('fonts/Bravura.otf').readAsBytesSync())));
   await bravura.load();
-  const candidates = ['/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'];
+  const candidates = [
+    '/System/Library/Fonts/Supplemental/Arial.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  ];
   for (final path in candidates) {
     final f = File(path);
     if (f.existsSync()) {
