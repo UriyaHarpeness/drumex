@@ -12,6 +12,7 @@ import 'image_export.dart';
 import 'transport_bar.dart';
 import 'variation_editor.dart';
 import 'variation_highlight.dart';
+import 'zoom.dart';
 
 /// Practice one exercise: notation, variations to stack on top, and the practice tools.
 class ExercisePage extends StatefulWidget {
@@ -312,12 +313,15 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     final notation = ColoredBox(
       color: style.backgroundColor!,
-      child: DrumNotationView(
-        score: _score,
-        style: style,
-        mode: settings.layout,
-        controller: _controller,
-        onTap: _onTap,
+      child: ZoomableNotation(
+        settings: settings,
+        child: DrumNotationView(
+          score: _score,
+          style: style,
+          mode: settings.layout,
+          controller: _controller,
+          onTap: _onTap,
+        ),
       ),
     );
     final panel = _VariationPanel(
@@ -342,6 +346,20 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               Expanded(child: notation),
             ],
           );
+    return CallbackShortcuts(
+      bindings: zoomShortcuts(settings),
+      child: Focus(autofocus: true, child: _scaffold(context, wide, notationArea, panel, settings, brightness)),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    bool wide,
+    Widget notationArea,
+    Widget panel,
+    AppSettings settings,
+    Brightness brightness,
+  ) {
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -370,8 +388,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               PopupMenuItem(value: 'pdf', child: Text('Print or save PDF')),
             ],
             onSelected: (v) => v == 'png'
-                ? _exportPng(style)
-                : _exportPdf(settings.notationStyle(Brightness.light, hint: _exercise.layout)),
+                ? _exportPng(settings.notationStyle(brightness, hint: _exercise.layout, zoomed: false))
+                : _exportPdf(settings.notationStyle(Brightness.light, hint: _exercise.layout, zoomed: false)),
           ),
         ],
       ),

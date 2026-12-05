@@ -20,7 +20,13 @@ class AppSettings extends ChangeNotifier {
   int? _barsPerLine;
   bool? _proportional;
   HandsView _hands = HandsView.auto;
+  double _zoom = 1;
   SharedPreferences? _prefs;
+
+  /// Zoom steps for the notation, from half size to two and a half times.
+  static const zoomSteps = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
+  static const minZoom = 0.5;
+  static const maxZoom = 2.5;
 
   ThemeMode get themeMode => _themeMode;
   bool get counts => _counts;
@@ -39,6 +45,15 @@ class AppSettings extends ChangeNotifier {
     perLine: _barsPerLine ?? hint?.perLine ?? 0,
     proportional: _proportional ?? hint?.proportional ?? false,
   );
+
+  /// Notation size: 1 is the normal size.
+  double get zoom => _zoom;
+  set zoom(double v) => _update(() => _zoom = v.clamp(minZoom, maxZoom));
+
+  /// The next zoom step up or down from the current zoom.
+  void zoomIn() => zoom = zoomSteps.firstWhere((z) => z > _zoom + 0.001, orElse: () => maxZoom);
+  void zoomOut() => zoom = zoomSteps.lastWhere((z) => z < _zoom - 0.001, orElse: () => minZoom);
+  void resetZoom() => zoom = 1;
 
   HandsView get hands => _hands;
   set hands(HandsView v) => _update(() => _hands = v);
@@ -63,9 +78,11 @@ class AppSettings extends ChangeNotifier {
     ThemeMode.dark => ThemeMode.system,
   };
 
-  NotationStyle notationStyle(Brightness brightness, {BarLayout? hint}) {
+  /// The style to draw with; [zoomed] false keeps the normal size (for export).
+  NotationStyle notationStyle(Brightness brightness, {BarLayout? hint, bool zoomed = true}) {
     final bars = barLayout(hint);
     return NotationStyle(
+      staffSpace: const NotationStyle().staffSpace * (zoomed ? _zoom : 1),
       showCounts: _counts,
       showSticking: _sticking,
       showLegend: _legend,
@@ -89,6 +106,7 @@ class AppSettings extends ChangeNotifier {
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
+      _zoom = (p.getDouble('zoom') ?? _zoom).clamp(minZoom, maxZoom);
       _evenBars = p.getBool('evenBars');
       _barsPerLine = p.getInt('barsPerLine');
       _proportional = p.getBool('proportional');
@@ -111,6 +129,7 @@ class AppSettings extends ChangeNotifier {
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);
     p.setInt('syncOffsetMs', _syncOffsetMs);
+    p.setDouble('zoom', _zoom);
     void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);
     put('evenBars', _evenBars, p.setBool);
     put('barsPerLine', _barsPerLine, p.setInt);

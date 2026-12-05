@@ -1,4 +1,5 @@
 import 'package:drum_notation/drum_notation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
@@ -53,6 +54,8 @@ class DisplayMenuButton extends StatelessWidget {
       tooltip: 'Display',
       icon: const Icon(Icons.tune_outlined),
       itemBuilder: (_) => [
+        _ZoomEntry(settings: s),
+        const PopupMenuDivider(),
         CheckedPopupMenuItem(value: 'counts', checked: s.counts, child: const Text('Counts')),
         CheckedPopupMenuItem(value: 'sticking', checked: s.sticking, child: const Text('Sticking')),
         CheckedPopupMenuItem(value: 'legend', checked: s.legend, child: const Text('Legend')),
@@ -119,6 +122,62 @@ class DisplayMenuButton extends StatelessWidget {
     );
   }
 }
+
+/// "Zoom  −  100%  +" inside the display menu; the buttons keep the menu open, the percentage
+/// resets to 100%.
+class _ZoomEntry extends PopupMenuEntry<String> {
+  final AppSettings settings;
+
+  const _ZoomEntry({required this.settings});
+
+  @override
+  double get height => 48;
+
+  @override
+  bool represents(String? value) => false;
+
+  @override
+  State<_ZoomEntry> createState() => _ZoomEntryState();
+}
+
+class _ZoomEntryState extends State<_ZoomEntry> {
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.settings,
+    builder: (context, _) {
+      final s = widget.settings;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Expanded(child: Text('Zoom', style: Theme.of(context).textTheme.bodyLarge)),
+            IconButton(
+              tooltip: 'Zoom out ($zoomShortcutModifier −)',
+              icon: const Icon(Icons.zoom_out),
+              onPressed: s.zoom <= AppSettings.minZoom ? null : s.zoomOut,
+            ),
+            TextButton(
+              onPressed: s.zoom == 1 ? null : s.resetZoom,
+              child: SizedBox(width: 44, child: Text('${(s.zoom * 100).round()}%', textAlign: TextAlign.center)),
+            ),
+            IconButton(
+              tooltip: 'Zoom in ($zoomShortcutModifier +)',
+              icon: const Icon(Icons.zoom_in),
+              onPressed: s.zoom >= AppSettings.maxZoom ? null : s.zoomIn,
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// "Cmd" on Apple platforms, "Ctrl" elsewhere.
+String get zoomShortcutModifier => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS || TargetPlatform.iOS => 'Cmd',
+  _ => 'Ctrl',
+};
 
 const barsPerLineChoices = [0, 2, 3, 4, 6, 8];
 

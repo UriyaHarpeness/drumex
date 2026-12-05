@@ -3,7 +3,7 @@
 #   part: syncopation/1          one page
 #   part: syncopation/1-2, 4     pages in a row, each starting with a boxed page number
 # One row per line of music: repeating an instrument starts the next line.
-source: Syncopation
+source: The New Breed
 description: Sixteenth-note syncopation on the snare, a line of four bars at a time.
 tempo: 70
 level: 3
