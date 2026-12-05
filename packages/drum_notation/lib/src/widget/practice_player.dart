@@ -23,6 +23,9 @@ abstract class ClickScheduler {
   /// Plays [click] at [at] on the session clock.
   void schedule(PracticeClick click, Duration at);
 
+  /// Plays [note] at [at] on the session clock (when [PracticeSettings.playNotes] is on).
+  void scheduleNote(PracticeNote note, Duration at);
+
   /// Cancels clicks that were scheduled but haven't played yet.
   void stop();
 }
@@ -39,6 +42,9 @@ class PracticePlayer extends ChangeNotifier {
 
   /// Called at the moment each click should sound, when no [clickScheduler] is set.
   void Function(PracticeClick click)? onClick;
+
+  /// Called at the moment each note should sound, when no [clickScheduler] is set.
+  void Function(PracticeNote note)? onNote;
 
   ClickScheduler? clickScheduler;
 
@@ -68,6 +74,7 @@ class PracticePlayer extends ChangeNotifier {
     required this.controller,
     this._settings = const PracticeSettings(),
     this.onClick,
+    this.onNote,
     this.clickScheduler,
     this.syncOffset = Duration.zero,
     this.displayLatency,
@@ -202,24 +209,37 @@ class PracticePlayer extends ChangeNotifier {
   void _scheduleClicks(PracticePlan plan, double now) {
     final scheduler = clickScheduler;
     final callback = onClick;
-    if (scheduler == null && callback == null) return;
+    final noteCallback = onNote;
+    if (scheduler == null && callback == null && noteCallback == null) return;
     // A click at plan time t must be issued at session time t + shift to be heard on time.
     final shift = _startDelay - _audioLatency + _offset;
     final until = now + lookahead.inMicroseconds / 1e6 - shift;
     if (until <= _scheduledUntil) return;
     _timers.removeWhere((t) => !t.isActive);
+    void later(double at, VoidCallback play) {
+      final delay = Duration(microseconds: ((at - now) * 1e6).round());
+      if (delay <= Duration.zero) {
+        play();
+      } else {
+        _timers.add(Timer(delay, play));
+      }
+    }
+
     for (final click in plan.clicksBetween(_scheduledUntil, until)) {
       final at = math.max(click.time + shift, _lastScheduled);
       _lastScheduled = at;
       if (scheduler != null) {
         scheduler.schedule(click, Duration(microseconds: (at * 1e6).round()));
-      } else {
-        final delay = Duration(microseconds: ((at - now) * 1e6).round());
-        if (delay <= Duration.zero) {
-          callback!(click);
-        } else {
-          _timers.add(Timer(delay, () => callback!(click)));
-        }
+      } else if (callback != null) {
+        later(at, () => callback(click));
+      }
+    }
+    for (final note in plan.notesBetween(_scheduledUntil, until)) {
+      final at = math.max(note.time + shift, now);
+      if (scheduler != null) {
+        scheduler.scheduleNote(note, Duration(microseconds: (at * 1e6).round()));
+      } else if (noteCallback != null) {
+        later(at, () => noteCallback(note));
       }
     }
     _scheduledUntil = until;

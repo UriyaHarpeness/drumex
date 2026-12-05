@@ -115,4 +115,63 @@ void main() {
     player.stop();
     expect(controller.position, isNull);
   });
+
+  test('count-in clicks carry their beat number', () {
+    final plan = PracticePlan(_bars(1), const PracticeSettings(countInBars: 1, clickSubdivision: 2));
+    final clicks = plan.clicksBetween(0, 2);
+    expect(clicks.map((c) => c.beat), [1, null, 2, null, 3, null, 4, null]);
+  });
+
+  test('the gap click drops out on a cycle from the first bar of the range', () {
+    final plan = PracticePlan(
+      _bars(6),
+      const PracticeSettings(click: true, gapClickBars: 2, gapSilentBars: 1, fromMeasure: 1),
+    );
+    final bars = {for (final c in plan.clicksBetween(0, 100)) (c.time / 2).floor() + 1};
+    // Bar indexes 1 and 2 click, 3 is silent, 4 and 5 click.
+    expect(bars, {1, 2, 4, 5});
+    expect([for (var m = 1; m < 6; m++) plan.isSilentBar(m)], [false, false, true, false, false]);
+  });
+
+  group('notes', () {
+    Score score(List<VoiceElement> up) => Score(
+      tempo: Tempo(120),
+      measures: [Measure(up: up)],
+    );
+
+    test('are silent unless asked for', () {
+      expect(PracticePlan(_bars(1), const PracticeSettings()).notesBetween(0, 10), isEmpty);
+    });
+
+    test('accents, ghosts, ties and loops', () {
+      final plan = PracticePlan(
+        score([
+          NoteEvent.single(Drums.snare, Dur.quarter, articulations: {Articulation.accent}),
+          NoteEvent.single(Drums.snare, Dur.quarter, modifiers: {NoteModifier.ghost}),
+          NoteEvent.single(Drums.snare, Dur.quarter, tie: true),
+          NoteEvent.single(Drums.snare, Dur.quarter),
+        ]),
+        const PracticeSettings(playNotes: true, loop: true),
+      );
+      final notes = plan.notesBetween(0, 3.9);
+      expect(notes.map((n) => n.time), [0, 0.5, 1, 2, 2.5, 3]);
+      expect(notes.take(3).map((n) => n.velocity), [1.0, 0.3, 0.75]);
+    });
+
+    test('flams come just before the note; buzz rolls are written out', () {
+      final plan = PracticePlan(
+        score([
+          Rest(Dur.quarter),
+          NoteEvent.single(Drums.snare, Dur.quarter, grace: GraceNotes.flam()),
+          NoteEvent.single(Drums.snare, Dur.half, roll: const Roll.buzz()),
+        ]),
+        const PracticeSettings(playNotes: true),
+      );
+      final notes = plan.notesBetween(0, 2);
+      expect(notes.first.time, closeTo(0.47, 1e-9));
+      expect(notes[1].time, closeTo(0.5, 1e-9));
+      // A half note at 120 bpm is 1 second: sixteen 32nds.
+      expect(notes.where((n) => n.time >= 1), hasLength(16));
+    });
+  });
 }

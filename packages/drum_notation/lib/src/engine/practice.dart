@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../model/elements.dart';
+import '../model/fraction.dart';
 import '../model/score.dart';
 import '../model/time_signature.dart';
 import 'timeline.dart';
@@ -33,6 +35,14 @@ class PracticeSettings {
   /// Clicks per beat: 1 for beats only, 2 for eighths in 4/4, 3 for triplets...
   final int clickSubdivision;
 
+  /// Gap click: the click plays for [gapClickBars] bars, then is silent for [gapSilentBars],
+  /// counting from the first bar of the range. Off when either is 0.
+  final int gapClickBars;
+  final int gapSilentBars;
+
+  /// Play the notes themselves, through [ClickScheduler.scheduleNote].
+  final bool playNotes;
+
   const PracticeSettings({
     this.fromMeasure,
     this.toMeasure,
@@ -43,7 +53,12 @@ class PracticeSettings {
     this.countInBars = 0,
     this.click = false,
     this.clickSubdivision = 1,
+    this.gapClickBars = 0,
+    this.gapSilentBars = 0,
+    this.playNotes = false,
   });
+
+  bool get hasGap => gapClickBars > 0 && gapSilentBars > 0;
 
   bool get hasRange => fromMeasure != null || toMeasure != null;
 
@@ -57,6 +72,9 @@ class PracticeSettings {
     int? countInBars,
     bool? click,
     int? clickSubdivision,
+    int? gapClickBars,
+    int? gapSilentBars,
+    bool? playNotes,
   }) => PracticeSettings(
     fromMeasure: fromMeasure != null ? fromMeasure() : this.fromMeasure,
     toMeasure: toMeasure != null ? toMeasure() : this.toMeasure,
@@ -67,6 +85,9 @@ class PracticeSettings {
     countInBars: countInBars ?? this.countInBars,
     click: click ?? this.click,
     clickSubdivision: clickSubdivision ?? this.clickSubdivision,
+    gapClickBars: gapClickBars ?? this.gapClickBars,
+    gapSilentBars: gapSilentBars ?? this.gapSilentBars,
+    playNotes: playNotes ?? this.playNotes,
   );
 
   @override
@@ -80,11 +101,26 @@ class PracticeSettings {
       other.rampTarget == rampTarget &&
       other.countInBars == countInBars &&
       other.click == click &&
-      other.clickSubdivision == clickSubdivision;
+      other.clickSubdivision == clickSubdivision &&
+      other.gapClickBars == gapClickBars &&
+      other.gapSilentBars == gapSilentBars &&
+      other.playNotes == playNotes;
 
   @override
-  int get hashCode =>
-      Object.hash(fromMeasure, toMeasure, loop, tempoScale, rampStep, rampTarget, countInBars, click, clickSubdivision);
+  int get hashCode => Object.hash(
+    fromMeasure,
+    toMeasure,
+    loop,
+    tempoScale,
+    rampStep,
+    rampTarget,
+    countInBars,
+    click,
+    clickSubdivision,
+    gapClickBars,
+    gapSilentBars,
+    playNotes,
+  );
 }
 
 enum PracticePhase { countIn, playing, finished }
@@ -97,10 +133,102 @@ class PracticeClick {
   final ClickAccent accent;
   final bool countIn;
 
-  const PracticeClick(this.time, this.accent, {this.countIn = false});
+  /// 1-based beat in the bar, for clicks on a beat (null for subdivisions).
+  final int? beat;
+
+  const PracticeClick(this.time, this.accent, {this.countIn = false, this.beat});
 
   @override
   String toString() => 'PracticeClick(${time.toStringAsFixed(3)}, ${accent.name}${countIn ? ', count-in' : ''})';
+}
+
+/// A note to play at [time] seconds after playback started.
+class PracticeNote {
+  final double time;
+  final String instrument;
+
+  /// 0 to 1: about 0.3 for a ghost note, 0.75 for a plain one, 1 for an accent.
+  final double velocity;
+
+  /// The instrument's modifiers (rimshot, cross stick, open, bell...), for choosing a sound.
+  final Set<NoteModifier> modifiers;
+
+  const PracticeNote(this.time, this.instrument, this.velocity, {this.modifiers = const {}});
+
+  @override
+  String toString() => 'PracticeNote(${time.toStringAsFixed(3)}, $instrument, ${velocity.toStringAsFixed(2)})';
+}
+
+/// A note in the score: [position] in whole notes, [lead] seconds early (grace notes).
+class _Onset {
+  final double position;
+  final double lead;
+  final String instrument;
+  final double velocity;
+  final Set<NoteModifier> modifiers;
+
+  const _Onset(this.position, this.instrument, this.velocity, this.modifiers, {this.lead = 0});
+}
+
+/// Every note in [score] in time order, with grace notes and rolls written out.
+List<_Onset> _onsets(Score score, ScoreTimeline timeline) {
+  final out = <_Onset>[];
+  for (var m = 0; m < score.measures.length; m++) {
+    final measure = score.measures[m];
+    final start = timeline.measureStarts[m];
+    final voices = measure.combined != null ? [measure.combined!] : [measure.up, measure.down];
+    for (final voice in voices) {
+      final tied = <String>{};
+      void walk(List<VoiceElement> elements, Fraction at, Fraction ratio) {
+        for (final e in elements) {
+          switch (e) {
+            case Rest():
+              tied.clear();
+              at = at + e.duration * ratio;
+            case Tuplet():
+              walk(e.children, at, ratio * e.ratio);
+              at = at + e.duration * ratio;
+            case NoteEvent():
+              final pos = (start + at).toDouble();
+              final length = (e.duration * ratio).toDouble();
+              final accented =
+                  e.articulations.contains(Articulation.accent) || e.articulations.contains(Articulation.marcato);
+              for (final n in e.notes) {
+                if (tied.contains(n.instrument)) continue;
+                final velocity = n.has(NoteModifier.ghost) ? 0.3 : (accented ? 1.0 : 0.75);
+                final roll = e.roll;
+                if (roll == null) {
+                  out.add(_Onset(pos, n.instrument, velocity, n.modifiers));
+                } else {
+                  // Buzz rolls as 32nds; measured rolls by their slashes (one slash is 8ths).
+                  final step = roll.type == RollType.buzz ? 1 / 32 : 1 / (4 << roll.strokes.clamp(1, 4));
+                  for (var t = 0.0; t < length - 1e-9; t += step) {
+                    out.add(_Onset(pos + t, n.instrument, t == 0 ? velocity : velocity * 0.6, n.modifiers));
+                  }
+                }
+              }
+              final grace = e.grace;
+              if (grace != null && e.notes.isNotEmpty) {
+                final instrument = grace.instrument ?? e.notes.first.instrument;
+                for (var i = 0; i < grace.count; i++) {
+                  // Grace notes just before the beat: a flam about 30 ms early, drags closer together.
+                  final lead = (grace.count - i) * (grace.count == 1 ? 0.03 : 0.045);
+                  out.add(_Onset(pos, instrument, 0.35, const {}, lead: lead));
+                }
+              }
+              tied
+                ..clear()
+                ..addAll(e.tie ? e.notes.map((n) => n.instrument) : const <String>[]);
+              at = at + e.duration * ratio;
+          }
+        }
+      }
+
+      walk(voice, Fraction.zero, Fraction.one);
+    }
+  }
+  out.sort((a, b) => (a.position - a.lead).compareTo(b.position - b.lead));
+  return out;
 }
 
 /// Where playback is at some moment.
@@ -140,12 +268,27 @@ class PracticePlan {
 
   final List<double> _passStarts = [];
 
-  PracticePlan._(this.timeline, this.settings, this.rangeStart, this.rangeEnd, this.firstPosition, this.countInSeconds);
+  final Score _score;
+  List<_Onset>? _notes;
+
+  /// First bar of the range, where the gap click starts counting.
+  final int _fromBar;
+
+  PracticePlan._(
+    this._score,
+    this.timeline,
+    this.settings,
+    this.rangeStart,
+    this.rangeEnd,
+    this.firstPosition,
+    this.countInSeconds,
+    this._fromBar,
+  );
 
   factory PracticePlan(Score score, PracticeSettings settings, {double? startPosition, ScoreTimeline? timeline}) {
     final t = timeline ?? ScoreTimeline(score);
     final n = t.measureStarts.length;
-    if (n == 0) return PracticePlan._(t, settings, 0, 0, 0, 0);
+    if (n == 0) return PracticePlan._(score, t, settings, 0, 0, 0, 0, 0);
     final from = (settings.fromMeasure ?? 0).clamp(0, n - 1);
     final to = (settings.toMeasure ?? n - 1).clamp(from, n - 1);
     final start = t.measureStarts[from].toDouble();
@@ -155,7 +298,7 @@ class PracticePlan {
     final m = t.measureAt(first);
     final countIn =
         settings.countInBars * t.measureLengths[m].toDouble() * t.secondsPerWhole[m] / _clampScale(settings.tempoScale);
-    return PracticePlan._(t, settings, start, end, first, countIn);
+    return PracticePlan._(score, t, settings, start, end, first, countIn, from);
   }
 
   static double _clampScale(double s) => math.max(s, 0.05);
@@ -231,9 +374,9 @@ class PracticePlan {
       final secondsPerWhole = timeline.secondsPerWhole[m] / scaleOf(0);
       final barLength = timeline.measureLengths[m].toDouble();
       for (var bar = 0; bar < settings.countInBars; bar++) {
-        for (final (offset, accent) in _beatGrid(ts)) {
+        for (final (offset, accent, beat) in _beatGrid(ts)) {
           final t = (bar * barLength + offset) * secondsPerWhole;
-          if (t >= from && t < to) out.add(PracticeClick(t, accent, countIn: true));
+          if (t >= from && t < to) out.add(PracticeClick(t, accent, countIn: true, beat: beat));
         }
       }
     }
@@ -248,13 +391,14 @@ class PracticePlan {
       for (var m = timeline.measureAt(passFrom); m < n; m++) {
         final barStart = timeline.measureStarts[m].toDouble();
         if (barStart >= rangeEnd - 1e-9) break;
+        if (isSilentBar(m)) continue;
         final ts = timeline.timeSignatures[m];
-        for (final (offset, accent) in _beatGrid(ts)) {
+        for (final (offset, accent, beat) in _beatGrid(ts)) {
           final pos = barStart + offset;
           if (pos < passFrom - 1e-9 || pos >= rangeEnd - 1e-9) continue;
           final t = start + (timeline.secondsAt(pos) - passSeconds) / scale;
           if (t >= to) break;
-          if (t >= from) out.add(PracticeClick(t, accent));
+          if (t >= from) out.add(PracticeClick(t, accent, beat: beat));
         }
       }
       if (passStart(k + 1) <= start) break;
@@ -262,7 +406,37 @@ class PracticePlan {
     return out;
   }
 
-  Iterable<(double, ClickAccent)> _beatGrid(TimeSignature ts) sync* {
+  /// Whether the gap click is silent in bar [measure].
+  bool isSilentBar(int measure) {
+    final s = settings;
+    if (!s.hasGap) return false;
+    final cycle = s.gapClickBars + s.gapSilentBars;
+    return (measure - _fromBar) % cycle >= s.gapClickBars;
+  }
+
+  /// Notes with `from <= time < to`, in order (none unless [PracticeSettings.playNotes]).
+  List<PracticeNote> notesBetween(double from, double to) {
+    final out = <PracticeNote>[];
+    if (!settings.playNotes || to <= from || to <= countInSeconds - 0.1) return out;
+    final notes = _notes ??= _onsets(_score, timeline);
+    for (var k = _passAt(math.max(from, countInSeconds)); ; k++) {
+      final start = passStart(k);
+      if (start - 0.1 >= to || (!settings.loop && k > 0)) break;
+      final scale = scaleOf(k);
+      final passFrom = _passFrom(k);
+      final passSeconds = timeline.secondsAt(passFrom);
+      for (final n in notes) {
+        if (n.position < passFrom - 1e-9 || n.position >= rangeEnd - 1e-9) continue;
+        final t = start + (timeline.secondsAt(n.position) - passSeconds) / scale - n.lead;
+        if (t >= from && t < to) out.add(PracticeNote(t, n.instrument, n.velocity, modifiers: n.modifiers));
+      }
+      if (passStart(k + 1) <= start) break;
+    }
+    out.sort((a, b) => a.time.compareTo(b.time));
+    return out;
+  }
+
+  Iterable<(double, ClickAccent, int?)> _beatGrid(TimeSignature ts) sync* {
     final sub = math.max(1, settings.clickSubdivision);
     final starts = ts.beatStarts;
     final lengths = ts.beatLengths;
@@ -270,7 +444,11 @@ class PracticePlan {
       final s = starts[b].toDouble();
       final len = lengths[b].toDouble();
       for (var i = 0; i < sub; i++) {
-        yield (s + len * i / sub, i > 0 ? ClickAccent.subdivision : (b == 0 ? ClickAccent.downbeat : ClickAccent.beat));
+        yield (
+          s + len * i / sub,
+          i > 0 ? ClickAccent.subdivision : (b == 0 ? ClickAccent.downbeat : ClickAccent.beat),
+          i > 0 ? null : b + 1,
+        );
       }
     }
   }
