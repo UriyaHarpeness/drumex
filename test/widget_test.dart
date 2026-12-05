@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drum_notation/drum_notation.dart';
 import 'package:drumx/app_settings.dart';
 import 'package:drumx/library/library.dart';
+import 'package:drumx/library/library_source.dart';
 import 'package:drumx/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,7 @@ Future<void> _pumpApp(WidgetTester tester, {AppSettings? settings}) async {
   tester.view.physicalSize = const Size(800, 1100);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(DrumxApp(library: Future.value(_lib), settings: settings));
+  await tester.pumpWidget(DrumxApp(source: LibrarySource.fixed(_lib), settings: settings));
   await tester.pumpAndSettle();
 }
 

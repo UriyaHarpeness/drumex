@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../library/library.dart';
+import '../library/library_source.dart';
 import '../metronome.dart';
 import 'common.dart';
 import 'exercise_page.dart';
@@ -128,6 +129,8 @@ class _LibraryPageState extends State<LibraryPage> {
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProblemsPage(issues: _issues))),
             ),
+          if (LibraryScope.of(context) case final source? when source.canPickFolder)
+            LibraryFolderButton(source: source),
           const ThemeButton(),
         ],
       ),
@@ -148,9 +151,19 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _home(BuildContext context) {
     final theme = Theme.of(context);
     final homework = _lib.homework;
+    final folderError = LibraryScope.of(context)?.folderError;
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
+        if (folderError != null)
+          Card(
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            color: theme.colorScheme.errorContainer,
+            child: ListTile(
+              leading: Icon(Icons.folder_off_outlined, color: theme.colorScheme.onErrorContainer),
+              title: Text(folderError, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+            ),
+          ),
         if (homework.isNotEmpty) ...[
           _heading(context, 'Homework'),
           _AssignmentCard(assignment: homework.first, clickSound: widget.clickSound, expanded: true),
@@ -449,4 +462,46 @@ class ProblemsPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// The library folder: choose one, read it again, or go back to the built-in library.
+class LibraryFolderButton extends StatelessWidget {
+  final LibrarySource source;
+
+  const LibraryFolderButton({super.key, required this.source});
+
+  @override
+  Widget build(BuildContext context) {
+    final folder = source.folder;
+    final name = folder?.split(RegExp(r'[/\\]')).where((p) => p.isNotEmpty).lastOrNull;
+    return PopupMenuButton<String>(
+      tooltip: folder == null ? 'Library folder' : 'Library folder: $folder',
+      icon: Icon(folder == null ? Icons.folder_outlined : Icons.folder),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            folder == null
+                ? 'Built-in library only'
+                : '$name: ${source.folderFiles.length} ${source.folderFiles.length == 1 ? 'file' : 'files'}',
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'pick',
+          child: Text(folder == null ? 'Choose a library folder…' : 'Choose another folder…'),
+        ),
+        if (folder != null) ...[
+          const PopupMenuItem(value: 'reload', child: Text('Read the folder again')),
+          const PopupMenuItem(value: 'forget', child: Text('Use the built-in library only')),
+        ],
+      ],
+      onSelected: (v) => switch (v) {
+        'pick' => source.pickFolder(),
+        'reload' => source.reload(),
+        'forget' => source.forgetFolder(),
+        _ => null,
+      },
+    );
+  }
 }

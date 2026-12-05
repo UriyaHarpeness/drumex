@@ -1,7 +1,12 @@
 # Writing exercises
 
 Exercises live in `assets/library/*.yaml`, one collection per file. The app picks up every
-`.yaml` file in that folder; nothing else needs registering. Run `flutter test test/library_test.dart`
+`.yaml` file in that folder; nothing else needs registering.
+
+Your own files can live in any folder instead (on macOS, Windows and Linux): pick it with the
+folder button on the home screen. Its `.yaml` files are added to the built-in ones (a file with
+the same name as a built-in one replaces it), the app remembers the folder, and saving a file
+reloads the library, including an exercise that is open. Run `flutter test test/library_test.dart`
 after editing: it builds every exercise with every variation and lists problems with file and
 line. The app shows the same problems behind the warning icon on the home screen.
 

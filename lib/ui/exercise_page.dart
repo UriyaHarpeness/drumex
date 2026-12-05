@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 
 import '../app_settings.dart';
 import '../library/library.dart';
+import '../library/library_source.dart';
 import '../library/pattern.dart';
 import '../metronome.dart';
 import '../practice_panel.dart';
@@ -69,13 +70,14 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   HandsView? _builtHands;
   bool _showDetails = true;
 
-  Exercise get _exercise => widget.exercise;
+  late Exercise _exercise = widget.exercise;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final settings = AppScope.of(context);
     _player.syncOffset = Duration(milliseconds: settings.syncOffsetMs);
+    _followReload();
     if (settings.hands == _builtHands) return;
     final first = _builtHands == null;
     _builtHands = settings.hands;
@@ -95,6 +97,22 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   }
 
   void _onPlayerChanged() => setState(() {});
+
+  /// After the library files change, shows the new version of this exercise with the same
+  /// variations picked.
+  void _followReload() {
+    final library = LibraryScope.of(context)?.library;
+    if (library == null || identical(library, _exercise.collection.library)) return;
+    final fresh = library.exercise(_exercise.fullId);
+    if (fresh == null) return;
+    final names = [for (final v in _applied) v.name];
+    _exercise = fresh;
+    _applied
+      ..clear()
+      ..addAll([for (final n in names) ...fresh.variations.where((v) => v.name == n).take(1)]);
+    if (_item != null && _item! >= fresh.items.length) _item = fresh.items.isEmpty ? null : 0;
+    if (_builtHands != null) _rebuild();
+  }
 
   void _rebuild() {
     final Score score;
