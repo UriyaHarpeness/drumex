@@ -350,6 +350,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
           mode: settings.layout,
           controller: _controller,
           onTap: _onTap,
+          enableZoom: false,
         ),
       ),
     );

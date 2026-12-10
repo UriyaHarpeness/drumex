@@ -7,6 +7,7 @@ import 'package:drumex/library/library.dart';
 import 'package:drumex/library/library_source.dart';
 import 'package:drumex/main.dart';
 import 'package:drumex/startup.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,6 +72,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(StartupScreen), findsNothing);
     expect(find.text('Homework'), findsOneWidget);
+  });
+
+  testWidgets('a pinch zooms the notation exactly as much as the zoom setting says', (tester) async {
+    Size drawn() =>
+        tester.getSize(find.descendant(of: find.byType(DrumNotationView), matching: find.byType(CustomPaint)).first);
+
+    final pinched = AppSettings();
+    await _pumpApp(tester, settings: pinched);
+    await _openExercise(tester, 'Grooves', 'Basic rock beat');
+    final g = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+    await g.panZoomStart(tester.getCenter(find.byType(DrumNotationView)));
+    await g.panZoomUpdate(tester.getCenter(find.byType(DrumNotationView)), scale: 1.5);
+    await g.panZoomEnd();
+    await tester.pumpAndSettle();
+    expect(pinched.zoom, closeTo(1.5, 1e-9));
+    final afterPinch = drawn();
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpApp(tester, settings: AppSettings()..zoom = 1.5);
+    await _openExercise(tester, 'Grooves', 'Basic rock beat');
+    expect(drawn(), afterPinch);
   });
 
   testWidgets('variations stack in order and can be removed', (tester) async {
