@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drumx/ui/image_export.dart';
+import 'package:drumex/ui/image_export.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

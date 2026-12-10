@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drumx/library/library_source.dart';
+import 'package:drumex/library/library_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +32,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    dir = Directory.systemTemp.createTempSync('drumx_library');
+    dir = Directory.systemTemp.createTempSync('drumex_library');
     access = _Access();
   });
   tearDown(() => dir.deleteSync(recursive: true));

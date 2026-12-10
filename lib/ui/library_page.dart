@@ -112,7 +112,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 autofocus: true,
                 decoration: const InputDecoration(hintText: 'Search exercises, tags, levels', border: InputBorder.none),
               )
-            : const Text('DrumX'),
+            : const Text('DrumEx'),
         actions: [
           IconButton(
             tooltip: _searching ? 'Close search' : 'Search',

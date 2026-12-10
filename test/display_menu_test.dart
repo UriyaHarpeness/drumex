@@ -1,6 +1,6 @@
-import 'package:drumx/app_settings.dart';
-import 'package:drumx/library/library.dart';
-import 'package:drumx/ui/common.dart';
+import 'package:drumex/app_settings.dart';
+import 'package:drumex/library/library.dart';
+import 'package:drumex/ui/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

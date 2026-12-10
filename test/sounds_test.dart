@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:drum_notation/drum_notation.dart';
-import 'package:drumx/app_settings.dart';
-import 'package:drumx/drum_sounds.dart';
-import 'package:drumx/metronome.dart';
-import 'package:drumx/practice_panel.dart';
-import 'package:drumx/ui/exercise_page.dart';
+import 'package:drumex/app_settings.dart';
+import 'package:drumex/drum_sounds.dart';
+import 'package:drumex/metronome.dart';
+import 'package:drumex/practice_panel.dart';
+import 'package:drumex/ui/exercise_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

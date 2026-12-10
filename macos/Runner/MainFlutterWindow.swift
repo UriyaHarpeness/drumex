@@ -4,6 +4,8 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
+    // Shown until Flutter draws its first frame.
+    flutterViewController.backgroundColor = NSColor.windowBackgroundColor
     self.contentViewController = flutterViewController
     self.minSize = NSSize(width: 480, height: 480)
 
@@ -24,7 +26,7 @@ class MainFlutterWindow: NSWindow {
 /// the sandboxed app. "create" takes a path and returns the bookmark (base64); "resolve" takes
 /// a bookmark, starts accessing it and returns its path, or nil when it can't be reached.
 private func registerBookmarks(_ messenger: FlutterBinaryMessenger) {
-  let channel = FlutterMethodChannel(name: "drumx/bookmarks", binaryMessenger: messenger)
+  let channel = FlutterMethodChannel(name: "drumex/bookmarks", binaryMessenger: messenger)
   channel.setMethodCallHandler { call, result in
     switch call.method {
     case "create":

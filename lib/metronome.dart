@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:drum_notation/drum_notation.dart';
@@ -82,8 +83,9 @@ class SoloudClickSound implements ClickSound {
         };
         _sources[accent] = await soloud.loadMem('click_${accent.name}.wav', _wav(freq, gain));
       }
+      final wavs = await Isolate.run(() => [for (final sound in DrumSound.values) drumSoundWav(sound)]);
       for (final sound in DrumSound.values) {
-        _drums[sound] = await soloud.loadMem('drum_${sound.name}.wav', drumSoundWav(sound));
+        _drums[sound] = await soloud.loadMem('drum_${sound.name}.wav', wavs[sound.index]);
       }
       for (var n = 1; n <= countWords; n++) {
         try {

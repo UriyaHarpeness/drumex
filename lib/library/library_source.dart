@@ -12,7 +12,7 @@ import 'library.dart';
 /// Keeps a folder readable between runs. On macOS the app is sandboxed, so a picked folder is
 /// remembered as a security-scoped bookmark; elsewhere the path itself is enough.
 class FolderAccess {
-  static const _channel = MethodChannel('drumx/bookmarks');
+  static const _channel = MethodChannel('drumex/bookmarks');
 
   const FolderAccess();
 

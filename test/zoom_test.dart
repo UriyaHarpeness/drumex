@@ -1,6 +1,6 @@
-import 'package:drumx/app_settings.dart';
-import 'package:drumx/ui/common.dart';
-import 'package:drumx/ui/zoom.dart';
+import 'package:drumex/app_settings.dart';
+import 'package:drumex/ui/common.dart';
+import 'package:drumex/ui/zoom.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

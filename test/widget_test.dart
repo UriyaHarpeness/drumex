@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drum_notation/drum_notation.dart';
-import 'package:drumx/app_settings.dart';
-import 'package:drumx/library/library.dart';
-import 'package:drumx/library/library_source.dart';
-import 'package:drumx/main.dart';
+import 'package:drumex/app_settings.dart';
+import 'package:drumex/library/library.dart';
+import 'package:drumex/library/library_source.dart';
+import 'package:drumex/main.dart';
+import 'package:drumex/startup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,7 +21,7 @@ Future<void> _pumpApp(WidgetTester tester, {AppSettings? settings}) async {
   tester.view.physicalSize = const Size(800, 1100);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(DrumxApp(source: LibrarySource.fixed(_lib), settings: settings));
+  await tester.pumpWidget(DrumexApp(source: LibrarySource.fixed(_lib), settings: settings));
   await tester.pumpAndSettle();
 }
 
@@ -49,6 +51,26 @@ void main() {
     await tester.tap(find.byIcon(Icons.stop));
     await tester.pump();
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+  });
+
+  testWidgets('a loading screen shows each startup step, then the library', (tester) async {
+    final steps = [Completer<void>(), Completer<void>()];
+    final startup = Startup([
+      StartupStep('Loading the library', () => steps[0].future),
+      StartupStep('Preparing sounds', () => steps[1].future),
+    ]);
+    await tester.pumpWidget(DrumexApp(source: LibrarySource.fixed(_lib), startup: startup));
+    expect(find.text('DrumEx'), findsOneWidget);
+    expect(find.text('Loading the library'), findsOneWidget);
+    expect(startup.progress, 0);
+    steps[0].complete();
+    await tester.pump();
+    expect(find.text('Preparing sounds'), findsOneWidget);
+    expect(startup.progress, 0.5);
+    steps[1].complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(StartupScreen), findsNothing);
+    expect(find.text('Homework'), findsOneWidget);
   });
 
   testWidgets('variations stack in order and can be removed', (tester) async {

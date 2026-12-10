@@ -1,4 +1,4 @@
-import 'package:drumx/ui/variation_editor.dart';
+import 'package:drumex/ui/variation_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

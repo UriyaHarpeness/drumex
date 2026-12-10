@@ -1,4 +1,4 @@
-# DrumX
+# DrumEx
 
 A drum practice app: a library of exercises shown in proper drum notation, with variations
 you stack on top ("in 6/8", "ride instead of hi-hat", "accent every 3rd note"), a click, a
@@ -21,7 +21,7 @@ The previous C++/ImGui version lives on the `legacy-cpp` branch.
 ```sh
 flutter run -d macos
 # open an exercise straight away while writing it:
-flutter run -d macos --dart-define=DRUMX_OPEN=grooves/rock-basic "--dart-define=DRUMX_VARIATIONS=In 6/8"
+flutter run -d macos --dart-define=DRUMEX_OPEN=grooves/rock-basic "--dart-define=DRUMEX_VARIATIONS=In 6/8"
 ```
 
 ## Tests

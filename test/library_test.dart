@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:drum_notation/drum_notation.dart';
-import 'package:drumx/library/library.dart';
-import 'package:drumx/library/pattern.dart';
-import 'package:drumx/library/tab.dart';
-import 'package:drumx/library/variation.dart';
+import 'package:drumex/library/library.dart';
+import 'package:drumex/library/pattern.dart';
+import 'package:drumex/library/tab.dart';
+import 'package:drumex/library/variation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const rock = '''

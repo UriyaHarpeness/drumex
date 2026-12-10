@@ -1,6 +1,6 @@
 {
-    "name": "drumx",
-    "short_name": "drumx",
+    "name": "DrumEx",
+    "short_name": "DrumEx",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

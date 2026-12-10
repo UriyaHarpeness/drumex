@@ -1,5 +1,5 @@
-import 'package:drumx/library/tab.dart';
-import 'package:drumx/library/variation.dart';
+import 'package:drumex/library/tab.dart';
+import 'package:drumex/library/variation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
