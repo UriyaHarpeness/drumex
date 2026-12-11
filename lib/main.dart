@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +6,8 @@ import 'app_settings.dart';
 import 'library/library_source.dart';
 import 'metronome.dart';
 import 'startup.dart';
+import 'ui/help_page.dart';
+import 'ui/shortcuts.dart';
 import 'ui/library_page.dart';
 
 /// Opens an exercise at launch, for authors: `--dart-define=DRUMEX_OPEN=grooves/rock-basic`,
@@ -57,6 +60,60 @@ class DrumexApp extends StatefulWidget {
 class _DrumexAppState extends State<DrumexApp> {
   late final AppSettings _settings = widget.settings ?? AppSettings();
   late final Future<void> _loading = widget.startup?.done ?? Future.value();
+  final _navigator = GlobalKey<NavigatorState>();
+
+  void _help(HelpTab tab) {
+    final navigator = _navigator.currentState;
+    if (navigator != null) showHelp(navigator, tab);
+  }
+
+  /// The macOS menu bar, with the app's help in the Help menu.
+  Widget _withMenus(Widget child) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) return child;
+    PlatformMenuItemGroup provided(List<PlatformProvidedMenuItemType> types) => PlatformMenuItemGroup(
+      members: [
+        for (final type in types)
+          if (PlatformProvidedMenuItem.hasMenu(type)) PlatformProvidedMenuItem(type: type),
+      ],
+    );
+    return PlatformMenuBar(
+      menus: [
+        PlatformMenu(
+          label: 'DrumEx',
+          menus: [
+            PlatformMenuItemGroup(
+              members: [PlatformMenuItem(label: 'About DrumEx', onSelected: () => _help(HelpTab.about))],
+            ),
+            provided([PlatformProvidedMenuItemType.servicesSubmenu]),
+            provided([
+              PlatformProvidedMenuItemType.hide,
+              PlatformProvidedMenuItemType.hideOtherApplications,
+              PlatformProvidedMenuItemType.showAllApplications,
+            ]),
+            provided([PlatformProvidedMenuItemType.quit]),
+          ],
+        ),
+        PlatformMenu(
+          label: 'Window',
+          menus: [
+            provided([
+              PlatformProvidedMenuItemType.minimizeWindow,
+              PlatformProvidedMenuItemType.zoomWindow,
+              PlatformProvidedMenuItemType.toggleFullScreen,
+            ]),
+          ],
+        ),
+        PlatformMenu(
+          label: 'Help',
+          menus: [
+            PlatformMenuItem(label: 'DrumEx Help', onSelected: () => _help(HelpTab.guide)),
+            PlatformMenuItem(label: 'Keyboard Shortcuts', onSelected: () => _help(HelpTab.shortcuts)),
+          ],
+        ),
+      ],
+      child: child,
+    );
+  }
 
   @override
   void dispose() {
@@ -74,6 +131,17 @@ class _DrumexAppState extends State<DrumexApp> {
         listenable: _settings,
         builder: (context, _) => MaterialApp(
           title: 'DrumEx',
+          navigatorKey: _navigator,
+          builder: (context, child) => _withMenus(
+            ShortcutKeys(
+              bindings: {
+                Shortcut.shortcutsHelp: (_) => _help(HelpTab.shortcuts),
+                Shortcut.guide: (_) => _help(HelpTab.guide),
+                Shortcut.theme: (_) => _settings.cycleTheme(),
+              },
+              child: child!,
+            ),
+          ),
           debugShowCheckedModeBanner: false,
           theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
           darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),

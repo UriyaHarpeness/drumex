@@ -15,6 +15,9 @@ class PracticeTempo {
 
 /// Bottom sheet with every practice option. Changes apply immediately through [onChanged].
 class PracticeSheet extends StatefulWidget {
+  static const minBpm = 30;
+  static const maxBpm = 260;
+
   final PracticeSettings settings;
   final int measureCount;
   final PracticeTempo tempo;
@@ -59,9 +62,6 @@ class _PracticeSheetState extends State<PracticeSheet> {
 
   static const _gapChoices = [1, 2, 4];
 
-  static const _minBpm = 30;
-  static const _maxBpm = 260;
-
   void _set(PracticeSettings s) {
     setState(() => _s = s);
     widget.onChanged(s);
@@ -76,10 +76,10 @@ class _PracticeSheetState extends State<PracticeSheet> {
     final n = widget.measureCount;
     final from = _s.fromMeasure ?? 0;
     final to = _s.toMeasure ?? n - 1;
-    final bpm = t.bpm(_s.tempoScale).clamp(_minBpm, _maxBpm);
+    final bpm = t.bpm(_s.tempoScale).clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm);
     final ramping = _s.rampStep > 0;
     final stepBpm = ramping ? t.bpm(_s.rampStep).clamp(1, 20) : 4;
-    final targetBpm = t.bpm(_s.rampTarget).clamp(bpm, _maxBpm);
+    final targetBpm = t.bpm(_s.rampTarget).clamp(bpm, PracticeSheet.maxBpm);
 
     Widget section(String title, Widget child, {Widget? trailing}) => Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -111,14 +111,16 @@ class _PracticeSheetState extends State<PracticeSheet> {
                   IconButton(
                     tooltip: '5 bpm slower',
                     icon: const Icon(Icons.remove),
-                    onPressed: () => _set(_s.copyWith(tempoScale: t.scale((bpm - 5).clamp(_minBpm, _maxBpm)))),
+                    onPressed: () => _set(
+                      _s.copyWith(tempoScale: t.scale((bpm - 5).clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm))),
+                    ),
                   ),
                   Expanded(
                     child: Slider(
                       value: bpm.toDouble(),
-                      min: _minBpm.toDouble(),
-                      max: _maxBpm.toDouble(),
-                      divisions: _maxBpm - _minBpm,
+                      min: PracticeSheet.minBpm.toDouble(),
+                      max: PracticeSheet.maxBpm.toDouble(),
+                      divisions: PracticeSheet.maxBpm - PracticeSheet.minBpm,
                       label: '$bpm',
                       onChanged: (v) => _set(_s.copyWith(tempoScale: t.scale(v.round()))),
                     ),
@@ -126,7 +128,9 @@ class _PracticeSheetState extends State<PracticeSheet> {
                   IconButton(
                     tooltip: '5 bpm faster',
                     icon: const Icon(Icons.add),
-                    onPressed: () => _set(_s.copyWith(tempoScale: t.scale((bpm + 5).clamp(_minBpm, _maxBpm)))),
+                    onPressed: () => _set(
+                      _s.copyWith(tempoScale: t.scale((bpm + 5).clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm))),
+                    ),
                   ),
                 ],
               ),
@@ -176,7 +180,10 @@ class _PracticeSheetState extends State<PracticeSheet> {
                   ? null
                   : (v) => _set(
                       v
-                          ? _s.copyWith(rampStep: t.scale(4), rampTarget: t.scale((bpm + 20).clamp(bpm, _maxBpm)))
+                          ? _s.copyWith(
+                              rampStep: t.scale(4),
+                              rampTarget: t.scale((bpm + 20).clamp(bpm, PracticeSheet.maxBpm)),
+                            )
                           : _s.copyWith(rampStep: 0),
                     ),
             ),
@@ -203,8 +210,8 @@ class _PracticeSheetState extends State<PracticeSheet> {
                     child: Slider(
                       value: targetBpm.toDouble(),
                       min: bpm.toDouble(),
-                      max: _maxBpm.toDouble(),
-                      divisions: _maxBpm - bpm > 0 ? _maxBpm - bpm : null,
+                      max: PracticeSheet.maxBpm.toDouble(),
+                      divisions: PracticeSheet.maxBpm - bpm > 0 ? PracticeSheet.maxBpm - bpm : null,
                       label: '$targetBpm',
                       onChanged: (v) => _set(_s.copyWith(rampTarget: t.scale(v.round()))),
                     ),

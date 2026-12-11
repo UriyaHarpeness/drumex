@@ -54,9 +54,9 @@ class TransportBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
             children: [
-              IconButton(tooltip: 'Stop', icon: const Icon(Icons.stop), onPressed: player.stop),
+              IconButton(tooltip: 'Stop (Esc)', icon: const Icon(Icons.stop), onPressed: player.stop),
               IconButton.filled(
-                tooltip: player.isPlaying ? 'Pause' : 'Play',
+                tooltip: player.isPlaying ? 'Pause (Space)' : 'Play (Space)',
                 icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
                 onPressed: onPlayPause,
               ),
@@ -73,27 +73,27 @@ class TransportBar extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: s.playNotes ? 'Drum sounds on' : 'Drum sounds off',
+                tooltip: s.playNotes ? 'Drum sounds on (D)' : 'Drum sounds off (D)',
                 isSelected: s.playNotes,
                 icon: const Icon(Icons.music_off_outlined),
                 selectedIcon: const Icon(Icons.music_note),
                 onPressed: () => AppScope.read(context).playNotes = !s.playNotes,
               ),
               IconButton(
-                tooltip: s.loop ? 'Loop on' : 'Loop off',
+                tooltip: s.loop ? 'Loop on (L)' : 'Loop off (L)',
                 isSelected: s.loop,
                 icon: const Icon(Icons.repeat),
                 selectedIcon: const Icon(Icons.repeat_on),
                 onPressed: () => player.settings = s.copyWith(loop: !s.loop),
               ),
               IconButton(
-                tooltip: s.click ? 'Click on' : 'Click off',
+                tooltip: s.click ? 'Click on (M)' : 'Click off (M)',
                 isSelected: s.click,
                 icon: const Icon(Icons.timer_outlined),
                 selectedIcon: const Icon(Icons.timer),
                 onPressed: () => player.settings = s.copyWith(click: !s.click),
               ),
-              IconButton(tooltip: 'Practice settings', icon: const Icon(Icons.speed), onPressed: onOpenPractice),
+              IconButton(tooltip: 'Practice settings (P)', icon: const Icon(Icons.speed), onPressed: onOpenPractice),
             ],
           ),
         ),

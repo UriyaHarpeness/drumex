@@ -5,6 +5,8 @@ import '../library/library_source.dart';
 import '../metronome.dart';
 import 'common.dart';
 import 'exercise_page.dart';
+import 'help_page.dart';
+import 'shortcuts.dart';
 
 void openExercise(
   BuildContext context,
@@ -54,6 +56,7 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   bool _searching = false;
   late final List<LibraryIssue> _issues = widget.library.validate();
 
@@ -81,6 +84,7 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -101,26 +105,48 @@ class _LibraryPageState extends State<LibraryPage> {
     ];
   }
 
+  void _openSearch() {
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+  }
+
+  void _closeSearch() => setState(() {
+    _searching = false;
+    _search.clear();
+  });
+
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim();
+    final source = LibraryScope.of(context);
+    return ShortcutKeys(
+      autofocus: true,
+      bindings: {
+        Shortcut.search: (_) => _openSearch(),
+        Shortcut.closeSearch: _searching ? (_) => _closeSearch() : null,
+        Shortcut.chooseFolder: source != null && source.canPickFolder ? (_) => source.pickFolder() : null,
+        Shortcut.reloadLibrary: source?.folder != null ? (_) => source!.reload() : null,
+      },
+      child: _scaffold(context, query),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, String query) {
     return Scaffold(
       appBar: AppBar(
         title: _searching
             ? TextField(
                 controller: _search,
+                focusNode: _searchFocus,
                 autofocus: true,
                 decoration: const InputDecoration(hintText: 'Search exercises, tags, levels', border: InputBorder.none),
               )
             : const Text('DrumEx'),
         actions: [
           IconButton(
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? 'Close search (Esc)' : 'Search (${Shortcut.search.keys})',
             icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _search.clear();
-            }),
+            onPressed: _searching ? _closeSearch : _openSearch,
           ),
           if (_issues.isNotEmpty)
             IconButton(
@@ -132,6 +158,7 @@ class _LibraryPageState extends State<LibraryPage> {
           if (LibraryScope.of(context) case final source? when source.canPickFolder)
             LibraryFolderButton(source: source),
           const ThemeButton(),
+          const HelpButton(),
         ],
       ),
       body: query.isNotEmpty ? _searchResults(query) : _home(context),
@@ -358,44 +385,46 @@ class _CollectionPageState extends State<CollectionPage> {
       for (final e in c.exercises)
         if ((_level == null || e.level == _level) && _tags.every(e.tags.contains)) e,
     ];
-    return Scaffold(
-      appBar: AppBar(title: Text(c.title), actions: const [ThemeButton()]),
-      body: ListView(
-        children: [
-          if (c.description != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(c.description!.trim(), style: theme.textTheme.bodyMedium),
-            ),
-          if (levels.length > 1 || tags.length > 1)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final l in levels)
-                    ChoiceChip(
-                      label: Text(levelNames[l] ?? 'Level $l'),
-                      selected: _level == l,
-                      onSelected: (v) => setState(() => _level = v ? l : null),
-                    ),
-                  for (final t in tags)
-                    FilterChip(
-                      label: Text(t),
-                      selected: _tags.contains(t),
-                      onSelected: (v) => setState(() => v ? _tags.add(t) : _tags.remove(t)),
-                    ),
-                ],
+    return GoBackOnEscape(
+      child: Scaffold(
+        appBar: AppBar(title: Text(c.title), actions: const [ThemeButton(), HelpButton()]),
+        body: ListView(
+          children: [
+            if (c.description != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text(c.description!.trim(), style: theme.textTheme.bodyMedium),
               ),
-            ),
-          if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: Text('No exercises match the filters')),
-            ),
-          for (final e in shown) ExerciseTile(exercise: e, clickSound: widget.clickSound),
-        ],
+            if (levels.length > 1 || tags.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final l in levels)
+                      ChoiceChip(
+                        label: Text(levelNames[l] ?? 'Level $l'),
+                        selected: _level == l,
+                        onSelected: (v) => setState(() => _level = v ? l : null),
+                      ),
+                    for (final t in tags)
+                      FilterChip(
+                        label: Text(t),
+                        selected: _tags.contains(t),
+                        onSelected: (v) => setState(() => v ? _tags.add(t) : _tags.remove(t)),
+                      ),
+                  ],
+                ),
+              ),
+            if (shown.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('No exercises match the filters')),
+              ),
+            for (final e in shown) ExerciseTile(exercise: e, clickSound: widget.clickSound),
+          ],
+        ),
       ),
     );
   }
@@ -489,10 +518,12 @@ class LibraryFolderButton extends StatelessWidget {
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'pick',
-          child: Text(folder == null ? 'Choose a library folder…' : 'Choose another folder…'),
+          child: Text(
+            '${folder == null ? 'Choose a library folder…' : 'Choose another folder…'}  (${Shortcut.chooseFolder.keys})',
+          ),
         ),
         if (folder != null) ...[
-          const PopupMenuItem(value: 'reload', child: Text('Read the folder again')),
+          PopupMenuItem(value: 'reload', child: Text('Read the folder again  (${Shortcut.reloadLibrary.keys})')),
           const PopupMenuItem(value: 'forget', child: Text('Use the built-in library only')),
         ],
       ],

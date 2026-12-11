@@ -9,7 +9,9 @@ import '../library/pattern.dart';
 import '../metronome.dart';
 import '../practice_panel.dart';
 import 'common.dart';
+import 'help_page.dart';
 import 'image_export.dart';
+import 'shortcuts.dart';
 import 'transport_bar.dart';
 import 'variation_editor.dart';
 import 'variation_highlight.dart';
@@ -376,11 +378,74 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               Expanded(child: notation),
             ],
           );
-    return CallbackShortcuts(
-      bindings: zoomShortcuts(settings),
-      child: Focus(autofocus: true, child: _scaffold(context, wide, notationArea, panel, settings, brightness)),
+    final items = _exercise.hasItems;
+    return ShortcutKeys(
+      autofocus: true,
+      bindings: {
+        Shortcut.playPause: (_) => _togglePlay(),
+        Shortcut.stop: (_) => _stopOrLeave(),
+        Shortcut.previousBar: (_) => _stepBar(-1),
+        Shortcut.nextBar: (_) => _stepBar(1),
+        Shortcut.firstBar: (_) => _player.seek(0),
+        Shortcut.faster: (_) => _nudgeTempo(5),
+        Shortcut.slower: (_) => _nudgeTempo(-5),
+        Shortcut.fasterFine: (_) => _nudgeTempo(1),
+        Shortcut.slowerFine: (_) => _nudgeTempo(-1),
+        Shortcut.resetTempo: (_) => _player.settings = _player.settings.copyWith(tempoScale: 1),
+        Shortcut.loop: (_) => _player.settings = _player.settings.copyWith(loop: !_player.settings.loop),
+        Shortcut.click: (_) => _player.settings = _player.settings.copyWith(click: !_player.settings.click),
+        Shortcut.drumSounds: (_) => settings.playNotes = !settings.playNotes,
+        Shortcut.practiceSettings: (_) => _openPractice(),
+        Shortcut.previousItem: items ? (_) => _stepItem(-1) : null,
+        Shortcut.nextItem: items ? (_) => _stepItem(1) : null,
+        Shortcut.itemNumber: items ? (i) => i < _exercise.items.length ? _selectItem(i) : null : null,
+        Shortcut.allItems: items ? (_) => _selectItem(null) : null,
+        ...zoomShortcuts(settings),
+        Shortcut.counts: (_) => settings.counts = !settings.counts,
+        Shortcut.sticking: (_) => settings.sticking = !settings.sticking,
+        Shortcut.exportImage: (_) => _export('png', settings, brightness),
+        Shortcut.printPdf: (_) => _export('pdf', settings, brightness),
+      },
+      child: _scaffold(context, wide, notationArea, panel, settings, brightness),
     );
   }
+
+  /// Stops playback; when already stopped, leaves the page.
+  void _stopOrLeave() {
+    if (_player.isPlaying || _controller.position != null) {
+      _player.stop();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  /// Moves the cursor a bar back or forward. Going back from the middle of a bar goes to its start.
+  void _stepBar(int delta) {
+    final timeline = _controller.timeline;
+    if (timeline == null || timeline.measureStarts.isEmpty) return;
+    final pos = _controller.position;
+    var bar = pos == null ? -1 : timeline.measureAt(pos);
+    if (delta < 0 && pos != null && pos > timeline.measureStarts[bar].toDouble() + 1e-6) delta = 0;
+    bar = (bar + delta).clamp(0, timeline.measureStarts.length - 1);
+    _player.seek(timeline.measureStarts[bar].toDouble());
+  }
+
+  void _nudgeTempo(int bpm) {
+    final s = _player.settings;
+    final next = (_tempo.bpm(s.tempoScale) + bpm).clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm);
+    _player.settings = s.copyWith(tempoScale: _tempo.scale(next));
+  }
+
+  /// Steps through All, 1, 2, … like the picker's arrows.
+  void _stepItem(int delta) {
+    final position = (_item == null ? 0 : _item! + 1) + delta;
+    final clamped = position.clamp(0, _exercise.items.length);
+    _selectItem(clamped == 0 ? null : clamped - 1);
+  }
+
+  void _export(String format, AppSettings settings, Brightness brightness) => format == 'png'
+      ? _exportPng(settings.notationStyle(brightness, hint: _exercise.layout, zoomed: false))
+      : _exportPdf(settings.notationStyle(Brightness.light, hint: _exercise.layout, zoomed: false));
 
   Widget _scaffold(
     BuildContext context,
@@ -413,14 +478,13 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
           PopupMenuButton<String>(
             tooltip: 'Export',
             icon: const Icon(Icons.ios_share),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'png', child: Text('Image (PNG)')),
-              PopupMenuItem(value: 'pdf', child: Text('Print or save PDF')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'png', child: _MenuShortcut('Image (PNG)', Shortcut.exportImage.keys)),
+              PopupMenuItem(value: 'pdf', child: _MenuShortcut('Print or save PDF', Shortcut.printPdf.keys)),
             ],
-            onSelected: (v) => v == 'png'
-                ? _exportPng(settings.notationStyle(brightness, hint: _exercise.layout, zoomed: false))
-                : _exportPdf(settings.notationStyle(Brightness.light, hint: _exercise.layout, zoomed: false)),
+            onSelected: (v) => _export(v, settings, brightness),
           ),
+          const HelpButton(),
         ],
       ),
       body: Column(
@@ -453,6 +517,23 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// A menu item's label with its keyboard shortcut on the right.
+class _MenuShortcut extends StatelessWidget {
+  final String label;
+  final String keys;
+
+  const _MenuShortcut(this.label, this.keys);
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(label)),
+      const SizedBox(width: 24),
+      Text(keys, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 /// Description and variations. Variations stack in the order they're picked; the number on
@@ -699,9 +780,9 @@ class _ItemPickerState extends State<_ItemPicker> {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Previous',
+              tooltip: 'Previous ([)',
               icon: const Icon(Icons.chevron_left),
-              onPressed: index == null || index == 0 ? null : () => onSelect(index - 1),
+              onPressed: index == null ? null : () => onSelect(index == 0 ? null : index - 1),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -736,7 +817,7 @@ class _ItemPickerState extends State<_ItemPicker> {
               ),
             ),
             IconButton(
-              tooltip: 'Next',
+              tooltip: 'Next (])',
               icon: const Icon(Icons.chevron_right),
               onPressed: index != null && index + 1 >= items.length
                   ? null

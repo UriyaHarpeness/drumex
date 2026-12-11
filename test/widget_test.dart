@@ -157,7 +157,7 @@ void main() {
     final settings = AppSettings();
     await _pumpApp(tester, settings: settings);
     await _openExercise(tester, 'Grooves', 'Basic rock beat');
-    await tester.tap(find.byTooltip('Practice settings'));
+    await tester.tap(find.byTooltip('Practice settings (P)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('5 bpm slower'));
     await tester.pump();

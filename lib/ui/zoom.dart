@@ -1,29 +1,16 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_settings.dart';
+import 'shortcuts.dart';
 
 /// Cmd (on Apple platforms) or Ctrl with +, − and 0 zoom the notation in, out and back to 100%.
-Map<ShortcutActivator, VoidCallback> zoomShortcuts(AppSettings settings) {
-  final apple = switch (defaultTargetPlatform) {
-    TargetPlatform.macOS || TargetPlatform.iOS => true,
-    _ => false,
-  };
-  SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
-      SingleActivator(k, meta: apple, control: !apple, shift: shift);
-  return {
-    key(LogicalKeyboardKey.equal): settings.zoomIn,
-    key(LogicalKeyboardKey.equal, shift: true): settings.zoomIn,
-    key(LogicalKeyboardKey.add): settings.zoomIn,
-    key(LogicalKeyboardKey.numpadAdd): settings.zoomIn,
-    key(LogicalKeyboardKey.minus): settings.zoomOut,
-    key(LogicalKeyboardKey.numpadSubtract): settings.zoomOut,
-    key(LogicalKeyboardKey.digit0): settings.resetZoom,
-    key(LogicalKeyboardKey.numpad0): settings.resetZoom,
-  };
-}
+Map<AppShortcut, void Function(int)?> zoomShortcuts(AppSettings settings) => {
+  Shortcut.zoomIn: (_) => settings.zoomIn(),
+  Shortcut.zoomOut: (_) => settings.zoomOut(),
+  Shortcut.resetZoom: (_) => settings.resetZoom(),
+};
 
 /// Pinch (trackpad or two fingers) and Cmd/Ctrl + scroll wheel zoom [child]. While pinching the
 /// notation is scaled as a picture; letting go lays it out again at the new size.

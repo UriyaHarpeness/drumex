@@ -1,5 +1,6 @@
 import 'package:drumex/app_settings.dart';
 import 'package:drumex/ui/common.dart';
+import 'package:drumex/ui/shortcuts.dart';
 import 'package:drumex/ui/zoom.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -49,14 +50,12 @@ void main() {
   });
 
   Widget zoomable(AppSettings s) => MaterialApp(
-    home: CallbackShortcuts(
+    home: ShortcutKeys(
       bindings: zoomShortcuts(s),
-      child: Focus(
-        autofocus: true,
-        child: ZoomableNotation(
-          settings: s,
-          child: const SizedBox.expand(child: ColoredBox(color: Colors.white)),
-        ),
+      autofocus: true,
+      child: ZoomableNotation(
+        settings: s,
+        child: const SizedBox.expand(child: ColoredBox(color: Colors.white)),
       ),
     ),
   );
