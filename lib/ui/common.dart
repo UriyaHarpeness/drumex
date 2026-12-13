@@ -72,7 +72,11 @@ class DisplayMenuButton extends StatelessWidget {
             (DrumStaff.fiveLines, 'Five-line staff'),
             (DrumStaff.twoLines, 'Two lines: hands and feet'),
           ])
-            CheckedPopupMenuItem(value: 'staff:${staff.name}', checked: s.drumStaff == staff, child: Text(label)),
+            CheckedPopupMenuItem(
+              value: 'staff:${staff.name}',
+              checked: s.drumStaffFor(layoutHint) == staff,
+              child: Text(label),
+            ),
           const PopupMenuDivider(),
         ],
         if (handsOnly) ...[
@@ -96,7 +100,7 @@ class DisplayMenuButton extends StatelessWidget {
         if (s.overridesBarLayout)
           PopupMenuItem(
             value: 'follow',
-            child: Text(layoutHint == null ? 'Reset bar options' : "Use the exercise's bar layout"),
+            child: Text(layoutHint == null ? 'Reset layout options' : "Use the exercise's layout"),
           ),
         const PopupMenuDivider(),
         const PopupMenuItem(enabled: false, height: 32, child: Text('Cursor')),

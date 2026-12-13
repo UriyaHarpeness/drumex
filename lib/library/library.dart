@@ -88,7 +88,10 @@ class BarLayout {
   /// Space notes by duration alone.
   final bool proportional;
 
-  const BarLayout({this.even = false, this.perLine = 0, this.proportional = false});
+  /// Five lines or two (hands and feet) for drum set parts; null leaves it to the reader.
+  final DrumStaff? staff;
+
+  const BarLayout({this.even = false, this.perLine = 0, this.proportional = false, this.staff});
 }
 
 class Exercise {
@@ -268,6 +271,10 @@ class Collection {
 
   /// Per-page tempo, overriding the source's.
   final Map<int, double> pageTempo = {};
+
+  /// The file's `layout`, for every exercise (or page) in it; and per-page layouts on top.
+  BarLayout? layout;
+  final Map<int, BarLayout> pageLayout = {};
 
   /// Named lists of variations other files can use (`- set: name`).
   final Map<String, List<VariationDef>> variationSets = {};
@@ -455,6 +462,11 @@ class Library {
       author: _string(doc, 'author', file),
     );
     final defaultTime = _meter(doc, file);
+    try {
+      c.layout = _layout(doc.nodes['layout'], file);
+    } on LibraryIssue catch (e) {
+      issues.add(e);
+    }
     final parts = doc.nodes['parts'];
     if (parts is YamlMap) {
       for (final entry in parts.nodes.entries) {
@@ -505,6 +517,7 @@ class Library {
             title = _string(node, 'title', file);
             final tempo = node['tempo'];
             if (tempo is num) c.pageTempo[n] = tempo.toDouble();
+            if (_layout(node.nodes['layout'], file, base: c.layout) case final layout?) c.pageLayout[n] = layout;
           }
           if (node is YamlMap && node['items'] != null) {
             _pageOfItems(c, n, node, file, _meter(node, file) ?? defaultTime);
@@ -658,7 +671,7 @@ class Library {
       items: items,
       over: over,
       overLine: overLine,
-      layout: _layout(node.nodes['layout'], file),
+      layout: _layout(node.nodes['layout'], file, base: c.layout) ?? c.layout,
       pad: _kit(node, file),
       prepare: switch (node.nodes['do']) {
         null => null,
@@ -785,7 +798,7 @@ class Library {
       items: items ?? const [],
       over: c.pageOver[n]?.$1,
       overLine: c.pageOver[n]?.$2 ?? 1,
-      layout: _layout(doc.nodes['layout'], file),
+      layout: c.pageLayout[n] ?? c.layout,
       pad: _kit(doc, file),
     );
   }
@@ -801,32 +814,41 @@ class Library {
     };
   }
 
-  /// `layout: {bars-per-line: 4}`; a bar count implies even bars.
-  BarLayout? _layout(YamlNode? node, String file) {
+  /// `layout: {bars-per-line: 4, staff: two-lines}`; a bar count implies even bars. Options not
+  /// given come from [base] (the file's layout, under an exercise's or a page's).
+  BarLayout? _layout(YamlNode? node, String file, {BarLayout? base}) {
     if (node == null) return null;
     if (node is! YamlMap) {
       throw LibraryIssue(file, _line(node), 'layout must be a map like "bars-per-line: 4"');
     }
-    const keys = {'even-bars', 'bars-per-line', 'proportional'};
+    const keys = {'even-bars', 'bars-per-line', 'proportional', 'staff'};
     for (final k in node.nodes.keys) {
       if (!keys.contains((k as YamlNode).value)) {
         throw LibraryIssue(file, _line(k), 'unknown layout option "${k.value}" (use ${keys.join(', ')})');
       }
     }
-    bool flag(String key) {
+    bool? flag(String key) {
       final v = node[key];
       if (v != null && v is! bool) throw LibraryIssue(file, _line(node.nodes[key]!), '$key must be true or false');
-      return v as bool? ?? false;
+      return v as bool?;
     }
 
     final perLine = node['bars-per-line'];
     if (perLine != null && (perLine is! int || perLine < 1 || perLine > 16)) {
       throw LibraryIssue(file, _line(node.nodes['bars-per-line']!), 'bars-per-line must be a number from 1 to 16');
     }
+    final staffNode = node.nodes['staff'];
+    final staff = switch (staffNode?.value) {
+      null => base?.staff,
+      'five-lines' => DrumStaff.fiveLines,
+      'two-lines' => DrumStaff.twoLines,
+      _ => throw LibraryIssue(file, _line(staffNode!), 'staff must be "five-lines" or "two-lines"'),
+    };
     return BarLayout(
-      even: flag('even-bars') || perLine != null,
-      perLine: perLine as int? ?? 0,
-      proportional: flag('proportional'),
+      even: flag('even-bars') ?? (perLine != null || (base?.even ?? false)),
+      perLine: perLine as int? ?? base?.perLine ?? 0,
+      proportional: flag('proportional') ?? base?.proportional ?? false,
+      staff: staff,
     );
   }
 

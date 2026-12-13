@@ -1,5 +1,6 @@
 import 'package:drumex/app_settings.dart';
 import 'package:drumex/library/library.dart';
+import 'package:drumex/library/pattern.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +21,18 @@ void main() {
     s.followExerciseLayout();
     expect(s.barLayout(hint).even, isTrue);
     expect(s.barLayout(hint).perLine, 4);
+  });
+
+  test('the drum staff follows the exercise until picked', () {
+    final s = AppSettings();
+    const two = BarLayout(staff: DrumStaff.twoLines);
+    expect(s.drumStaffFor(null), DrumStaff.fiveLines);
+    expect(s.drumStaffFor(two), DrumStaff.twoLines);
+    s.drumStaff = DrumStaff.fiveLines;
+    expect(s.drumStaffFor(two), DrumStaff.fiveLines);
+    expect(s.overridesBarLayout, isTrue);
+    s.followExerciseLayout();
+    expect(s.drumStaffFor(two), DrumStaff.twoLines);
   });
 
   test('straight beams turn off sloped beams', () {

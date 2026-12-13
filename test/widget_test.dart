@@ -227,7 +227,7 @@ void main() {
     await tester.pumpAndSettle();
     final score = _shownScore(tester);
     expect(score.staffLines, 2);
-    expect(score.kit[Drums.snare].staffPosition, 3);
+    expect(score.kit[Drums.snare].staffPosition, 2);
     expect(score.kit[Drums.bass].staffPosition, -3);
   });
 }

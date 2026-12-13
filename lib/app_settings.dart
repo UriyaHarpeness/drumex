@@ -23,7 +23,7 @@ class AppSettings extends ChangeNotifier {
   int? _barsPerLine;
   bool? _proportional;
   HandsView _hands = HandsView.auto;
-  DrumStaff _drumStaff = DrumStaff.fiveLines;
+  DrumStaff? _drumStaff;
   double _zoom = 1;
   SharedPreferences? _prefs;
 
@@ -52,7 +52,8 @@ class AppSettings extends ChangeNotifier {
   int get syncOffsetMs => _syncOffsetMs;
 
   /// Whether any bar layout option overrides the exercises' suggestions.
-  bool get overridesBarLayout => _evenBars != null || _barsPerLine != null || _proportional != null;
+  bool get overridesBarLayout =>
+      _evenBars != null || _barsPerLine != null || _proportional != null || _drumStaff != null;
 
   /// The bar layout in effect for an exercise suggesting [hint].
   BarLayout barLayout(BarLayout? hint) => BarLayout(
@@ -73,14 +74,18 @@ class AppSettings extends ChangeNotifier {
   HandsView get hands => _hands;
   set hands(HandsView v) => _update(() => _hands = v);
 
-  /// Drum set parts on five lines, or on two (hands and feet).
-  DrumStaff get drumStaff => _drumStaff;
+  /// Drum set parts on five lines, or on two (hands and feet): as picked, else as the exercise
+  /// suggests ([hint]).
+  DrumStaff drumStaffFor(BarLayout? hint) => _drumStaff ?? hint?.staff ?? DrumStaff.fiveLines;
   set drumStaff(DrumStaff v) => _update(() => _drumStaff = v);
 
   set evenBars(bool v) => _update(() => _evenBars = v);
   set barsPerLine(int v) => _update(() => _barsPerLine = v);
   set proportional(bool v) => _update(() => _proportional = v);
-  void followExerciseLayout() => _update(() => _evenBars = _barsPerLine = _proportional = null);
+  void followExerciseLayout() => _update(() {
+    _evenBars = _barsPerLine = _proportional = null;
+    _drumStaff = null;
+  });
 
   set themeMode(ThemeMode v) => _update(() => _themeMode = v);
   set counts(bool v) => _update(() => _counts = v);
@@ -123,7 +128,7 @@ class AppSettings extends ChangeNotifier {
       _cursor = pick(CursorMode.values, 'cursor', _cursor);
       _layout = pick(NotationLayoutMode.values, 'layout', _layout);
       _hands = pick(HandsView.values, 'hands', _hands);
-      _drumStaff = pick(DrumStaff.values, 'drumStaff', _drumStaff);
+      _drumStaff = DrumStaff.values.asNameMap()[p.getString('drumStaff')];
       _counts = p.getBool('counts') ?? _counts;
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
@@ -150,7 +155,6 @@ class AppSettings extends ChangeNotifier {
     p.setString('cursor', _cursor.name);
     p.setString('layout', _layout.name);
     p.setString('hands', _hands.name);
-    p.setString('drumStaff', _drumStaff.name);
     p.setBool('counts', _counts);
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);
@@ -163,6 +167,7 @@ class AppSettings extends ChangeNotifier {
     put('evenBars', _evenBars, p.setBool);
     put('barsPerLine', _barsPerLine, p.setInt);
     put('proportional', _proportional, p.setBool);
+    put('drumStaff', _drumStaff?.name, p.setString);
   }
 }
 

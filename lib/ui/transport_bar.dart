@@ -12,9 +12,6 @@ class TransportBar extends StatelessWidget {
   final VoidCallback onPlayPause;
   final VoidCallback onOpenPractice;
 
-  /// One tap of tap tempo.
-  final VoidCallback? onTapTempo;
-
   const TransportBar({
     super.key,
     required this.player,
@@ -22,7 +19,6 @@ class TransportBar extends StatelessWidget {
     required this.tempo,
     required this.onPlayPause,
     required this.onOpenPractice,
-    this.onTapTempo,
   });
 
   String _status() {
@@ -76,12 +72,6 @@ class TransportBar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onTapTempo != null)
-                IconButton(
-                  tooltip: 'Tap tempo (T): tap along a few times',
-                  icon: const Icon(Icons.touch_app_outlined),
-                  onPressed: onTapTempo,
-                ),
               IconButton(
                 tooltip: s.playNotes ? 'Drum sounds on (D)' : 'Drum sounds off (D)',
                 isSelected: s.playNotes,

@@ -86,10 +86,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     _sounds.spokenCountIn = settings.spokenCountIn;
     _player.settings = _player.settings.copyWith(playNotes: settings.playNotes);
     _followReload();
-    if (settings.hands == _builtHands && settings.drumStaff == _builtStaff) return;
+    if (settings.hands == _builtHands && settings.drumStaffFor(_exercise.layout) == _builtStaff) return;
     final first = _builtHands == null;
     _builtHands = settings.hands;
-    _builtStaff = settings.drumStaff;
+    _builtStaff = settings.drumStaffFor(_exercise.layout);
     _rebuild();
     final tempo = widget.tempo;
     final base = _score.tempo?.bpm;
@@ -553,7 +553,6 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
             tempo: _tempo,
             onPlayPause: _togglePlay,
             onOpenPractice: _openPractice,
-            onTapTempo: _tap,
           ),
         ],
       ),

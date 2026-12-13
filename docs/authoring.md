@@ -135,10 +135,14 @@ line up from line to line:
       bars-per-line: 4     # implies even bars; drops to 2 or 1 on every line when too narrow
       even-bars: true      # same widths, as many bars per line as fit
       proportional: true   # space notes by time alone
+      staff: two-lines     # drum set on two lines, hands and feet (default five-lines)
 ```
 
-The Display menu can override these ("Even bar widths", "Bars per line", "Space notes by time"),
-and "Use the exercise's bar layout" goes back to the suggestion.
+The Display menu can override these ("Even bar widths", "Bars per line", "Space notes by time",
+"Five-line staff" or "Two lines"), and "Use the exercise's layout" goes back to the suggestion.
+
+A `layout` at the top of a file applies to every exercise in it (or every page of a source); an
+exercise or a page can set its own `layout`, changing only the options it names.
 
 ## Pages of short exercises
 
@@ -212,6 +216,11 @@ tempo: 70                       # tempo, level, tags, layout, kit and variations
 layout:
   bars-per-line: 4
 pages:
+  36:
+    layout: {staff: two-lines}  # per page, over the source's layout
+    tab: |
+      hh | x.x.x.x.x.x.x.x. |
+      bd | x.......x....... |
   37: |
     sn | x.....x.x..x.... | ..x...x..x..x... |
   38:

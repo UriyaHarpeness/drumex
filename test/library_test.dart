@@ -463,6 +463,27 @@ homework:
       expect((l.even, l.perLine, l.proportional), (true, 0, true));
     });
 
+    test('staff, and inheriting the file\'s layout', () {
+      expect(one('      staff: two-lines\n').layout!.staff, DrumStaff.twoLines);
+      final lib = Library.parse({
+        'b.yaml':
+            'source: B\nlayout:\n  bars-per-line: 4\n  staff: two-lines\npages:\n  1: "sn | x... |"\n'
+            '  2:\n    layout: {staff: five-lines}\n    tab: "sn | x... |"\n',
+        'x.yaml':
+            'collection: X\nlayout: {proportional: true}\nexercises:\n'
+            '  - {id: a, title: A, tab: "sn | x... |"}\n'
+            '  - {id: b, title: B, tab: "sn | x... |", layout: {bars-per-line: 2}}\n',
+      });
+      expect(lib.issues, isEmpty);
+      BarLayout? of(String c, String e) =>
+          lib.collections.firstWhere((x) => x.id == c).exercises.firstWhere((x) => x.id == e).layout;
+      final pages = lib.collections.firstWhere((x) => x.id == 'b').exercises.map((e) => e.layout).toList();
+      expect((pages[0]!.perLine, pages[0]!.staff), (4, DrumStaff.twoLines));
+      expect((pages[1]!.perLine, pages[1]!.staff), (4, DrumStaff.fiveLines));
+      expect(of('x', 'a')!.proportional, isTrue);
+      expect((of('x', 'b')!.proportional, of('x', 'b')!.perLine), (true, 2));
+    });
+
     test('bad options are reported', () {
       final lib = Library.parse({
         'x.yaml':

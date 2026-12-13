@@ -3,6 +3,7 @@ author: Joel Rothman
 tags: [reading]
 layout:
   bars-per-line: 4
+  staff: two-lines
 
 pages:
   1:
