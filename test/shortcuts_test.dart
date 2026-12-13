@@ -8,6 +8,7 @@ import 'package:drumex/ui/exercise_page.dart';
 import 'package:drumex/ui/help_page.dart';
 import 'package:drumex/ui/shortcuts.dart';
 import 'package:drumex/ui/transport_bar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,8 +124,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hi-Hat'), findsOneWidget);
     expect(find.byType(InstrumentPreview), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Kinds of notes'), 300, scrollable: _helpList);
-    expect(find.text('plain sn'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('plain sn'), 300, scrollable: _helpList);
+    expect(find.text('Kinds of notes'), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.escape);
     expect(find.byType(HelpPage), findsNothing);
 
@@ -144,5 +145,59 @@ void main() {
     expect(find.byType(HelpPage), findsNothing);
     await _key(tester, LogicalKeyboardKey.escape);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('Cmd/Ctrl F opens the search again after closing it twice', (tester) async {
+    await _pumpApp(tester);
+    final meta = defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
+    final modifier = meta ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+    Future<void> cmdF() async {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (open, close) in [('click', 'click'), ('click', 'click'), ('key', 'click'), ('key', 'click')]) {
+      if (open == 'click') {
+        await tester.tap(find.byIcon(Icons.search));
+        await tester.pumpAndSettle();
+      } else {
+        await cmdF();
+      }
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'groove');
+      await tester.pumpAndSettle();
+      if (close == 'click') {
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(TextField), findsNothing);
+    }
+    for (var round = 0; round < 3; round++) {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget, reason: 'round $round');
+      await _key(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(TextField), findsNothing);
+    }
+  });
+
+  testWidgets('shortcuts keep working when focus falls back to the page or the app', (tester) async {
+    await _pumpApp(tester);
+    for (final disposition in [UnfocusDisposition.scope, UnfocusDisposition.previouslyFocusedChild]) {
+      for (var k = 0; k < 3; k++) {
+        tester.binding.focusManager.primaryFocus?.unfocus(disposition: disposition);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '/');
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(TextField), findsNothing);
+    }
   });
 }

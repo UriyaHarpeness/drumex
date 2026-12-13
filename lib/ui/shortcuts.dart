@@ -159,12 +159,49 @@ class GoBackOnEscape extends StatelessWidget {
 /// Runs [bindings] for key presses inside [child]. The callback gets the index of the activator
 /// that matched (which digit, for instance); a null callback leaves the keys alone. Shortcuts
 /// that type a character are ignored while a text field has focus.
-class ShortcutKeys extends StatelessWidget {
+///
+/// With [autofocus] (a page's own shortcuts) it also takes the focus back whenever the focus
+/// falls to a scope above it while its page is on top, as it does when a focused text field
+/// goes away; key presses would otherwise never reach it.
+class ShortcutKeys extends StatefulWidget {
   final Map<AppShortcut, void Function(int index)?> bindings;
   final bool autofocus;
   final Widget child;
 
   const ShortcutKeys({super.key, required this.bindings, this.autofocus = false, required this.child});
+
+  @override
+  State<ShortcutKeys> createState() => _ShortcutKeysState();
+}
+
+class _ShortcutKeysState extends State<ShortcutKeys> {
+  final _node = FocusNode(debugLabel: 'ShortcutKeys', skipTraversal: true);
+  ModalRoute<Object?>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_focusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_focusChanged);
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _focusChanged() {
+    if (!widget.autofocus || !mounted || !(_route?.isCurrent ?? true)) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary is FocusScopeNode && _node.ancestors.contains(primary)) _node.requestFocus();
+  }
 
   static bool get _typing {
     final context = FocusManager.instance.primaryFocus?.context;
@@ -175,7 +212,7 @@ class ShortcutKeys extends StatelessWidget {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final typing = _typing;
-    for (final MapEntry(key: shortcut, value: run) in bindings.entries) {
+    for (final MapEntry(key: shortcut, value: run) in widget.bindings.entries) {
       if (run == null || (typing && !shortcut.whileTyping)) continue;
       for (var i = 0; i < shortcut.activators.length; i++) {
         if (shortcut.activators[i].accepts(event, HardwareKeyboard.instance)) {
@@ -189,5 +226,5 @@ class ShortcutKeys extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Focus(autofocus: autofocus, skipTraversal: true, onKeyEvent: _onKey, child: child);
+      Focus(focusNode: _node, autofocus: widget.autofocus, onKeyEvent: _onKey, child: widget.child);
 }
