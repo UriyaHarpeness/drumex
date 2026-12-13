@@ -107,6 +107,7 @@ class _DrumexAppState extends State<DrumexApp> {
           label: 'Help',
           menus: [
             PlatformMenuItem(label: 'DrumEx Help', onSelected: () => _help(HelpTab.guide)),
+            PlatformMenuItem(label: 'Writing Changes', onSelected: () => _help(HelpTab.changes)),
             PlatformMenuItem(label: 'Keyboard Shortcuts', onSelected: () => _help(HelpTab.shortcuts)),
           ],
         ),

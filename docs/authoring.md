@@ -202,6 +202,8 @@ The `st` row puts sticking (`R`, `L`, `B`) under the notes in the same slots.
 `cb` cowbell, `wb` woodblock, `tb` tambourine, `cl` clap, `bd2` second bass drum, `rh` and `lh`
 the right and left hand on a pad (also `R` / `L`, `right` / `left`). Longer names work too
 (`kick`, `floor tom`, `hi-hat foot`). See `lib/library/instruments.dart`.
+In the app, Help → Writing changes lists every instrument with all its names and where it is
+written on five and on two lines, as well as kinds of notes, positions and every change.
 
 ## Sources: books, pages and shared variations
 
@@ -377,6 +379,22 @@ note value: 16ths in `5/16`, 8ths in `3/8`, 16ths in `dotted 8th`. Groups run ac
 last group is cut off at the end of the pattern, keeping only the notes that fit. To make the groups
 line up, repeat the pattern first: two bars of 4/4 hold 32 16ths, so `repeat 5` before the `add`
 gives 160, exactly 32 groups of five.
+
+**Kinds of notes**: before an instrument, a kind picks only some of its notes: `plain` (no accent,
+ghost or technique), `accented`, `unaccented`, `ghost`, `flam`, `drag`, `ruff`, `buzz`, `open`,
+`closed`, `half-open`, `rimshot`, `cross-stick`, `choked`. They combine (`accented flam sn`), and
+without an instrument pick those notes anywhere (`remove ghost notes`). They work wherever notes
+are picked: `double plain sn by 1/32`, `add cr on every accented sn`, `add hf with ghost sn`,
+`replace accented sn with t1`. Over a reading page,
+
+```
+accent on sn
+add sn on every 16th
+sticking rl
+double plain sn by 1/32
+```
+
+accents the written notes, fills the other 16ths, and doubles only the added ones.
 
 **Where**: `on <positions>`, `except <positions>`, `in bar 2`, `in bars 1-2`, `in last bar`,
 `in odd bars`, `in every 4th bar`, `in every other bar`, `in every 2 bars`, `with <inst>` (only where

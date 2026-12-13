@@ -113,6 +113,8 @@ List<(String, _Kind?)> _classify(String line) {
         _beatLabel.hasMatch(word) ||
         _ordinal.hasMatch(word)) {
       kind = _Kind.position;
+    } else if (noteKindWords.contains(word) && i > 0) {
+      kind = _Kind.instrument;
     } else if (_dynamics.contains(word) || _value.hasMatch(token)) {
       kind = _Kind.value;
     } else if (_words.contains(word)) {

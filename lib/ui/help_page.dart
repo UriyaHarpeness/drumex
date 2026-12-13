@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'changes_reference.dart';
 import 'shortcuts.dart';
 
-enum HelpTab { guide, shortcuts, about }
+enum HelpTab { guide, changes, shortcuts, about }
 
 Route<void> helpRoute([HelpTab tab = HelpTab.guide]) => MaterialPageRoute<void>(
   builder: (_) => HelpPage(initialTab: tab),
@@ -50,24 +51,27 @@ class HelpPage extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Help'),
           bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.center,
             tabs: [
               Tab(text: 'Guide'),
+              Tab(text: 'Writing changes'),
               Tab(text: 'Keyboard shortcuts'),
               Tab(text: 'About'),
             ],
           ),
         ),
-        body: const TabBarView(children: [_Guide(), _ShortcutList(), _About()]),
+        body: const TabBarView(children: [_Guide(), ChangesReference(), _ShortcutList(), _About()]),
       ),
     ),
   );
 }
 
 /// Content at a readable width, centered.
-class _Column extends StatelessWidget {
+class HelpColumn extends StatelessWidget {
   final List<Widget> children;
 
-  const _Column({required this.children});
+  const HelpColumn({super.key, required this.children});
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -115,8 +119,9 @@ const _guide = [
     'Variations',
     [
       'Variations change an exercise: another time signature, half time, accents, different sticking and '
-          'more. They stack in the order you pick them; the number on each one shows its place. "Custom" '
-          'lets you write your own steps.',
+          'more. They stack in the order you pick them; the number on each one shows its place. "Write your '
+          'own" lets you write your own steps; "Writing changes" above lists every instrument, kind of note, '
+          'position and change.',
     ],
   ),
   (
@@ -156,7 +161,7 @@ class _Guide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _Column(
+    return HelpColumn(
       children: [
         for (final (icon, title, paragraphs) in _guide)
           Padding(
@@ -193,7 +198,7 @@ class _ShortcutList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _Column(
+    return HelpColumn(
       children: [
         for (final group in Shortcut.groups) ...[
           Padding(
@@ -258,7 +263,7 @@ class _About extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _Column(
+    return HelpColumn(
       children: [
         const SizedBox(height: 16),
         Center(

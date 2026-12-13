@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drum_notation/drum_notation.dart' show InstrumentPreview;
 import 'package:drumex/library/library.dart';
 import 'package:drumex/library/library_source.dart';
 import 'package:drumex/main.dart';
@@ -15,6 +16,9 @@ final _lib = Library.parse({
   for (final f in Directory('assets/library').listSync().whereType<File>())
     if (f.path.endsWith('.yaml')) f.uri.pathSegments.last: f.readAsStringSync(),
 });
+
+/// The list of the help tab on screen.
+final _helpList = find.descendant(of: find.byType(HelpColumn).hitTestable(), matching: find.byType(Scrollable)).first;
 
 Future<void> _pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1000, 1100);
@@ -111,10 +115,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HelpPage), findsOneWidget);
     for (final group in Shortcut.groups) {
-      await tester.scrollUntilVisible(find.text(group.title), 100, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(find.text(group.title), 100, scrollable: _helpList);
     }
     await _key(tester, LogicalKeyboardKey.f1);
     expect(find.text('Find something to practice'), findsOneWidget);
+    await tester.tap(find.text('Writing changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi-Hat'), findsOneWidget);
+    expect(find.byType(InstrumentPreview), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Kinds of notes'), 300, scrollable: _helpList);
+    expect(find.text('plain sn'), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.escape);
     expect(find.byType(HelpPage), findsNothing);
 

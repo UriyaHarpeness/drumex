@@ -756,4 +756,46 @@ pages:
       expect(lib.issues.single.message, contains('from 1 to 3'));
     });
   });
+
+  group('kinds of notes', () {
+    List<Hit> sn(Pattern p) =>
+        p.hits.where((h) => h.instrument == Drums.snare).toList()..sort((a, b) => a.time.compareTo(b.time));
+
+    test('doubling only the plain notes keeps the accents single', () {
+      final p = applyVariation(
+        parseTab('sn | x.......x....... |'),
+        'accent on sd\nadd sn every sixteenth\nsticking rl\ndouble plain sn by 1/32',
+      );
+      final times = {for (final h in sn(p)) h.time};
+      expect(times.length, 16 + 14);
+      expect(times.contains(Fraction(1, 32)), isFalse);
+      expect(times.contains(Fraction(3, 32)), isTrue);
+      expect(sn(p).where((h) => h.articulations.contains(Articulation.accent)).length, 2);
+    });
+
+    test('kinds pick notes in positions, with, remove and replace', () {
+      final tab = parseTab('hh | xxxxxxxx |\nsn | ..X.g.X. |\nbd | x.....x. |');
+      List<Fraction> at(Pattern p, String inst) => [
+        for (final h in p.hits)
+          if (h.instrument == inst) h.time,
+      ]..sort();
+      expect(at(applyVariation(tab, 'remove ghost notes'), Drums.snare), [Fraction(1, 4), Fraction(3, 4)]);
+      expect(at(applyVariation(tab, 'remove unaccented sn'), Drums.snare), [Fraction(1, 4), Fraction(3, 4)]);
+      expect(at(applyVariation(tab, 'add cr on every accented sn'), Drums.crash), [Fraction(1, 4), Fraction(3, 4)]);
+      expect(at(applyVariation(tab, 'add cr with ghost sn'), Drums.crash), [Fraction(1, 2)]);
+      expect(at(applyVariation(tab, 'replace accented sn with t1'), Drums.highTom), [Fraction(1, 4), Fraction(3, 4)]);
+      final opened = applyVariation(tab, 'open hh on 4&\nremove open hh');
+      expect(at(opened, Drums.hihat).length, 7);
+    });
+
+    test('a kind word alone is still an instrument or a verb', () {
+      final tab = parseTab('rb | x.x.x.x. |');
+      expect(applyVariation(tab, 'remove bell on 1').hits.length, 3);
+      expect(
+        applyVariation(parseTab('sn | x.x.x.x. |'), 'ghost sn on 2').hits.where((h) => h.modifiers.isNotEmpty),
+        hasLength(1),
+      );
+      expect(() => Variation.parse('double plain'), throwsA(isA<SourceError>()));
+    });
+  });
 }

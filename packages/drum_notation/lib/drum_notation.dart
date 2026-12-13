@@ -18,4 +18,5 @@ export 'src/model/score.dart';
 export 'src/model/time_signature.dart';
 export 'src/widget/controller.dart';
 export 'src/widget/drum_notation_view.dart';
+export 'src/widget/instrument_preview.dart';
 export 'src/widget/practice_player.dart';

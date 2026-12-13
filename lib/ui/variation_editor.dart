@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../library/instruments.dart';
 import '../library/variation.dart';
+import 'help_page.dart';
 import 'variation_highlight.dart';
 
 /// Edits variation text with live checking and a reference of every change. Pops with the
@@ -119,6 +120,14 @@ class _VariationEditorState extends State<VariationEditor> {
                     Text(
                       'Instruments: ${[for (final names in instrumentAliases.values) names.take(2).join(' / ')].join(', ')}',
                       style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: const Text('Full reference: instruments, kinds of notes, positions'),
+                        onPressed: () => showHelp(Navigator.of(context), HelpTab.changes),
+                      ),
                     ),
                   ],
                 ),

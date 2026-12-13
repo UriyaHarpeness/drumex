@@ -105,6 +105,13 @@ const variationReference = <VariationHelp>[
         'the notes that fit; add "repeat 5" first to make the groups line up.',
   ),
   (syntax: 'remove [inst] [where]', example: 'remove bd on 3', meaning: 'Take notes out.'),
+  (
+    syntax: '<change> [kind] <inst>',
+    example: 'double plain sn by 1/32',
+    meaning:
+        'Pick notes by what they are: plain, accented, unaccented, ghost, flam, buzz, open, rimshot… '
+        '"accent on sn", then "add sn every 16th", then "double plain sn by 1/32" doubles only the added notes.',
+  ),
   (syntax: 'keep only <insts>', example: 'keep only hh, sn', meaning: 'Remove every other instrument.'),
   (
     syntax: 'accent | ghost | unaccent [inst] [where]',
@@ -179,7 +186,58 @@ const positionsHelp =
     'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, 1, 3 and 4 of every 5/16, '
     'every 5/16 at 1/16 and 3/16, everywhere. '
     'Where: on <positions>, except <positions>, in bar 2, in bars 1-2, in last bar, in odd bars, '
-    'in every 4th bar, with <inst>, without <inst>.';
+    'in every 4th bar, with <inst>, without <inst>. '
+    'Kinds of notes before an instrument: plain, accented, unaccented, ghost, flam, buzz, open, rimshot...';
+
+/// One row of the reference tables in the help: an example and what it means.
+typedef ReferenceRow = ({String example, String meaning});
+
+/// Words that pick notes by what they are, written before an instrument or "notes".
+const noteKindReference = <ReferenceRow>[
+  (example: 'plain sn', meaning: 'Snare notes with no accent, ghost or technique.'),
+  (example: 'accented sn', meaning: 'Accented snare notes.'),
+  (example: 'unaccented sn', meaning: 'Snare notes without an accent (ghost notes included).'),
+  (example: 'ghost sn', meaning: 'Ghost notes (also "ghosted").'),
+  (example: 'flam sn', meaning: 'Flams; "drag" and "ruff" likewise (also "flammed", "dragged").'),
+  (example: 'buzz sn', meaning: 'Buzz rolls (also "buzzed").'),
+  (example: 'open hh', meaning: 'Open hi-hat notes; "closed" and "half-open" likewise.'),
+  (example: 'rimshot sn', meaning: 'Rimshots; "cross-stick" likewise.'),
+  (example: 'choked cr', meaning: 'Choked cymbal notes.'),
+  (example: 'accented flam sn', meaning: 'Kinds combine: accented flams.'),
+  (example: 'ghost notes', meaning: 'Without an instrument: those notes on any instrument.'),
+];
+
+/// Where a change applies in each bar, or across the pattern.
+const positionReference = <ReferenceRow>[
+  (example: '1, 2 and 4', meaning: 'Beats.'),
+  (example: '1&, 3e, 4a, 2trip', meaning: 'A subdivision of one beat; also "the and of 2", "the e of 3".'),
+  (example: '&, e, a, trip, let', meaning: 'That subdivision of every beat ("ands" and "offbeats" too).'),
+  (example: 'beats, backbeats', meaning: 'Every beat; beats 2 and 4.'),
+  (example: 'every 8th, 16ths, every triplet', meaning: 'Every slot of a grid; "every dotted 8th" too.'),
+  (example: 'every other 8th, every 3rd 32nd', meaning: 'Every nth slot, counted across barlines.'),
+  (example: 'every 3rd note', meaning: 'Every nth note that is there.'),
+  (example: 'every sn, every other bd', meaning: 'Where an instrument plays (all, or every nth of its notes).'),
+  (example: 'every accented sn', meaning: 'Where it plays notes of a kind (see note kinds).'),
+  (example: '1/16 after every bd, an 8th before 3', meaning: 'Any position moved later or earlier.'),
+  (
+    example: '1, 3 and 4 of every 5/16',
+    meaning: 'Slots inside groups of odd length, across barlines; same as "every 5/16 at 1/16, 3/16 and 4/16".',
+  ),
+  (example: 'everywhere', meaning: 'Every note.'),
+];
+
+/// Clauses after the instrument that narrow a change.
+const whereReference = <ReferenceRow>[
+  (example: 'on 2 and 4', meaning: 'Only at these positions.'),
+  (example: 'except on 1', meaning: 'Everywhere but these positions.'),
+  (example: 'in bar 2, in bars 1-2', meaning: 'Only in these bars.'),
+  (example: 'in last bar, in odd bars, in every 4th bar', meaning: 'Bars by their place.'),
+  (example: 'with bd, with accented sn', meaning: 'Only where that instrument (or kind of note) also plays.'),
+  (example: 'without hh', meaning: 'Only where it does not.'),
+];
+
+/// Every word that names a kind of note, for highlighting.
+final Set<String> noteKindWords = _kinds.keys.toSet();
 
 const _verbs = [
   'time',
@@ -259,12 +317,52 @@ sealed class _Pos {
   (int, int)? span;
 }
 
-/// Where [instruments] play; every [n]th of those notes.
+/// Where [instruments] (any, when null) play notes of [kind]; every [n]th of those notes.
 class _InstPos extends _Pos {
-  final Set<String> instruments;
+  final Set<String>? instruments;
   final int n;
-  _InstPos(this.instruments, [this.n = 1]);
+  final _Kind? kind;
+  _InstPos(this.instruments, [this.n = 1, this.kind]);
+
+  bool test(Hit h) => (instruments?.contains(h.instrument) ?? true) && (kind?.test(h) ?? true);
 }
+
+/// A kind of note, like "plain", "accented" or "flam": narrows the notes an instrument picks.
+class _Kind {
+  final bool Function(Hit) test;
+  const _Kind(this.test);
+
+  _Kind and(_Kind other) => _Kind((h) => test(h) && other.test(h));
+}
+
+bool _isPlain(Hit h) => h.modifiers.isEmpty && h.articulations.isEmpty && h.grace == null && !h.buzz;
+bool _accented(Hit h) => h.articulations.contains(Articulation.accent);
+_Kind _mod(NoteModifier m) => _Kind((h) => h.modifiers.contains(m));
+_Kind _grace(Grace g) => _Kind((h) => h.grace == g);
+
+/// Words that pick notes by what they are, before an instrument or "notes".
+final Map<String, _Kind> _kinds = {
+  'plain': const _Kind(_isPlain),
+  'normal': const _Kind(_isPlain),
+  'accented': const _Kind(_accented),
+  'unaccented': _Kind((h) => !_accented(h)),
+  'ghost': _mod(NoteModifier.ghost),
+  'ghosted': _mod(NoteModifier.ghost),
+  'flam': _grace(Grace.flam),
+  'flammed': _grace(Grace.flam),
+  'drag': _grace(Grace.drag),
+  'dragged': _grace(Grace.drag),
+  'ruff': _grace(Grace.ruff),
+  'buzz': _Kind((h) => h.buzz),
+  'buzzed': _Kind((h) => h.buzz),
+  'open': _mod(NoteModifier.open),
+  'opened': _mod(NoteModifier.open),
+  'closed': _mod(NoteModifier.closed),
+  'half-open': _mod(NoteModifier.halfOpen),
+  'rimshot': _mod(NoteModifier.rimshot),
+  'cross-stick': _mod(NoteModifier.crossStick),
+  'choked': _mod(NoteModifier.choke),
+};
 
 /// [inner] moved by [offset] (negative is earlier), wrapping around the pattern.
 class _Offset extends _Pos {
@@ -317,11 +415,16 @@ class _Bars {
 
 class _Selection {
   Set<String>? instruments;
+
+  /// Only notes of this kind ("plain sn", "accented notes").
+  _Kind? kind;
   final List<_Pos> on = [];
   final List<_Pos> except = [];
   _Bars? bars;
   String? withInst;
   String? withoutInst;
+  _Kind? withKind;
+  _Kind? withoutKind;
 
   bool get hasWhere => on.isNotEmpty || except.isNotEmpty || bars != null || withInst != null || withoutInst != null;
 }
@@ -331,7 +434,13 @@ class _Resolver {
   final Pattern p;
   final _Selection s;
   final Map<_EveryNth, Set<Fraction>> _nth = {};
-  late final Set<(String, Fraction)> _present = {for (final h in p.hits) (h.instrument, h.time)};
+  late final Set<Fraction> _withTimes = _timesOf(s.withInst, s.withKind);
+  late final Set<Fraction> _withoutTimes = _timesOf(s.withoutInst, s.withoutKind);
+
+  Set<Fraction> _timesOf(String? instrument, _Kind? kind) => {
+    for (final h in p.hits)
+      if (h.instrument == instrument && (kind?.test(h) ?? true)) h.time,
+  };
 
   _Resolver(this.p, this.s);
 
@@ -339,13 +448,15 @@ class _Resolver {
 
   bool _context(Fraction t) =>
       _barOk(t) &&
-      (s.withInst == null || _present.contains((s.withInst!, t))) &&
-      (s.withoutInst == null || !_present.contains((s.withoutInst!, t)));
+      (s.withInst == null || _withTimes.contains(t)) &&
+      (s.withoutInst == null || !_withoutTimes.contains(t));
+
+  bool _picks(Hit h) => (s.instruments?.contains(h.instrument) ?? true) && (s.kind?.test(h) ?? true);
 
   Set<Fraction> _nthNotes(_EveryNth pos) => _nth.putIfAbsent(pos, () {
     final times = <Fraction>{
       for (final h in p.hits)
-        if ((s.instruments == null || s.instruments!.contains(h.instrument)) && _context(h.time)) h.time,
+        if (_picks(h) && _context(h.time)) h.time,
     }.toList()..sort();
     return {for (var i = 0; i < times.length; i += pos.n) times[i]};
   });
@@ -355,7 +466,7 @@ class _Resolver {
   Set<Fraction> _instTimes(_InstPos pos) => _inst.putIfAbsent(pos, () {
     final times = <Fraction>{
       for (final h in p.hits)
-        if (pos.instruments.contains(h.instrument)) h.time,
+        if (pos.test(h)) h.time,
     }.toList()..sort();
     return {for (var i = 0; i < times.length; i += pos.n) times[i]};
   });
@@ -397,7 +508,7 @@ class _Resolver {
   bool where(Fraction t) =>
       _context(t) && (s.on.isEmpty || s.on.any((o) => _matches(o, t))) && !s.except.any((o) => _matches(o, t));
 
-  bool hit(Hit h) => (s.instruments == null || s.instruments!.contains(h.instrument)) && where(h.time);
+  bool hit(Hit h) => _picks(h) && where(h.time);
 
   /// Candidate times for adding notes: the "on" positions, or where the "with" instrument plays.
   List<Fraction> points({Fraction? grid}) {
@@ -413,10 +524,7 @@ class _Resolver {
       addGrid(grid);
     } else if (s.on.isEmpty) {
       if (s.withInst == null) throw _ApplyError('say where: "on 1 and 3", "on every 8th" or "with bd"');
-      out.addAll([
-        for (final h in p.hits)
-          if (h.instrument == s.withInst) h.time,
-      ]);
+      out.addAll(_withTimes);
     } else {
       for (final pos in s.on) {
         out.addAll(_pointsOf(pos, starts));
@@ -576,6 +684,30 @@ class _Parser {
     final hint = suggest(peek!, instrumentNames);
     fail('unknown instrument "$peek"${hint == null ? '' : ' (did you mean "$hint"?)'}');
   }
+
+  /// Note kinds before an instrument or "notes": "plain sn", "accented flam sn", "ghost notes".
+  /// Consumes nothing unless one of those follows (so "bell" alone stays the ride bell).
+  _Kind? kind() {
+    final save = i;
+    _Kind? out;
+    while (!done && _kinds.containsKey(peek)) {
+      final k = _kinds[t[i++]]!;
+      out = out == null ? k : out.and(k);
+    }
+    if (out == null) return null;
+    if (!done && (_noteWords.contains(peek) || instrumentFor(peek!) != null || _instrumentAhead())) return out;
+    i = save;
+    return null;
+  }
+
+  bool _instrumentAhead() {
+    final save = i;
+    final found = instrument() != null;
+    i = save;
+    return found;
+  }
+
+  static const _noteWords = {'note', 'notes', 'hit', 'hits', 'stroke', 'strokes'};
 
   Set<String>? instruments() {
     final out = <String>{};
@@ -773,10 +905,11 @@ class _Parser {
       if (count != null && count > 0 && i + 1 < t.length) i++;
       var n = count ?? ordinal() ?? 1;
       if (accept('note') || accept('notes') || accept('hit') || accept('hits')) return _EveryNth(n, null);
+      final kind = this.kind();
       final instruments = this.instruments();
-      if (instruments != null) {
+      if (instruments != null || kind != null) {
         _notesWord();
-        return _InstPos(instruments, n);
+        return _InstPos(instruments, n, kind);
       }
       if (accept('beat') || accept('beats')) {
         return n == 1
@@ -808,10 +941,11 @@ class _Parser {
     }
     final g = grid();
     if (g != null) return _EveryNth(1, g);
+    final kind = this.kind();
     final inst = instrument();
-    if (inst != null) {
+    if (inst != null || kind != null) {
       _notesWord();
-      return _InstPos({inst});
+      return _InstPos(inst == null ? null : {inst}, 1, kind);
     }
     return null;
   }
@@ -922,7 +1056,11 @@ class _Parser {
   /// Instruments (optional) then where-clauses.
   _Selection selection({bool instruments = true}) {
     final s = _Selection();
-    if (instruments) s.instruments = this.instruments();
+    if (instruments) {
+      s.kind = kind();
+      s.instruments = this.instruments();
+      if (s.instruments == null) _notesWord();
+    }
     while (!done) {
       if (accept('on') || accept('at')) {
         s.on.addAll(positions());
@@ -932,9 +1070,11 @@ class _Parser {
       } else if (accept('in')) {
         s.bars = bars();
       } else if (accept('with')) {
-        s.withInst = requireInstrument('with <instrument>');
+        s.withKind = kind();
+        s.withInst = requireInstrument('with [kind] <instrument>');
       } else if (accept('without')) {
-        s.withoutInst = requireInstrument('without <instrument>');
+        s.withoutKind = kind();
+        s.withoutInst = requireInstrument('without [kind] <instrument>');
       } else {
         final pos = position();
         if (pos == null) break;
@@ -996,7 +1136,7 @@ class _Parser {
         const usage = 'remove [inst] [on <positions>] [in <bars>]';
         final s = selection();
         end(usage);
-        if (s.instruments == null && !s.hasWhere) fail('say what to remove — usage: $usage');
+        if (s.instruments == null && s.kind == null && !s.hasWhere) fail('say what to remove — usage: $usage');
         return op((p, c) {
           final r = _Resolver(p, s);
           return p.copyWith(
@@ -1131,11 +1271,14 @@ class _Parser {
   }
 
   _Op _replace() {
-    const usage = 'replace <inst> with <inst> [on <positions>]';
+    const usage = 'replace [kind] <inst> with <inst> [on <positions>]';
+    final kind = this.kind();
     final from = instruments() ?? fail('missing instrument — usage: $usage');
     if (!accept('with') && !accept('by') && !accept('to')) fail('usage: $usage');
     final to = requireInstrument(usage);
-    final s = selection(instruments: false)..instruments = from;
+    final s = selection(instruments: false)
+      ..instruments = from
+      ..kind = kind;
     end(usage);
     return op((p, c) {
       final r = _Resolver(p, s);
@@ -1211,8 +1354,14 @@ class _Parser {
         s.on.addAll(more.on);
         s.except.addAll(more.except);
         s.bars ??= more.bars;
-        s.withInst ??= more.withInst;
-        s.withoutInst ??= more.withoutInst;
+        if (more.withInst != null) {
+          s.withInst = more.withInst;
+          s.withKind = more.withKind;
+        }
+        if (more.withoutInst != null) {
+          s.withoutInst = more.withoutInst;
+          s.withoutKind = more.withoutKind;
+        }
       }
     }
     end(usage);
@@ -1314,7 +1463,7 @@ class _Parser {
     s.except.addAll(more.except);
     s.bars ??= more.bars;
     end(usage);
-    if (s.instruments == null) fail('say which instrument — usage: $usage');
+    if (s.instruments == null && s.kind == null) fail('say which instrument — usage: $usage');
     return op((p, c) {
       final r = _Resolver(p, s);
       final existing = {for (final h in p.hits) (h.instrument, h.time)};
@@ -1417,7 +1566,8 @@ class _Parser {
           (h) =>
               h.time == times[k] &&
               c.voiceOf(h.instrument) == Voice.up &&
-              (s.instruments?.contains(h.instrument) ?? true),
+              (s.instruments?.contains(h.instrument) ?? true) &&
+              (s.kind?.test(h) ?? true),
         );
         out[idx] = out[idx].copyWith(sticking: () => letters[k % letters.length]);
       }

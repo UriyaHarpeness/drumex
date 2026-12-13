@@ -28,6 +28,9 @@ class NotationLayouter {
 
   NotationLayout layout({required double width, NotationLayoutMode mode = NotationLayoutMode.page}) =>
       _Layout(score, style, _text).run(width, mode);
+
+  /// The notehead glyph for [shape] on a note of [base] length.
+  static Glyph headGlyph(NoteheadShape shape, Fraction base) => _Layout._headGlyph(shape, base);
 }
 
 const _stemLength = 3.5;
