@@ -113,6 +113,7 @@ class _DrumNotationViewState extends State<DrumNotationView> {
         _error = e;
       }
     }
+    widget.controller?.layout = _layout;
     return _layout;
   }
 

@@ -57,10 +57,14 @@ abstract final class Shortcut {
       AppShortcut('$_m R', 'Read the library folder again', [_mod(LogicalKeyboardKey.keyR)], whileTyping: true);
 
   static AppShortcut get playPause => AppShortcut('Space', 'Play or pause', [_key(LogicalKeyboardKey.space)]);
-  static AppShortcut get stop => AppShortcut('Esc', 'Stop; when stopped, go back', [_key(LogicalKeyboardKey.escape)]);
-  static AppShortcut get previousBar =>
-      AppShortcut('←', 'Start of this bar, then the bar before', [_key(LogicalKeyboardKey.arrowLeft, repeats: true)]);
-  static AppShortcut get nextBar => AppShortcut('→', 'Next bar', [_key(LogicalKeyboardKey.arrowRight, repeats: true)]);
+  static AppShortcut get stop =>
+      AppShortcut('Esc', 'Close the note info, stop, or go back', [_key(LogicalKeyboardKey.escape)]);
+  static AppShortcut get previousBar => AppShortcut('←', 'Previous bar, or previous note while the note info is open', [
+    _key(LogicalKeyboardKey.arrowLeft, repeats: true),
+  ]);
+  static AppShortcut get nextBar => AppShortcut('→', 'Next bar, or next note while the note info is open', [
+    _key(LogicalKeyboardKey.arrowRight, repeats: true),
+  ]);
   static AppShortcut get firstBar => AppShortcut('Home', 'Back to the first bar', [_key(LogicalKeyboardKey.home)]);
   static AppShortcut get faster =>
       AppShortcut('↑', 'Tempo up 5 bpm', [_key(LogicalKeyboardKey.arrowUp, repeats: true)]);
@@ -70,7 +74,9 @@ abstract final class Shortcut {
       AppShortcut('Shift ↑', 'Tempo up 1 bpm', [_key(LogicalKeyboardKey.arrowUp, shift: true, repeats: true)]);
   static AppShortcut get slowerFine =>
       AppShortcut('Shift ↓', 'Tempo down 1 bpm', [_key(LogicalKeyboardKey.arrowDown, shift: true, repeats: true)]);
-  static AppShortcut get resetTempo => AppShortcut('T', 'Back to the written tempo', [_key(LogicalKeyboardKey.keyT)]);
+  static AppShortcut get tapTempo =>
+      AppShortcut('T', 'Tap tempo: tap along a few times', [_key(LogicalKeyboardKey.keyT)]);
+  static AppShortcut get resetTempo => AppShortcut('R', 'Back to the written tempo', [_key(LogicalKeyboardKey.keyR)]);
   static AppShortcut get loop => AppShortcut('L', 'Loop on or off', [_key(LogicalKeyboardKey.keyL)]);
   static AppShortcut get click => AppShortcut('M', 'Metronome click on or off', [_key(LogicalKeyboardKey.keyM)]);
   static AppShortcut get drumSounds => AppShortcut('D', 'Drum sounds on or off', [_key(LogicalKeyboardKey.keyD)]);
@@ -126,6 +132,7 @@ abstract final class Shortcut {
       slower,
       fasterFine,
       slowerFine,
+      tapTempo,
       resetTempo,
       loop,
       click,

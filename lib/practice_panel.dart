@@ -1,6 +1,8 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 
+import 'tap_tempo.dart';
+
 /// Practice settings expressed in bpm of the score's first tempo.
 class PracticeTempo {
   /// Written bpm the scales are relative to.
@@ -61,6 +63,8 @@ class _PracticeSheetState extends State<PracticeSheet> {
   late bool _spoken = widget.spokenCountIn;
 
   static const _gapChoices = [1, 2, 4];
+
+  final _tapTempo = TapTempo();
 
   void _set(PracticeSettings s) {
     setState(() => _s = s);
@@ -134,9 +138,27 @@ class _PracticeSheetState extends State<PracticeSheet> {
                   ),
                 ],
               ),
-              trailing: TextButton(
-                onPressed: _s.tempoScale == 1 ? null : () => _set(_s.copyWith(tempoScale: 1)),
-                child: const Text('Reset'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    icon: const Icon(Icons.touch_app_outlined, size: 18),
+                    onPressed: () {
+                      final tapped = _tapTempo.tap();
+                      if (tapped == null) return;
+                      _set(
+                        _s.copyWith(
+                          tempoScale: t.scale(tapped.round().clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm)),
+                        ),
+                      );
+                    },
+                    label: const Text('Tap'),
+                  ),
+                  TextButton(
+                    onPressed: _s.tempoScale == 1 ? null : () => _set(_s.copyWith(tempoScale: 1)),
+                    child: const Text('Reset'),
+                  ),
+                ],
               ),
             ),
             if (n > 1)

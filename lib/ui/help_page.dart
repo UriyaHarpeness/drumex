@@ -100,8 +100,10 @@ const _guide = [
     Icons.play_circle_outline,
     'Play along',
     [
-      'Play starts after a bar of count-in. The cursor follows the music; tap any note to see what it is '
-          'and to continue from there, or to loop just that bar.',
+      'Play starts after a bar of count-in. The cursor follows the music; tap any note to continue from '
+          'there and to see what it is. The note info stays open while you tap other notes; its arrows (or ← '
+          'and →) step from note to note, and it can loop just that bar.',
+      'To match a tempo you hear, tap it: press the tap button (or T) along with the beat a few times.',
       'The bar at the bottom turns the drum sounds, the loop and the metronome click on and off. Practice '
           'settings hold the rest: tempo, which bars to play, speeding up on each loop, the count-in (clicked '
           'or spoken), muting instruments, a gap click that drops out for a few bars to test your time, and '
@@ -129,7 +131,8 @@ const _guide = [
     Icons.tune_outlined,
     'How the music looks',
     [
-      'The display menu zooms, and shows or hides counts, sticking and the legend. It can keep beams '
+      'The display menu zooms, and shows or hides counts, sticking and the legend. It can write the drum '
+          'set on two lines, the hands on one and the feet on the other, as many groove books do. It can keep beams '
           'straight, put everything on one long line, give every bar the same width, space notes by time, '
           'and change the cursor. You can also zoom by pinching, or with Cmd/Ctrl and the scroll wheel.',
     ],

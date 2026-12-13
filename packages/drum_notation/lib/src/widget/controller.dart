@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../engine/timeline.dart';
+import '../layout/result.dart';
 import '../model/score.dart';
 
 /// Drives the playback cursor. Positions are in whole notes from the start of the score;
@@ -29,6 +30,19 @@ class NotationController extends ChangeNotifier {
   ScoreTimeline? get timeline => _timeline;
 
   void attach(Score score) => _timeline = ScoreTimeline(score);
+
+  /// The attached view's current layout (set by the view), to find notes and bars by time.
+  NotationLayout? layout;
+
+  /// The bar [column] is in, from [layout].
+  MeasureBox? measureOf(ColumnBox column) {
+    for (final system in layout?.systems ?? const <SystemBox>[]) {
+      for (final m in system.measures) {
+        if (m.index == column.measureIndex) return m;
+      }
+    }
+    return null;
+  }
 
   /// Moves the cursor to [seconds] from the start, following tempo changes.
   void setSeconds(double seconds) {

@@ -66,6 +66,15 @@ class DisplayMenuButton extends StatelessWidget {
           child: const Text('One long line'),
         ),
         const PopupMenuDivider(),
+        if (!handsOnly) ...[
+          const PopupMenuItem(enabled: false, height: 32, child: Text('Drum set')),
+          for (final (staff, label) in const [
+            (DrumStaff.fiveLines, 'Five-line staff'),
+            (DrumStaff.twoLines, 'Two lines: hands and feet'),
+          ])
+            CheckedPopupMenuItem(value: 'staff:${staff.name}', checked: s.drumStaff == staff, child: Text(label)),
+          const PopupMenuDivider(),
+        ],
         if (handsOnly) ...[
           const PopupMenuItem(enabled: false, height: 32, child: Text('Hands')),
           for (final (view, label) in const [
@@ -114,6 +123,8 @@ class DisplayMenuButton extends StatelessWidget {
             s.evenBars = !bars.even;
           case ['proportional']:
             s.proportional = !bars.proportional;
+          case ['staff', final name]:
+            s.drumStaff = DrumStaff.values.byName(name);
           case ['hands', final name]:
             s.hands = HandsView.values.byName(name);
           case ['follow']:

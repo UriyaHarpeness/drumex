@@ -129,8 +129,8 @@ class Score {
   final List<Measure> measures;
 
   /// Staff lines: 5 for the drum set, 2 for the hands on a pad (right hand on the upper
-  /// line, left on the lower), or 1. With 2 lines they are at staff positions 3 and -3, three
-  /// spaces apart; with 1, at 0.
+  /// line, left on the lower) or the drum set as hands and feet (see [DrumKit.onTwoLines]),
+  /// or 1. With 2 lines they are at staff positions 3 and -3, three spaces apart; with 1, at 0.
   final int staffLines;
 
   Score({

@@ -23,6 +23,7 @@ class AppSettings extends ChangeNotifier {
   int? _barsPerLine;
   bool? _proportional;
   HandsView _hands = HandsView.auto;
+  DrumStaff _drumStaff = DrumStaff.fiveLines;
   double _zoom = 1;
   SharedPreferences? _prefs;
 
@@ -72,6 +73,10 @@ class AppSettings extends ChangeNotifier {
   HandsView get hands => _hands;
   set hands(HandsView v) => _update(() => _hands = v);
 
+  /// Drum set parts on five lines, or on two (hands and feet).
+  DrumStaff get drumStaff => _drumStaff;
+  set drumStaff(DrumStaff v) => _update(() => _drumStaff = v);
+
   set evenBars(bool v) => _update(() => _evenBars = v);
   set barsPerLine(int v) => _update(() => _barsPerLine = v);
   set proportional(bool v) => _update(() => _proportional = v);
@@ -118,6 +123,7 @@ class AppSettings extends ChangeNotifier {
       _cursor = pick(CursorMode.values, 'cursor', _cursor);
       _layout = pick(NotationLayoutMode.values, 'layout', _layout);
       _hands = pick(HandsView.values, 'hands', _hands);
+      _drumStaff = pick(DrumStaff.values, 'drumStaff', _drumStaff);
       _counts = p.getBool('counts') ?? _counts;
       _sticking = p.getBool('sticking') ?? _sticking;
       _legend = p.getBool('legend') ?? _legend;
@@ -144,6 +150,7 @@ class AppSettings extends ChangeNotifier {
     p.setString('cursor', _cursor.name);
     p.setString('layout', _layout.name);
     p.setString('hands', _hands.name);
+    p.setString('drumStaff', _drumStaff.name);
     p.setBool('counts', _counts);
     p.setBool('sticking', _sticking);
     p.setBool('legend', _legend);

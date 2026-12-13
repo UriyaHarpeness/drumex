@@ -158,6 +158,39 @@ class DrumKit {
     return def;
   }
 
+  /// Staff positions on a two-line staff (see [Score.staffLines]): the hands around the upper
+  /// line (snare on it, cymbals above, toms below), the feet on and under the lower line.
+  static const twoLinePositions = {
+    Drums.china: 8,
+    Drums.stack: 8,
+    Drums.crash2: 8,
+    Drums.crash: 7,
+    Drums.splash: 7,
+    Drums.tambourine: 6,
+    Drums.ride: 6,
+    Drums.rideBell: 6,
+    Drums.hihat: 5,
+    Drums.cowbell: 4,
+    Drums.woodblock: 4,
+    Drums.snare: 3,
+    Drums.clap: 3,
+    Drums.highTom: 2,
+    Drums.midTom: 1,
+    Drums.lowTom: 0,
+    Drums.floorTom: -1,
+    Drums.floorTom2: -1,
+    Drums.bass: -3,
+    Drums.bass2: -3,
+    Drums.hihatFoot: -5,
+    Drums.hihatFootSplash: -5,
+  };
+
+  /// This kit placed for a two-line staff, by [twoLinePositions]; other instruments stay put.
+  DrumKit onTwoLines() => DrumKit({
+    for (final MapEntry(key: id, value: d) in instruments.entries)
+      id: twoLinePositions.containsKey(id) ? d.copyWith(staffPosition: twoLinePositions[id]) : d,
+  });
+
   /// Adds or replaces instruments.
   DrumKit withInstruments(Iterable<InstrumentDef> defs) => DrumKit({...instruments, for (final d in defs) d.id: d});
 

@@ -8,9 +8,11 @@ import '../library/library_source.dart';
 import '../library/pattern.dart';
 import '../metronome.dart';
 import '../practice_panel.dart';
+import '../tap_tempo.dart';
 import 'common.dart';
 import 'help_page.dart';
 import 'image_export.dart';
+import 'note_info.dart';
 import 'shortcuts.dart';
 import 'transport_bar.dart';
 import 'variation_editor.dart';
@@ -71,6 +73,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   /// The part is for the hands only, so the hands view applies; and the view it was built with.
   bool _handsOnly = false;
   HandsView? _builtHands;
+  DrumStaff? _builtStaff;
   bool _showDetails = true;
 
   late Exercise _exercise = widget.exercise;
@@ -83,9 +86,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     _sounds.spokenCountIn = settings.spokenCountIn;
     _player.settings = _player.settings.copyWith(playNotes: settings.playNotes);
     _followReload();
-    if (settings.hands == _builtHands) return;
+    if (settings.hands == _builtHands && settings.drumStaff == _builtStaff) return;
     final first = _builtHands == null;
     _builtHands = settings.hands;
+    _builtStaff = settings.drumStaff;
     _rebuild();
     final tempo = widget.tempo;
     final base = _score.tempo?.bpm;
@@ -122,7 +126,13 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   void _rebuild() {
     final Score score;
     try {
-      final r = _exercise.render(applied: _applied, custom: _custom, item: _item, hands: _builtHands ?? HandsView.auto);
+      final r = _exercise.render(
+        applied: _applied,
+        custom: _custom,
+        item: _item,
+        hands: _builtHands ?? HandsView.auto,
+        staff: _builtStaff ?? DrumStaff.fiveLines,
+      );
       score = r.score;
       _handsOnly = r.handsOnly;
       _error = null;
@@ -138,13 +148,18 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 
   Score _fallback() {
     try {
-      return _exercise.build(item: _item, hands: _builtHands ?? HandsView.auto);
+      return _exercise.build(
+        item: _item,
+        hands: _builtHands ?? HandsView.auto,
+        staff: _builtStaff ?? DrumStaff.fiveLines,
+      );
     } on LibraryIssue {
       return Score(measures: const [Measure()]);
     }
   }
 
   void _setScore(Score score) {
+    _picked = null;
     _score = score;
     _hasScore = true;
     _player.score = score;
@@ -215,82 +230,74 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     _player.toggle();
   }
 
+  /// The note tapped last, described in the note info card; null when the card is closed.
+  NotationHit? _picked;
+
   void _onTap(NotationHit hit) {
     final column = hit.column;
     _player.seek(
       column != null ? column.time.toDouble() : _controller.timeline!.measureStarts[hit.measureIndex].toDouble(),
     );
-    _showHit(describeHit(hit, _score), hit.measureIndex);
+    setState(() => _picked = hit);
   }
 
-  void _showHit(HitDescription d, int measureIndex) {
-    final theme = Theme.of(context);
-    final onSnack = theme.colorScheme.onInverseSurface;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-          action: _exercise.hasItems && _item == null
-              ? SnackBarAction(
-                  label: 'Practice No. ${_exercise.items[_itemOfMeasure(measureIndex)].number}',
-                  onPressed: () => _selectItem(_itemOfMeasure(measureIndex)),
-                )
-              : SnackBarAction(
-                  label: 'Loop bar ${measureIndex + 1}',
-                  onPressed: () => _player.settings = _player.settings.copyWith(
-                    fromMeasure: () => measureIndex,
-                    toMeasure: () => measureIndex,
-                    loop: true,
-                  ),
-                ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                d.title,
-                style: theme.textTheme.titleSmall?.copyWith(color: onSnack, fontWeight: FontWeight.bold),
-              ),
-              for (final v in d.voices)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 52,
-                        child: Text(
-                          v.label,
-                          style: TextStyle(color: onSnack.withValues(alpha: 0.7), fontSize: 12, height: 1.6),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: v.notes.join(' + '),
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              if (v.details.isNotEmpty)
-                                TextSpan(
-                                  text: '\n${v.details.join(' · ')}',
-                                  style: TextStyle(color: onSnack.withValues(alpha: 0.75), fontSize: 12),
-                                ),
-                            ],
-                          ),
-                          style: TextStyle(color: onSnack),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+  void _closeNoteInfo() => setState(() => _picked = null);
+
+  /// Moves the note info to the previous or next note.
+  void _stepNote(int delta) {
+    final layout = _controller.layout;
+    final picked = _picked;
+    if (layout == null || picked == null) return;
+    final notes = layout.columns.where((c) => c.hasNotes).toList();
+    if (notes.isEmpty) return;
+    final at = picked.column?.time ?? _controller.timeline!.measureStarts[picked.measureIndex];
+    final int index;
+    if (delta > 0) {
+      final next = notes.indexWhere((c) => c.time > at);
+      index = next < 0 ? notes.length - 1 : next;
+    } else {
+      final before = notes.lastIndexWhere((c) => c.time < at);
+      index = before < 0 ? 0 : before;
+    }
+    final column = notes[index];
+    final measure = _controller.measureOf(column);
+    if (measure != null) _onTap(NotationHit(column.measureIndex, column, measure));
+  }
+
+  void _loopBar(int measureIndex) {
+    final s = _player.settings;
+    final looping = s.fromMeasure == measureIndex && s.toMeasure == measureIndex;
+    _player.settings = looping
+        ? s.copyWith(fromMeasure: () => null, toMeasure: () => null)
+        : s.copyWith(fromMeasure: () => measureIndex, toMeasure: () => measureIndex, loop: true);
+  }
+
+  Widget? _noteInfo() {
+    final hit = _picked;
+    if (hit == null) return null;
+    final item = _exercise.hasItems && _item == null ? _itemOfMeasure(hit.measureIndex) : null;
+    final s = _player.settings;
+    final looping = s.fromMeasure == hit.measureIndex && s.toMeasure == hit.measureIndex;
+    return NoteInfoCard(
+      description: describeHit(hit, _score),
+      onPrevious: () => _stepNote(-1),
+      onNext: () => _stepNote(1),
+      onClose: _closeNoteInfo,
+      actions: [
+        if (item != null)
+          (
+            label: 'Practice No. ${_exercise.items[item].number}',
+            onPressed: () {
+              _closeNoteInfo();
+              _selectItem(item);
+            },
           ),
+        (
+          label: looping ? 'Stop looping bar ${hit.measureIndex + 1}' : 'Loop bar ${hit.measureIndex + 1}',
+          onPressed: () => _loopBar(hit.measureIndex),
         ),
-      );
+      ],
+    );
   }
 
   void _openPractice() {
@@ -356,6 +363,28 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         ),
       ),
     );
+    final info = _noteInfo();
+    final notationWithInfo = Stack(
+      children: [
+        Positioned.fill(child: notation),
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 12,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(animation),
+                child: child,
+              ),
+            ),
+            child: info == null ? const SizedBox.shrink() : KeyedSubtree(key: const ValueKey('info'), child: info),
+          ),
+        ),
+      ],
+    );
     final panel = _VariationPanel(
       exercise: _exercise,
       note: widget.note,
@@ -371,11 +400,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         ? _ItemPicker(items: _exercise.items, selected: _item, onSelect: _selectItem)
         : null;
     final notationArea = picker == null
-        ? notation
+        ? notationWithInfo
         : Column(
             children: [
               picker,
-              Expanded(child: notation),
+              Expanded(child: notationWithInfo),
             ],
           );
     final items = _exercise.hasItems;
@@ -384,13 +413,14 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       bindings: {
         Shortcut.playPause: (_) => _togglePlay(),
         Shortcut.stop: (_) => _stopOrLeave(),
-        Shortcut.previousBar: (_) => _stepBar(-1),
-        Shortcut.nextBar: (_) => _stepBar(1),
+        Shortcut.previousBar: (_) => _picked != null ? _stepNote(-1) : _stepBar(-1),
+        Shortcut.nextBar: (_) => _picked != null ? _stepNote(1) : _stepBar(1),
         Shortcut.firstBar: (_) => _player.seek(0),
         Shortcut.faster: (_) => _nudgeTempo(5),
         Shortcut.slower: (_) => _nudgeTempo(-5),
         Shortcut.fasterFine: (_) => _nudgeTempo(1),
         Shortcut.slowerFine: (_) => _nudgeTempo(-1),
+        Shortcut.tapTempo: (_) => _tap(),
         Shortcut.resetTempo: (_) => _player.settings = _player.settings.copyWith(tempoScale: 1),
         Shortcut.loop: (_) => _player.settings = _player.settings.copyWith(loop: !_player.settings.loop),
         Shortcut.click: (_) => _player.settings = _player.settings.copyWith(click: !_player.settings.click),
@@ -410,9 +440,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     );
   }
 
-  /// Stops playback; when already stopped, leaves the page.
+  /// Closes the note info; otherwise stops playback; when already stopped, leaves the page.
   void _stopOrLeave() {
-    if (_player.isPlaying || _controller.position != null) {
+    if (_picked != null) {
+      _closeNoteInfo();
+    } else if (_player.isPlaying || _controller.position != null) {
       _player.stop();
     } else {
       Navigator.of(context).maybePop();
@@ -428,6 +460,15 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     if (delta < 0 && pos != null && pos > timeline.measureStarts[bar].toDouble() + 1e-6) delta = 0;
     bar = (bar + delta).clamp(0, timeline.measureStarts.length - 1);
     _player.seek(timeline.measureStarts[bar].toDouble());
+  }
+
+  final _tapTempo = TapTempo();
+
+  void _tap() {
+    final tapped = _tapTempo.tap();
+    if (tapped == null) return;
+    final bpm = tapped.round().clamp(PracticeSheet.minBpm, PracticeSheet.maxBpm);
+    _player.settings = _player.settings.copyWith(tempoScale: _tempo.scale(bpm));
   }
 
   void _nudgeTempo(int bpm) {
@@ -512,6 +553,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
             tempo: _tempo,
             onPlayPause: _togglePlay,
             onOpenPractice: _openPractice,
+            onTapTempo: _tap,
           ),
         ],
       ),

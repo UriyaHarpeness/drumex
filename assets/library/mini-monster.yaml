@@ -1,6 +1,5 @@
 source: Mini-Monster Book of Rock Drumming
 author: Joel Rothman
-level: 3
 tags: [reading]
 layout:
   bars-per-line: 4
@@ -34,6 +33,111 @@ pages:
       - bd | xx...x.x |
       - bd | xx.x.x.x |
 
+  2:
+    title: One-Measure Rock Beats (The Snare on Two and Four)
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+      sn | ..x...x. |
+    items:
+      - bd | .x.x.... |
+      - bd | .x...x.. |
+      - bd | .x.....x |
+      - bd | ...x.x.. |
+      - bd | ...x...x |
+      - bd | .x.x.x.. |
+      - bd | .x.x...x |
+      - bd | .x...x.x |
+      - bd | ...x.x.x |
+      - bd | .x.x.x.x |
+      - bd | .x..x... |
+      - bd | .x..xx.. |
+      - bd | .x..x..x |
+      - bd | .x..xx.x |
+      - bd | .x.xx... |
+      - bd | .x.xxx.. |
+      - bd | .x.xx..x |
+      - bd | .x.xxx.x |
+
+  3:
+    title: Two-Measure Combinations
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+      sn | ..x...x. |
+    items:
+      - bd | x..xx..x | x..xxx.x |
+      - bd | x..xx..x | x..x.x.x |
+      - bd | x..xx..x | xx.x.x.x |
+      - bd | x..xxx.x | xx.x.x.x |
+      - bd | x..xx..x | .x.xx..x |
+      - bd | x...xx.x | .x.xxx.x |
+      - bd | x..xx..x | .x.x.x.x |
+      - bd | xx.xxx.x | .x.x.x.x |
+      - bd | x..x.x.x | .x.x.x.x |
+      - bd | xx.x.x.x | .x.xxx.x |
+
+  4:
+    title: 1/18 Note Variations For Snare Drum
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+    items:
+      - |
+        sn | ..x...xx |
+        bd | x...xx.. |
+      - |
+        sn | ..x...xx |
+        bd | x..x.x.. |
+      - |
+        sn | ..x..x.. |
+        bd | x...x..x |
+      - |
+        sn | ..x..x.. |
+        bd | x..xx..x |
+      - |
+        sn | ..x..xx. |
+        bd | x...x..x |
+      - |
+        sn | ..x..xx. |
+        bd | x..xx..x |
+      - |
+        sn | ..xx..x. |
+        bd | x...xx.x |
+      - |
+        sn | ..xx..xx |
+        bd | xx...x.. |
+      - |
+        sn | ..xx.xx. |
+        bd | x...x..x |
+      - |
+        sn | .x...x.. |
+        bd | x..xx..x |
+      - |
+        sn | .x..x... |
+        bd | x......x |
+      - |
+        sn | .x..x... |
+        bd | x..x...x |
+      - |
+        sn | .xx...x.|
+        bd | x..xx..x |
+      - |
+        sn | .xx..xx. |
+        bd | x..xx..x |
+      - |
+        sn | .xx...xx |
+        bd | x..xx... |
+      - |
+        sn | .xx.xx.x |
+        bd | x..x..x. |
+      - |
+        sn | x..x..x. |
+        bd | .xx.xx.x |
+      - |
+        sn | x.x.x.x. |
+        bd | .x.x.x.x |
+
   5:
     title: 1/16 Note Variations For Snare Drum (Bass Drum Part Omitted)
     time: 4/4
@@ -60,3 +164,587 @@ pages:
       - sn | .x.xxx.x.x.xxx.x |
       - sn | .x..x..x..x..x.x |
       - sn | x..x..x..x..x... |
+
+  6:
+    title: 1/16 Note Variations For Snare Drum (Bass Drum Part Included)
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+    items:
+      - |
+        sn | .x..x....x..x... |
+        bd | x.x.....x.x..... |
+      - |
+        sn | .x..x....x..x... |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x..x....x..x... |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | ....x..x....x..x |
+        bd | x.x.....x.x..... |
+      - |
+        sn | ....x..x....x..x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | ....x..x....x..x |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.............x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.....x.x.x...x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.....x...x...x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.x.....x.x..... |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.....x.x.x...x. |
+      - |
+        sn | .x..x..x.x..x... |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | .x..x..x.x..x..x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | ....xx......xx.. |
+        bd | x.....x.x.....x. |
+      - |
+        sn | ....xx......xx.. |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | ....xx......xx.. |
+        bd | x.....x...x...x. |
+      - |
+        sn | ....xx......xx.. |
+        bd | ..x...x...x...x. |
+
+  7:
+    title: 1/16 Note Variations For Snare Drum (Bass Drum Part Included)
+    time: 4/4
+    over: |
+      hh | xxxxxxxx |
+    items:
+      - |
+        sn | .x..xx...x..xx.. |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x..xx...x..xx.. |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | .x..xx...x..xx.. |
+        bd | ..x...x...x...x. |
+      - |
+        sn | ....xx.x....xx.x |
+        bd | x.x.....x.x..... |
+      - |
+        sn | ....xx.x....xx.x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | ....xx.x....xx.x |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | .x..xx.x.x..xx.x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x..xx.x.x..xx.x |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | ....x.xx....x.xx |
+        bd | x.x.....x.x..... |
+      - |
+        sn | .x..x.xx.x..x.xx |
+        bd | x.x.....x.x..... |
+      - |
+        sn | .xx.x....xx.x... |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .xx.x..x.xx.x..x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .xx.xx.x.xx.xx.x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x.xx....x.xx... |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x.xx..x.x.xx..x |
+        bd | x.x...x.x.x...x. |
+      - |
+        sn | .x.xx.xx.x.xx.xx |
+        bd | x.x.....x.x..... |
+      - |
+        sn | .x..x..x..x..x.x |
+        bd | x.....x.x.....x. |
+      - |
+        sn | .x..x..x..x..x.x |
+        bd | x.....x.....x... |
+
+  8:
+    title: 1/16 Note Patterns For Bass Drum - In 2/4 Time (Snare Drum Played on the Count of Two)
+    time: 2/4
+    over: |
+      hh | x.x.x.x. |
+      sn | ....x... |
+    items:
+      - bd | x....x.. |
+      - bd | x......x |
+      - bd | x....x.x |
+      - bd | x....xx. |
+      - bd | x.x..x.. |
+      - bd | x.x....x |
+      - bd | x.x..x.x |
+      - bd | x.x..xx. |
+      - bd | x..x.... |
+      - bd | x..x..x. |
+      - bd | x..x.x.. |
+      - bd | x..x...x |
+      - bd | x..x.x.x |
+      - bd | x..x.xx. |
+      - bd | x.xx.... |
+      - bd | x.xx..x. |
+      - bd | x.xx.x.. |
+      - bd | x.xx...x |
+      - bd | x.xx.x.x |
+      - bd | x.xx.xx. |
+      - bd | xx...... |
+      - bd | xx....x. |
+      - bd | xx...x.. |
+      - bd | xx.....x |
+      - bd | xx...x.x |
+      - bd | xx...xx. |
+      - bd | xx.x.... |
+      - bd | xx.x..x. |
+      - bd | xx.x.x.. |
+      - bd | xx.x...x |
+      - bd | xx.x.x.x |
+      - bd | xx.x.xx. |
+
+  9:
+    title: 1/16 Note Patterns For Bass Drum - In 4/4 Time (Snare Drum Played on the Count of Two and Four)
+    time: 4/4
+    over: |
+      hh | x.x.x.x.x.x.x.x. |
+      sn | ....x.......x... |
+    items:
+      - bd | x......xx.x..x.. |
+      - bd | x......xx.x..x.x |
+      - bd | x......x..x..x.. |
+      - bd | x......x..x..x.x |
+      - bd | x......x.x....x. |
+      - bd | x......x.x.....x |
+      - bd | x......x.x...x.x |
+      - bd | x......x.x.x..x. |
+      - bd | x......x.x.x...x |
+      - bd | x....x.x..x....x |
+      - bd | x....x.x...x.x.. |
+      - bd | x....x.x...x...x |
+      - bd | x....x.x...x.x.x |
+      - bd | x....x.x.x....x. |
+      - bd | x....x.x.x.....x |
+      - bd | x....x.x.x...x.x |
+      - bd | x....x..xx.x...x |
+      - bd | x....x.x.x.x...x |
+
+  10:
+    title: 1/16 Note Patterns For Bass Drum - In 4/4 Time (Snare Drum Played on the Count of Two and Four)
+    time: 4/4
+    over: |
+      hh | x.x.x.x.x.x.x.x. |
+      sn | ....x.......x... |
+    items:
+      - bd | x..x..x...x..x.. |
+      - bd | x..x..x...x....x |
+      - bd | x..x..x...x..x.x |
+      - bd | x..x..x..x.....x |
+      - bd | x..x..x..x...x.x |
+      - bd | x..x..x..x.x...x |
+      - bd | x..x...xx.x..x.. |
+      - bd | x..x...xx.x..x.x |
+      - bd | x..x...x.x....x. |
+      - bd | x..x...x.x.....x |
+      - bd | x..x...x.x...x.x |
+      - bd | x..x...x...x.x.. |
+      - bd | x..x...x...x.x.x |
+      - bd | x..x...x.x.x...x |
+      - bd | x..x.x...x.x...x |
+      - bd | x..x.x.....x.x.x |
+      - bd | x..x.x..xx.....x |
+      - bd | x..x.x..xx.x...x |
+
+  11:
+    title: 1/16 Note Patterns For Bass Drum - In 4/4 Time (Snare Drum Played on the Count of Two and Four)
+    time: 4/4
+    over: |
+      hh | x.x.x.x.x.x.x.x. |
+      sn | ....x.......x... |
+    items:
+      - bd | x..x..xx..x....x |
+      - bd | x..x..xx..x..x.x |
+      - bd | x..x..xx.x....x. |
+      - bd | x..x..xx.x.....x |
+      - bd | x..x..xx.x.x...x |
+      - bd | x.xx..x..x.....x |
+      - bd | x.xx..x..x.x...x |
+      - bd | x.xx...x.x....x. |
+      - bd | x.xx...x.x.....x |
+      - bd | x.xx...x.x...x.x |
+      - bd | x.xx...x.x.x...x |
+      - bd | x.xx..xx..x..x.x |
+      - bd | x.xx..xx.x.....x |
+      - bd | x.xx.x...x.x...x |
+      - bd | x.xx.x..xx.x...x |
+      - bd | xx.....xx.x..x.. |
+      - bd | xx.....x.x....x. |
+      - bd | xx.x..xx.x...x.x |
+
+  12:
+    title: 1/16 Note Patterns For Both Snare And Bass (In 2/4 Time)
+    time: 2/4
+    over: |
+      hh | x.x.x.x. |
+    items:
+      - |
+        sn | .x..x... |
+        bd | x....x.. |
+      - |
+        sn | .x..x... |
+        bd | x.x..x.. |
+      - |
+        sn | .x..x... |
+        bd | x......x |
+      - |
+        sn | .x..x... |
+        bd | x.x....x |
+      - |
+        sn | .x..x... |
+        bd | x....x.x |
+      - |
+        sn | .x..x... |
+        bd | x.x..x.x |
+      - |
+        sn | .x..x... |
+        bd | x....xx. |
+      - |
+        sn | .x..x... |
+        bd | x.x..xx. |
+      - |
+        sn | .x..x... |
+        bd | x..x.... |
+      - |
+        sn | .x..x... |
+        bd | x..x..x. |
+      - |
+        sn | .x..x... |
+        bd | x..x.x.. |
+      - |
+        sn | .x..x... |
+        bd | x..x...x |
+      - |
+        sn | .x..x... |
+        bd | x..x.x.x |
+      - |
+        sn | .x..x... |
+        bd | x..x.xx. |
+      - |
+        sn | .x..x... |
+        bd | x.xx.... |
+      - |
+        sn | .x..x... |
+        bd | x.xx..x. |
+      - |
+        sn | .x..x... |
+        bd | x.xx.x.. |
+      - |
+        sn | .x..x... |
+        bd | x.xx...x |
+      - |
+        sn | .x..x... |
+        bd | x.xx.x.x |
+      - |
+        sn | .x..x... |
+        bd | x.xx.xx. |
+
+      - |
+        sn | ....x..x |
+        bd | x....x.. |
+      - |
+        sn | ....x..x |
+        bd | x.x..x.. |
+      - |
+        sn | ....x..x |
+        bd | x..x.... |
+      - |
+        sn | ....x..x |
+        bd | x..x..x. |
+      - |
+        sn | ....x..x |
+        bd | x..x.x.. |
+      - |
+        sn | ....x..x |
+        bd | x.xx.... |
+      - |
+        sn | ....x..x |
+        bd | x.xx..x. |
+      - |
+        sn | ....x..x |
+        bd | x.xx.x.. |
+      - |
+        sn | ....x..x |
+        bd | xx...... |
+      - |
+        sn | ....x..x |
+        bd | xx....x. |
+      - |
+        sn | ....x..x |
+        bd | xx...x.. |
+      - |
+        sn | ....x..x |
+        bd | xx.x.... |
+      - |
+        sn | ....x..x |
+        bd | xx.x..x. |
+      - |
+        sn | ....x..x |
+        bd | xx.x.x.. |
+      - |
+        sn | ....x..x |
+        bd | x.x..xx. |
+      - |
+        sn | ....x..x |
+        bd | x.xx.xx. |
+
+  13:
+    title: 1/16 Note Patterns For Both Snare And Bass (In 2/4 Time)
+    time: 2/4
+    over: |
+      hh | x.x.x.x. |
+    items:
+      - |
+        sn | .x..x..x |
+        bd | x....x.. |
+      - |
+        sn | .x..x..x |
+        bd | x.x..x.. |
+      - |
+        sn | .x..x..x |
+        bd | x..x.... |
+      - |
+        sn | .x..x..x |
+        bd | x..x..x. |
+      - |
+        sn | .x..x..x |
+        bd | x..x.x.. |
+      - |
+        sn | .x..x..x |
+        bd | x.xx.... |
+      - |
+        sn | .x..x..x |
+        bd | x.xx..x. |
+      - |
+        sn | .x..x..x |
+        bd | x.xx.x.. |
+
+      - |
+        sn | ....xx.. |
+        bd | x......x |
+      - |
+        sn | ....xx.. |
+        bd | x.x....x |
+      - |
+        sn | ....xx.. |
+        bd | x..x..x. |
+      - |
+        sn | ....xx.. |
+        bd | x..x...x |
+      - |
+        sn | ....xx.. |
+        bd | x.xx..x. |
+      - |
+        sn | ....xx.. |
+        bd | x.xx...x |
+      - |
+        sn | ....xx.. |
+        bd | xx....x. |
+      - |
+        sn | ....xx.. |
+        bd | xx.x..x. |
+
+      - |
+        sn | ....xx.x |
+        bd | x..x..x. |
+      - |
+        sn | ....xx.x |
+        bd | x.xx..x. |
+      - |
+        sn | ....xx.x |
+        bd | xx....x. |
+      - |
+        sn | ....xx.x |
+        bd | xx.x..x. |
+      - |
+        sn | .x..xx.. |
+        bd | x..x..x. |
+      - |
+        sn | .x..xx.. |
+        bd | x.xx..x. |
+      - |
+        sn | .x..xx.x |
+        bd | x..x..x. |
+      - |
+        sn | .x..xx.x |
+        bd | x.xx..x. |
+
+      - |
+        sn | ....x.xx |
+        bd | x.x..x.. |
+      - |
+        sn | ....x.xx |
+        bd | x..x.x.. |
+      - |
+        sn | ....x.xx |
+        bd | x.xx.x.. |
+      - |
+        sn | ....x.xx |
+        bd | xx...x.. |
+      - |
+        sn | ....x.xx |
+        bd | xx.x.x.. |
+      - |
+        sn | .x..x.xx |
+        bd | x.x..x.. |
+      - |
+        sn | .x..x.xx |
+        bd | x..x.x.. |
+      - |
+        sn | .x..x.xx |
+        bd | x.xx.x.. |
+
+  14:
+    title: 1/16 Note Patterns For Both Snare And Bass (In 4/4 Time)
+    time: 4/4
+    over: |
+      hh | x.x.x.x.x.x.x.x. |
+    items:
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.....x.x..x..x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x...x.x..x...x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.....x.x..x.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x...x.x..x.x.x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.....x...xx.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x...x.x.xx...x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x....x..x..x..x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x..x..x..x...x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x....x.....x.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x..x..x..x.x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x....x..x.xx..x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.x..x..x.xx...x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x....x..x.xx.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x..x...x....x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x..x..x.x.x..x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x..x.x.x..x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x..x.x.xx...x |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x..x..x...xx.x.. |
+
+  15:
+    title: 1/16 Note Patterns For Both Snare And Bass (In 4/4 Time)
+    time: 4/4
+    over: |
+      hh | x.x.x.x.x.x.x.x. |
+    items:
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x.x..x.x....x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x.x....x..x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x.x..x..x..x. |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x..x.x.....x.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x.x..x..x...x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x..x.x.....x.x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx..x.x.x....x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx..x.x.x..x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx..x.x..x..x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx..x.x..x...x |
+      - |
+        sn | .x..x..x.x..x..x |
+        bd | x.xx..x.x..x.x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx..x...xx...x |
+      - |
+        sn | .x..x..x.x..x... |
+        bd | x.xx..x...xx.x.. |
+      - |
+        sn | ....x..x.x..x..x |
+        bd | x.xx.x..x..x..x. |
+      - |
+        sn | .x..x..x.x..x..x |
+        bd | x.xx.x.....x.x.. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | x.xx.x....xx...x |
+      - |
+        sn | ....x..x.x..x... |
+        bd | xx.x..x.x..x..x. |
+      - |
+        sn | ....x..x.x..x... |
+        bd | xx.x..x.x..x.x.. |

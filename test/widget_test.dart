@@ -5,10 +5,14 @@ import 'package:drum_notation/drum_notation.dart';
 import 'package:drumex/app_settings.dart';
 import 'package:drumex/library/library.dart';
 import 'package:drumex/library/library_source.dart';
+import 'package:drumex/library/pattern.dart';
 import 'package:drumex/main.dart';
 import 'package:drumex/startup.dart';
+import 'package:drumex/ui/exercise_page.dart';
+import 'package:drumex/ui/note_info.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Library _library() => Library.parse({
@@ -179,9 +183,51 @@ void main() {
       _shownScore(tester),
       const NotationStyle(showCounts: true, showSticking: true),
     ).layout(width: size.width);
-    final col = layout.columns[2];
-    await tester.tapAt(view + Offset(col.x + 5, layout.systems.first.staffTop + 10));
-    await tester.pump();
+    Future<void> tapColumn(int i) async {
+      await tester.tapAt(view + Offset(layout.columns[i].x + 5, layout.systems.first.staffTop + 10));
+      await tester.pumpAndSettle();
+    }
+
+    String title() => tester.widget<NoteInfoCard>(find.byType(NoteInfoCard)).description.title;
+
+    await tapColumn(2);
     expect(find.text('Hands'), findsOneWidget);
+    final first = title();
+
+    await tapColumn(5);
+    expect(find.byType(NoteInfoCard), findsOneWidget);
+    expect(title(), isNot(first));
+
+    await tester.tap(find.byTooltip('Previous note (←)'));
+    await tester.pumpAndSettle();
+    for (final key in [LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight]) {
+      await tester.sendKeyEvent(key);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(title(), first);
+
+    await tester.tap(find.text('Loop bar 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bar 1 only'), findsOneWidget);
+    expect(find.text('Stop looping bar 1'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteInfoCard), findsNothing);
+    expect(find.byType(ExercisePage), findsOneWidget);
+  });
+
+  testWidgets('drum set parts can be written on two lines, hands and feet', (tester) async {
+    final settings = AppSettings();
+    await _pumpApp(tester, settings: settings);
+    await _openExercise(tester, 'Grooves', 'Basic rock beat');
+    expect(_shownScore(tester).staffLines, 5);
+    settings.drumStaff = DrumStaff.twoLines;
+    await tester.pumpAndSettle();
+    final score = _shownScore(tester);
+    expect(score.staffLines, 2);
+    expect(score.kit[Drums.snare].staffPosition, 3);
+    expect(score.kit[Drums.bass].staffPosition, -3);
   });
 }

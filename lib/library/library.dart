@@ -181,8 +181,13 @@ class Exercise {
   /// Builds the score with [applied] variations (in order) and any [custom] text on top.
   /// For a page of [items], builds the item at index [item], or all of them in a row (each
   /// numbered) when [item] is null.
-  Score build({List<VariationDef> applied = const [], String? custom, int? item, HandsView hands = HandsView.auto}) =>
-      render(applied: applied, custom: custom, item: item, hands: hands).score;
+  Score build({
+    List<VariationDef> applied = const [],
+    String? custom,
+    int? item,
+    HandsView hands = HandsView.auto,
+    DrumStaff staff = DrumStaff.fiveLines,
+  }) => render(applied: applied, custom: custom, item: item, hands: hands, staff: staff).score;
 
   /// [build], also telling whether the part is for the hands only (so it can be shown as
   /// sticking letters or a line per hand).
@@ -191,6 +196,7 @@ class Exercise {
     String? custom,
     int? item,
     HandsView hands = HandsView.auto,
+    DrumStaff staff = DrumStaff.fiveLines,
   }) {
     final fixed = score;
     if (fixed != null) return (score: fixed(), handsOnly: false);
@@ -200,7 +206,7 @@ class Exercise {
     ];
     final names = [for (final v in changes) v.name];
     ({Score score, bool handsOnly}) done(Pattern p, String? subtitle, [Map<int, String> labels = const {}]) => (
-      score: p.withHandsView(hands).toScore(title: title, subtitle: subtitle, labels: labels),
+      score: p.withHandsView(hands).toScore(title: title, subtitle: subtitle, labels: labels, staff: staff),
       handsOnly: p.isHandsOnly,
     );
     if (!hasItems) return done(_vary(pattern(), changes), _subtitle(names));

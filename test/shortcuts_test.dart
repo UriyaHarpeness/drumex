@@ -83,7 +83,7 @@ void main() {
     expect(_status('85 bpm'), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.arrowDown, shift: true);
     expect(_status('84 bpm'), findsOneWidget);
-    await _key(tester, LogicalKeyboardKey.keyT);
+    await _key(tester, LogicalKeyboardKey.keyR);
     expect(_status('80 bpm'), findsOneWidget);
 
     expect(find.byTooltip('Loop on (L)'), findsOneWidget);

@@ -14,6 +14,10 @@ enum HandsView {
   voices,
 }
 
+/// How drum set parts are written: on the five-line staff, or on two lines, the hands on the
+/// upper line and the feet on the lower (as in many groove books).
+enum DrumStaff { fiveLines, twoLines }
+
 /// One stroke at an absolute [time] (whole notes from the start of the pattern).
 class Hit {
   final String instrument;
@@ -269,8 +273,18 @@ class Pattern {
 
   /// Compiles to a [Score] for display and playback. [labels] marks bars by index (like
   /// exercise numbers), with a double barline before each labelled bar.
-  Score toScore({String? title, String? subtitle, String? composer, DrumKit? kit, Map<int, String> labels = const {}}) {
-    final k = kit ?? DrumKit.standard();
+  /// Hands-only parts always get their own two lines; [staff] is for the drum set.
+  Score toScore({
+    String? title,
+    String? subtitle,
+    String? composer,
+    DrumKit? kit,
+    Map<int, String> labels = const {},
+    DrumStaff staff = DrumStaff.fiveLines,
+  }) {
+    final hands = hits.isNotEmpty && hits.every((h) => handInstruments.contains(h.instrument));
+    final twoLines = !hands && staff == DrumStaff.twoLines;
+    final k = twoLines ? (kit ?? DrumKit.standard()).onTwoLines() : kit ?? DrumKit.standard();
     final f = fitted();
     labels = {...f.labels, ...labels};
     final starts = f.barStarts;
@@ -307,9 +321,8 @@ class Pattern {
       previous = spec.time;
     }
     final first = f.bars.first.time;
-    final hands = f.hits.isNotEmpty && f.hits.every((h) => handInstruments.contains(h.instrument));
     return Score(
-      staffLines: hands ? 2 : 5,
+      staffLines: hands || twoLines ? 2 : 5,
       title: title,
       subtitle: subtitle,
       composer: composer,
