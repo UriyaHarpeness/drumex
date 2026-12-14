@@ -85,6 +85,16 @@ const variationReference = <VariationHelp>[
     example: 'replace hh with ride',
     meaning: 'Move notes to another instrument.',
   ),
+  (
+    syntax: 'replace <inst> with <inst>, <inst>... [in turn]',
+    example: 'replace accented sn with t1, t2, ft in turn',
+    meaning: 'Take turns: the first note goes to the first drum, the next to the second, and so on, across barlines.',
+  ),
+  (
+    syntax: 'replace left-hand <inst> with <inst>',
+    example: 'replace left-hand sn with ft',
+    meaning: 'Move one hand around the kit (after a sticking, or with the sticking row of a tab).',
+  ),
   (syntax: 'swap <inst> and <inst>', example: 'swap sn and bd', meaning: 'Exchange two instruments.'),
   (
     syntax: 'add [buzz|flam|ghost|accented|...] <inst> on <positions> [in <bars>]',
@@ -210,6 +220,10 @@ const noteKindReference = <ReferenceRow>[
   (example: 'open hh', meaning: 'Open hi-hat notes; "closed" and "half-open" likewise.'),
   (example: 'rimshot sn', meaning: 'Rimshots; "cross-stick" likewise.'),
   (example: 'choked cr', meaning: 'Choked cymbal notes.'),
+  (
+    example: 'right-hand sn, left sn',
+    meaning: 'By the sticking: notes the right (or left) hand plays. Notes without sticking are neither.',
+  ),
   (example: 'accented flam sn', meaning: 'Kinds combine: accented flams.'),
   (example: 'ghost notes', meaning: 'Without an instrument: those notes on any instrument.'),
 ];
@@ -373,6 +387,10 @@ final Map<String, _Kind> _kinds = {
   'rimshot': _mod(NoteModifier.rimshot),
   'cross-stick': _mod(NoteModifier.crossStick),
   'choked': _mod(NoteModifier.choke),
+  'right-hand': _Kind((h) => h.sticking == 'R' || h.sticking == 'B'),
+  'left-hand': _Kind((h) => h.sticking == 'L' || h.sticking == 'B'),
+  'right': _Kind((h) => h.sticking == 'R' || h.sticking == 'B'),
+  'left': _Kind((h) => h.sticking == 'L' || h.sticking == 'B'),
 };
 
 /// [inner] moved by [offset] (negative is earlier), wrapping around the pattern.
@@ -1324,18 +1342,35 @@ class _Parser {
   }
 
   _Op _replace() {
-    const usage = 'replace [kind] <inst> with <inst> [on <positions>]';
+    const usage = 'replace [kind] <inst> with <inst>[, <inst>... in turn] [on <positions>]';
     final kind = this.kind();
     final from = instruments() ?? fail('missing instrument — usage: $usage');
     if (!accept('with') && !accept('by') && !accept('to')) fail('usage: $usage');
-    final to = requireInstrument(usage);
+    final to = [requireInstrument(usage)];
+    while (!done) {
+      final save = i;
+      if (!accept('and')) accept('then');
+      final next = instrument();
+      if (next == null) {
+        i = save;
+        break;
+      }
+      to.add(next);
+    }
+    if (peek == 'in' && i + 1 < t.length && const {'turn', 'turns', 'order'}.contains(t[i + 1])) i += 2;
     final s = selection(instruments: false)
       ..instruments = from
       ..kind = kind;
     end(usage);
     return op((p, c) {
       final r = _Resolver(p, s);
-      return _dedupe(p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? _moveTo(h, to) : h]));
+      // Notes at the same time share a turn; turns run across barlines.
+      final times = {
+        for (final h in p.hits)
+          if (r.hit(h)) h.time,
+      }.toList()..sort();
+      final turn = {for (final (k, t) in times.indexed) t: to[k % to.length]};
+      return _dedupe(p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? _moveTo(h, turn[h.time]!) : h]));
     });
   }
 

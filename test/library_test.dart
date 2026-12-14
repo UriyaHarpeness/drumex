@@ -845,4 +845,33 @@ pages:
       );
     });
   });
+
+  group('hands and turns', () {
+    test('notes by hand', () {
+      final p = applyVariation(parseTab('sn | xxxxxxxx |'), 'sticking rrl\nreplace left-hand sn with ft');
+      final ft = [
+        for (final h in p.hits)
+          if (h.instrument == Drums.floorTom) (h.time / Fraction(1, 8)).numerator,
+      ]..sort();
+      expect(ft, [2, 5]);
+      final accents = applyVariation(parseTab('sn | xxxx |'), 'sticking natural 4ths\nsticking rl\naccent right sn');
+      expect(accents.hits.where((h) => h.articulations.isNotEmpty), hasLength(2));
+      expect(applyVariation(parseTab('R | x.x. |\nL | .x.x |'), 'remove right').hits, hasLength(2));
+    });
+
+    test('replace in turn', () {
+      final p = applyVariation(
+        parseTab('sn | X.x.X.x.X.x.X.x. |\nbd | x.......x....... |'),
+        'replace accented sn with t1, t2, ft in turn',
+      );
+      final moved = [
+        for (final h in [...p.hits]..sort((a, b) => a.time.compareTo(b.time)))
+          if (h.articulations.isNotEmpty) h.instrument,
+      ];
+      expect(moved, [Drums.highTom, Drums.midTom, Drums.floorTom, Drums.highTom]);
+      expect(p.hits.where((h) => h.instrument == Drums.snare), hasLength(4));
+      final noTurn = applyVariation(parseTab('sn | x.x. |'), 'replace sn with t1 and t2 on 1 and 3');
+      expect({for (final h in noTurn.hits) h.instrument}, {Drums.highTom, Drums.midTom});
+    });
+  });
 }

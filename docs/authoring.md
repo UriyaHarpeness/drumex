@@ -341,6 +341,7 @@ errors while you type.
 | `tempo <bpm>` / `+10` / `80%` | `tempo 70%` |
 | `swing [16ths]` / `straight` | `swing` |
 | `replace <inst> with <inst> [where]` | `replace hh with ride on beats` |
+| `replace <inst> with <inst>, <inst>... in turn` | `replace accented sn with t1, t2, ft in turn` (each note goes to the next drum, across barlines) |
 | `swap <inst> and <inst>` | `swap sn and bd` |
 | `add [techniques] <inst> on <positions> [in <bars>]` | `add hf on 2 and 4`, `add buzz sn on 2 and 4`, `add accented flam sn on 4`, `add crash with bd on 1 in bar 1` |
 | `remove [inst] [where]` | `remove sn except on 2 and 4` |
@@ -383,7 +384,8 @@ gives 160, exactly 32 groups of five.
 
 **Kinds of notes**: before an instrument, a kind picks only some of its notes: `plain` (no accent,
 ghost or technique), `accented`, `unaccented`, `ghost`, `flam`, `drag`, `ruff`, `buzz`, `open`,
-`closed`, `half-open`, `rimshot`, `cross-stick`, `choked`. They combine (`accented flam sn`), and
+`closed`, `half-open`, `rimshot`, `cross-stick`, `choked`, and by the sticking `right-hand` /
+`left-hand` (or `right` / `left`): `replace left-hand sn with ft`. They combine (`accented flam sn`), and
 without an instrument pick those notes anywhere (`remove ghost notes`). They work wherever notes
 are picked: `double plain sn by 1/32`, `add cr on every accented sn`, `add hf with ghost sn`,
 `replace accented sn with t1`. Over a reading page,
