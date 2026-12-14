@@ -798,4 +798,51 @@ pages:
       expect(() => Variation.parse('double plain'), throwsA(isA<SourceError>()));
     });
   });
+
+  group('double strokes, between and natural sticking', () {
+    String sticking(Pattern p) {
+      final hits = [...p.hits]..sort((a, b) => a.time.compareTo(b.time));
+      return [for (final h in hits) h.sticking ?? '-'].join();
+    }
+
+    test('doubled notes keep their sticking', () {
+      final p = applyVariation(
+        parseTab('sn | x.......x....... |'),
+        'accent on sd\nadd ghost sn every sixteenth\nsticking rl\ndouble ghost sn by 1/32',
+      );
+      final hits = [...p.hits]..sort((a, b) => a.time.compareTo(b.time));
+      expect(hits.take(5).map((h) => h.sticking).join(), 'RLLRR');
+      expect(hits.every((h) => h.sticking != null), isTrue);
+    });
+
+    test('between runs from each start note up to the next end note', () {
+      final tab = parseTab('sn | ..X...x...X..... |\nbd | x.....x......x.. |');
+      final p = applyVariation(tab, 'add hh on every 16th between accented sn and bd');
+      final hh = [
+        for (final h in p.hits)
+          if (h.instrument == Drums.hihat) (h.time / Fraction(1, 16)).numerator,
+      ]..sort();
+      expect(hh, [2, 3, 4, 5, 10, 11, 12]);
+    });
+
+    test('between wraps around the pattern', () {
+      final tab = parseTab('sn | ............X... |\nbd | ..x............. |');
+      final p = applyVariation(tab, 'add hh on every 8th between sn and bd');
+      final hh = [
+        for (final h in p.hits)
+          if (h.instrument == Drums.hihat) (h.time / Fraction(1, 16)).numerator,
+      ]..sort();
+      expect(hh, [0, 12, 14]);
+    });
+
+    test('natural sticking follows the grid', () {
+      final p = applyVariation(parseTab('sn | x..xx.x..x.x.... |'), 'sticking natural');
+      expect(sticking(p), 'RLRRLL');
+      expect(sticking(applyVariation(parseTab('sn | x..xx.x..x.x.... |'), 'sticking natural lead left')), 'LRLLRR');
+      expect(
+        () => applyVariation(parseTab('sn | x..xx.x..x.x.... |'), 'sticking natural 8ths'),
+        throwsA(isA<SourceError>().having((e) => e.message, 'message', contains('8th grid'))),
+      );
+    });
+  });
 }

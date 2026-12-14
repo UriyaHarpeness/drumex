@@ -13,7 +13,7 @@ enum _Kind { verb, instrument, position, value, word, comment, other }
 const _words = {
   'on', 'at', 'with', 'without', 'except', 'but', 'not', 'in', 'bar', 'bars', 'by', 'as', 'and', 'of', //
   'the', 'to', 'for', 'last', 'first', 'odd', 'even', 'earlier', 'later', 'continuous', 'left', 'right',
-  'only', 'every', 'a', 'an', 'after', 'before', 'from', 'times', 'x',
+  'only', 'every', 'a', 'an', 'after', 'before', 'from', 'times', 'x', 'between', 'natural',
 };
 
 const _positionWords = {

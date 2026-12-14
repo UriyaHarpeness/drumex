@@ -146,8 +146,8 @@ const variationReference = <VariationHelp>[
   ),
   (
     syntax: 'double <inst> [by <duration>] [where]',
-    example: 'double bd by 16th',
-    meaning: 'Add a second note right after each one.',
+    example: 'double ghost sn by 1/32',
+    meaning: 'Add a second note right after each one, in the same hand (a double stroke keeps its sticking).',
   ),
   (
     syntax: 'shift [inst] by <duration> [earlier]',
@@ -164,6 +164,13 @@ const variationReference = <VariationHelp>[
     syntax: 'sticking <RL...|name> [lead left] [where]',
     example: 'sticking paradiddle',
     meaning: 'Sticking for the hand notes: singles, doubles, paradiddle, double paradiddle, paradiddle-diddle, or letters. "sticking off" removes it.',
+  ),
+  (
+    syntax: 'sticking natural [<grid>] [lead left]',
+    example: 'sticking natural',
+    meaning:
+        'Hand to hand by where each note falls: right on the 16ths that land on a beat or an "and", left on '
+        '"e" and "a", as if the hands kept moving in 16ths. "sticking natural 8ths" for an 8th-note motion.',
   ),
   (syntax: 'lead left', example: 'lead left', meaning: 'Swap R and L.'),
   (syntax: 'repeat <n> | bars <a>-<b>', example: 'repeat 2', meaning: 'Repeat the pattern, or keep some of its bars.'),
@@ -186,7 +193,7 @@ const positionsHelp =
     'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, 1, 3 and 4 of every 5/16, '
     'every 5/16 at 1/16 and 3/16, everywhere. '
     'Where: on <positions>, except <positions>, in bar 2, in bars 1-2, in last bar, in odd bars, '
-    'in every 4th bar, with <inst>, without <inst>. '
+    'in every 4th bar, with <inst>, without <inst>, between <inst> and <inst>. '
     'Kinds of notes before an instrument: plain, accented, unaccented, ghost, flam, buzz, open, rimshot...';
 
 /// One row of the reference tables in the help: an example and what it means.
@@ -234,6 +241,10 @@ const whereReference = <ReferenceRow>[
   (example: 'in last bar, in odd bars, in every 4th bar', meaning: 'Bars by their place.'),
   (example: 'with bd, with accented sn', meaning: 'Only where that instrument (or kind of note) also plays.'),
   (example: 'without hh', meaning: 'Only where it does not.'),
+  (
+    example: 'between accented sn and bd',
+    meaning: 'From each accented snare note up to (not on) the next bass drum note, around the pattern.',
+  ),
 ];
 
 /// Every word that names a kind of note, for highlighting.
@@ -421,12 +432,16 @@ class _Selection {
   final List<_Pos> on = [];
   final List<_Pos> except = [];
   _Bars? bars;
+
+  /// From each note of the first up to (not on) the next note of the second: "between accented sn and bd".
+  (_InstPos, _InstPos)? between;
   String? withInst;
   String? withoutInst;
   _Kind? withKind;
   _Kind? withoutKind;
 
-  bool get hasWhere => on.isNotEmpty || except.isNotEmpty || bars != null || withInst != null || withoutInst != null;
+  bool get hasWhere =>
+      on.isNotEmpty || except.isNotEmpty || bars != null || between != null || withInst != null || withoutInst != null;
 }
 
 /// Resolves a selection against a pattern.
@@ -449,7 +464,35 @@ class _Resolver {
   bool _context(Fraction t) =>
       _barOk(t) &&
       (s.withInst == null || _withTimes.contains(t)) &&
-      (s.withoutInst == null || !_withoutTimes.contains(t));
+      (s.withoutInst == null || !_withoutTimes.contains(t)) &&
+      (s.between == null || _between(t));
+
+  late final (List<Fraction>, List<Fraction>)? _ends = s.between == null
+      ? null
+      : (
+          ({
+            for (final h in p.hits)
+              if (s.between!.$1.test(h)) h.time,
+          }.toList()..sort()),
+          ({
+            for (final h in p.hits)
+              if (s.between!.$2.test(h)) h.time,
+          }.toList()..sort()),
+        );
+
+  /// Whether [t] is from a start note up to (not on) the next end note, around the pattern.
+  bool _between(Fraction t) {
+    final (starts, ends) = _ends!;
+    if (starts.isEmpty) return false;
+    final start = starts.lastWhere((a) => a <= t, orElse: () => starts.last - p.length);
+    Fraction? end;
+    for (final b in ends) {
+      for (final x in [b - p.length, b, b + p.length]) {
+        if (x > start && (end == null || x < end)) end = x;
+      }
+    }
+    return end == null || t < end;
+  }
 
   bool _picks(Hit h) => (s.instruments?.contains(h.instrument) ?? true) && (s.kind?.test(h) ?? true);
 
@@ -1069,6 +1112,16 @@ class _Parser {
         s.except.addAll(positions());
       } else if (accept('in')) {
         s.bars = bars();
+      } else if (accept('between')) {
+        const usage = 'between [kind] <inst> and [kind] <inst>';
+        _InstPos one() {
+          final k = kind();
+          return _InstPos({requireInstrument(usage)}, 1, k);
+        }
+
+        final from = one();
+        if (!accept('and') && !accept('to')) fail('usage: $usage');
+        s.between = (from, one());
       } else if (accept('with')) {
         s.withKind = kind();
         s.withInst = requireInstrument('with [kind] <instrument>');
@@ -1354,6 +1407,7 @@ class _Parser {
         s.on.addAll(more.on);
         s.except.addAll(more.except);
         s.bars ??= more.bars;
+        s.between ??= more.between;
         if (more.withInst != null) {
           s.withInst = more.withInst;
           s.withKind = more.withKind;
@@ -1462,6 +1516,7 @@ class _Parser {
     s.on.addAll(more.on);
     s.except.addAll(more.except);
     s.bars ??= more.bars;
+    s.between ??= more.between;
     end(usage);
     if (s.instruments == null && s.kind == null) fail('say which instrument — usage: $usage');
     return op((p, c) {
@@ -1472,7 +1527,7 @@ class _Parser {
           ...p.hits,
           for (final h in p.hits)
             if (r.hit(h) && h.time + by < p.length && !existing.contains((h.instrument, h.time + by)))
-              h.copyWith(time: h.time + by, sticking: () => null),
+              h.copyWith(time: h.time + by),
         ],
       );
     });
@@ -1536,6 +1591,11 @@ class _Parser {
       }
     }
     final clear = seq == null && (accept('off') || accept('none') || accept('clear'));
+    Fraction? natural;
+    if (seq == null && !clear && (accept('natural') || accept('hand-to-hand'))) {
+      natural = grid() ?? Fraction(1, 16);
+      seq = 'RL';
+    }
     if (seq == null && !clear) {
       final letters = StringBuffer();
       while (!done && RegExp(r'^[rlb]+$').hasMatch(peek!)) {
@@ -1562,6 +1622,15 @@ class _Parser {
           if (r.hit(h) && c.voiceOf(h.instrument) == Voice.up) h.time,
       }.toList()..sort();
       for (var k = 0; k < times.length; k++) {
+        var letter = letters[k % letters.length];
+        if (natural != null) {
+          final bar = p.barAt(times[k]);
+          final slot = (times[k] - bar.start) / natural;
+          if (slot.denominator != 1) {
+            throw _ApplyError('a note in bar ${bar.index + 1} is not on the ${_gridName(natural)} grid');
+          }
+          letter = letters[slot.numerator % 2];
+        }
         final idx = out.indexWhere(
           (h) =>
               h.time == times[k] &&
@@ -1569,7 +1638,7 @@ class _Parser {
               (s.instruments?.contains(h.instrument) ?? true) &&
               (s.kind?.test(h) ?? true),
         );
-        out[idx] = out[idx].copyWith(sticking: () => letters[k % letters.length]);
+        out[idx] = out[idx].copyWith(sticking: () => letter);
       }
       return p.copyWith(hits: out);
     });

@@ -350,11 +350,12 @@ errors while you type.
 | `flam` `drag` `ruff` `buzz` `rimshot` `cross-stick` `bell` `choke` | `flam sn on 2 and 4` |
 | `plain [inst] [where]` | removes accents, ghosts and techniques |
 | `fill <grid> with [techniques] <inst> [where]` | `fill 16ths with ghost sn` |
-| `double <inst> [by <duration>]` | `double bd by 16th` |
+| `double <inst> [by <duration>]` | `double ghost sn by 1/32` (the second stroke keeps the sticking) |
 | `shift [inst] by <duration> [earlier]` | `shift bd by 16th` |
 | `half time` / `double time` | |
 | `play <grid> as <grid>` | `play 16ths as triplets` |
 | `sticking <letters or name> [lead left]` | `sticking paradiddle`, `sticking RLRRLL` |
+| `sticking natural [<grid>]` | right on the beats and "ands", left on "e" and "a" (hand to hand in 16ths) |
 | `lead left` | swaps R and L |
 | `repeat <n>` / `bars <a>-<b>` | `repeat 2`, `bars 1-2` |
 | `use <part>` / `layer <part>` / `then <part>` | `use threes-2`, `layer bd-quarters` |
@@ -398,7 +399,9 @@ accents the written notes, fills the other 16ths, and doubles only the added one
 
 **Where**: `on <positions>`, `except <positions>`, `in bar 2`, `in bars 1-2`, `in last bar`,
 `in odd bars`, `in every 4th bar`, `in every other bar`, `in every 2 bars`, `with <inst>` (only where
-it also plays), `without <inst>`.
+it also plays), `without <inst>`, `between <inst> and <inst>` (from each note of the first up to,
+not on, the next note of the second: `add hh on every 16th between accented sn and bd` keeps the
+hi-hat going from every accent until the bass drum).
 
 **Durations**: `16th`, `8th`, `quarter`, `half`, `1/4`, `1/2`, `quarter-note`, `dotted 8th`,
 `triplet`, `16th triplet`, `beat`, `1/8`, `2 16ths`.
