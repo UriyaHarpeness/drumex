@@ -10,6 +10,7 @@ import 'synth.dart';
 enum DrumSound {
   kick,
   snare,
+  snareBuzz,
   rimshot,
   crossStick,
   hatClosed,
@@ -35,8 +36,9 @@ enum DrumSound {
 }
 
 /// The sound for [instrument] played with [modifiers].
-DrumSound drumSoundFor(String instrument, Set<NoteModifier> modifiers) => switch (instrument) {
+DrumSound drumSoundFor(String instrument, Set<NoteModifier> modifiers, {bool buzz = false}) => switch (instrument) {
   Drums.bass || Drums.bass2 => DrumSound.kick,
+  Drums.snare when buzz => DrumSound.snareBuzz,
   Drums.snare when modifiers.contains(NoteModifier.rimshot) => DrumSound.rimshot,
   Drums.snare when modifiers.contains(NoteModifier.crossStick) => DrumSound.crossStick,
   Drums.snare => DrumSound.snare,

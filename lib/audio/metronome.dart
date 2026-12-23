@@ -208,7 +208,7 @@ class SoloudClickSound implements ClickSound {
 
   @override
   void scheduleNote(PracticeNote note, Duration at) {
-    final sound = drumSoundFor(note.instrument, note.modifiers);
+    final sound = drumSoundFor(note.instrument, note.modifiers, buzz: note.buzz);
     final takes = _drums[(sound, Touch.of(note.velocity))];
     if (!_ready || takes == null) return;
     if (hatSounds.contains(sound)) _chokeHat(at);
@@ -233,7 +233,7 @@ class SoloudClickSound implements ClickSound {
 
   @override
   void playNote(PracticeNote note) {
-    final sound = drumSoundFor(note.instrument, note.modifiers);
+    final sound = drumSoundFor(note.instrument, note.modifiers, buzz: note.buzz);
     final takes = _drums[(sound, Touch.of(note.velocity))];
     if (!_ready || takes == null) return;
     if (_ringingHat case (final handle, _) when hatSounds.contains(sound)) {

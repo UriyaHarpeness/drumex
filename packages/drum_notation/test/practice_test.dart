@@ -279,7 +279,7 @@ void main() {
       expect(notes.take(3).map((n) => n.velocity), [1.0, 0.3, 0.75]);
     });
 
-    test('flams come just before the note; buzz rolls are written out', () {
+    test('flams come just before the note; buzz rolls use buzz strokes', () {
       final plan = PracticePlan(
         score([
           Rest(Dur.quarter),
@@ -291,8 +291,18 @@ void main() {
       final notes = plan.notesBetween(0, 2);
       expect(notes.first.time, closeTo(0.47, 1e-9));
       expect(notes[1].time, closeTo(0.5, 1e-9));
-      // A half note at 120 bpm is 1 second: sixteen 32nds.
-      expect(notes.where((n) => n.time >= 1), hasLength(16));
+      // A half-note buzz roll repeats a buzz stroke every 16th (8 strokes).
+      final buzzes = notes.where((n) => n.time >= 1).toList();
+      expect(buzzes, hasLength(8));
+      expect(buzzes.every((n) => n.buzz), isTrue);
+
+      // A short buzzed snare note (16th or 8th) is a single buzz stroke.
+      final short = PracticePlan(
+        score([NoteEvent.single(Drums.snare, Dur.sixteenth, roll: const Roll.buzz())]),
+        const PracticeSettings(playNotes: true),
+      ).notesBetween(0, 1);
+      expect(short, hasLength(1));
+      expect(short.single.buzz, isTrue);
     });
   });
 }

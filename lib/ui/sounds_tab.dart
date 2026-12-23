@@ -18,10 +18,15 @@ class SoundScope extends InheritedWidget {
   bool updateShouldNotify(SoundScope old) => sound != old.sound;
 }
 
-typedef _Playable = ({String name, String instrument, Set<NoteModifier> modifiers, String? made});
+typedef _Playable = ({String name, String instrument, Set<NoteModifier> modifiers, bool buzz, String? made});
 
-_Playable _p(String name, String instrument, {Set<NoteModifier> modifiers = const {}, String? made}) =>
-    (name: name, instrument: instrument, modifiers: modifiers, made: made);
+_Playable _p(
+  String name,
+  String instrument, {
+  Set<NoteModifier> modifiers = const {},
+  bool buzz = false,
+  String? made,
+}) => (name: name, instrument: instrument, modifiers: modifiers, buzz: buzz, made: made);
 
 /// Every instrument and way of playing it that has its own sound. `made` tells how, for those that
 /// aren't a plain recording.
@@ -31,6 +36,7 @@ final _groups = <(String, List<_Playable>)>[
     [
       _p('Bass drum', Drums.bass),
       _p('Snare', Drums.snare),
+      _p('Snare, buzz', Drums.snare, buzz: true),
       _p('Snare, rimshot', Drums.snare, modifiers: {NoteModifier.rimshot}),
       _p('Snare, cross stick', Drums.snare, modifiers: {NoteModifier.crossStick}),
       _p('High tom', Drums.highTom, made: 'a small tom, tuned up'),
@@ -119,7 +125,11 @@ class _SoundsTabState extends State<SoundsTab> {
               note: s.made,
               buttons: [
                 for (final (label, velocity) in _strokes)
-                  (label, () => _sound.playNote(PracticeNote(0, s.instrument, velocity, modifiers: s.modifiers))),
+                  (
+                    label,
+                    () =>
+                        _sound.playNote(PracticeNote(0, s.instrument, velocity, modifiers: s.modifiers, buzz: s.buzz)),
+                  ),
               ],
             ),
         ],

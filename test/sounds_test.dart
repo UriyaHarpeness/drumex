@@ -40,7 +40,8 @@ class _Recorder implements ClickSound {
   void scheduleCount(int beat, Duration at) => played.add('say $beat');
 
   @override
-  void playNote(PracticeNote note) => played.add('play ${drumSoundFor(note.instrument, note.modifiers).name}');
+  void playNote(PracticeNote note) =>
+      played.add('play ${drumSoundFor(note.instrument, note.modifiers, buzz: note.buzz).name}');
 
   @override
   void playClick(PracticeClick click, ClickTone tone) => played.add('play ${tone.name} ${click.level.name}');
@@ -104,6 +105,7 @@ void main() {
 
   test('instruments and modifiers pick their sounds', () {
     expect(drumSoundFor(Drums.bass, const {}), DrumSound.kick);
+    expect(drumSoundFor(Drums.snare, const {}, buzz: true), DrumSound.snareBuzz);
     expect(drumSoundFor(Drums.snare, const {NoteModifier.rimshot}), DrumSound.rimshot);
     expect(drumSoundFor(Drums.snare, const {NoteModifier.crossStick}), DrumSound.crossStick);
     expect(drumSoundFor(Drums.hihat, const {NoteModifier.open}), DrumSound.hatOpen);

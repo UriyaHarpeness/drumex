@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../model/elements.dart';
 import '../model/fraction.dart';
+import '../model/instrument.dart';
 import '../model/score.dart';
 import '../model/time_signature.dart';
 import 'click_pattern.dart';
@@ -168,7 +169,10 @@ class PracticeNote {
   /// The instrument's modifiers (rimshot, cross stick, open, bell...), for choosing a sound.
   final Set<NoteModifier> modifiers;
 
-  const PracticeNote(this.time, this.instrument, this.velocity, {this.modifiers = const {}});
+  /// Whether this is a buzz (multiple-bounce) stroke.
+  final bool buzz;
+
+  const PracticeNote(this.time, this.instrument, this.velocity, {this.modifiers = const {}, this.buzz = false});
 
   @override
   String toString() => 'PracticeNote(${time.toStringAsFixed(3)}, $instrument, ${velocity.toStringAsFixed(2)})';
@@ -181,8 +185,9 @@ class _Onset {
   final String instrument;
   final double velocity;
   final Set<NoteModifier> modifiers;
+  final bool buzz;
 
-  const _Onset(this.position, this.instrument, this.velocity, this.modifiers, {this.lead = 0});
+  const _Onset(this.position, this.instrument, this.velocity, this.modifiers, {this.lead = 0, this.buzz = false});
 }
 
 /// Every note in [score] in time order, with grace notes and rolls written out.
@@ -214,8 +219,19 @@ List<_Onset> _onsets(Score score, ScoreTimeline timeline) {
                 final roll = e.roll;
                 if (roll == null) {
                   out.add(_Onset(pos, n.instrument, velocity, n.modifiers));
+                } else if (roll.type == RollType.buzz && n.instrument == Drums.snare) {
+                  // A short buzzed snare note is a single press stroke; longer ones repeat every 16th.
+                  if (length <= 1 / 8 + 1e-9) {
+                    out.add(_Onset(pos, n.instrument, velocity, n.modifiers, buzz: true));
+                  } else {
+                    for (var t = 0.0; t < length - 1e-9; t += 1 / 16) {
+                      out.add(
+                        _Onset(pos + t, n.instrument, t == 0 ? velocity : velocity * 0.8, n.modifiers, buzz: true),
+                      );
+                    }
+                  }
                 } else {
-                  // Buzz rolls as 32nds; measured rolls by their slashes (one slash is 8ths).
+                  // Measured rolls by their slashes (one slash is 8ths); non-snare buzzes as 32nds.
                   final step = roll.type == RollType.buzz ? 1 / 32 : 1 / (4 << roll.strokes.clamp(1, 4));
                   for (var t = 0.0; t < length - 1e-9; t += step) {
                     out.add(_Onset(pos + t, n.instrument, t == 0 ? velocity : velocity * 0.6, n.modifiers));
@@ -457,7 +473,9 @@ class PracticePlan {
       for (final n in notes) {
         if (n.position < passFrom - 1e-9 || n.position >= rangeEnd - 1e-9) continue;
         final t = start + (timeline.secondsAt(n.position) - passSeconds) / scale - n.lead;
-        if (t >= from && t < to) out.add(PracticeNote(t, n.instrument, n.velocity, modifiers: n.modifiers));
+        if (t >= from && t < to) {
+          out.add(PracticeNote(t, n.instrument, n.velocity, modifiers: n.modifiers, buzz: n.buzz));
+        }
       }
       if (passStart(k + 1) <= start) break;
     }

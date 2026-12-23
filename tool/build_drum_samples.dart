@@ -86,6 +86,7 @@ final _recipes = [
   ),
   for (final (name, stroke, layers) in const [
     ('snare', 'center', [6, 20, 33]),
+    ('snareBuzz', 'buzz', [3, 7, 11]),
     ('rimshot', 'rimshot', [3, 7, 11]),
     ('crossStick', 'crossstick', [4, 9, 15]),
   ])
