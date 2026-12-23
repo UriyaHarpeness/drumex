@@ -6,7 +6,7 @@ import '../app_settings.dart';
 import '../library/library.dart';
 import '../library/library_source.dart';
 import '../library/pattern.dart';
-import '../metronome.dart';
+import '../audio/metronome.dart';
 import '../practice_panel.dart';
 import '../tap_tempo.dart';
 import 'common.dart';
@@ -84,7 +84,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     final settings = AppScope.of(context);
     _player.syncOffset = Duration(milliseconds: settings.syncOffsetMs);
     _sounds.spokenCountIn = settings.spokenCountIn;
-    _player.settings = _player.settings.copyWith(playNotes: settings.playNotes);
+    widget.clickSound.setClick(settings.clickTone, settings.clickVolume);
+    _player.settings = _player.settings.copyWith(playNotes: settings.playNotes, clickPattern: settings.clickPattern);
     _followReload();
     if (settings.hands == _builtHands && settings.drumStaffFor(_exercise.layout) == _builtStaff) return;
     final first = _builtHands == null;
@@ -313,6 +314,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         onChanged: (s) {
           _player.settings = s;
           if (s.playNotes != settings.playNotes) settings.playNotes = s.playNotes;
+          if (s.clickPattern != settings.clickPattern) settings.clickPattern = s.clickPattern;
         },
         syncOffsetMs: settings.syncOffsetMs,
         onSyncOffsetChanged: (ms) => settings.syncOffsetMs = ms,
@@ -321,6 +323,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         onMutedChanged: (muted) => _sounds.muted = muted,
         spokenCountIn: settings.spokenCountIn,
         onSpokenCountInChanged: (v) => settings.spokenCountIn = v,
+        beatCounts: {for (final ts in _controller.timeline!.timeSignatures) ts.beatStarts.length}.toList()..sort(),
+        clickTone: settings.clickTone,
+        onClickToneChanged: (t) => settings.clickTone = t,
+        clickVolume: settings.clickVolume,
+        onClickVolumeChanged: (v) => settings.clickVolume = v,
       ),
     );
   }

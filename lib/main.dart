@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'app_settings.dart';
 import 'library/library_source.dart';
-import 'metronome.dart';
+import 'audio/metronome.dart';
 import 'startup.dart';
 import 'ui/help_page.dart';
 import 'ui/shortcuts.dart';

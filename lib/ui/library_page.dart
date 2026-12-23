@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../library/library.dart';
 import '../library/library_source.dart';
-import '../metronome.dart';
+import '../audio/metronome.dart';
 import 'common.dart';
 import 'exercise_page.dart';
 import 'help_page.dart';

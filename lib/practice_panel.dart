@@ -1,7 +1,9 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 
+import 'audio/click_sounds.dart';
 import 'tap_tempo.dart';
+import 'ui/click_settings.dart';
 
 /// Practice settings expressed in bpm of the score's first tempo.
 class PracticeTempo {
@@ -37,6 +39,13 @@ class PracticeSheet extends StatefulWidget {
   final bool spokenCountIn;
   final ValueChanged<bool>? onSpokenCountInChanged;
 
+  /// The numbers of beats in the score's bars, for setting the click on each beat.
+  final List<int> beatCounts;
+  final ClickTone clickTone;
+  final ValueChanged<ClickTone>? onClickToneChanged;
+  final double clickVolume;
+  final ValueChanged<double>? onClickVolumeChanged;
+
   const PracticeSheet({
     super.key,
     required this.settings,
@@ -50,6 +59,11 @@ class PracticeSheet extends StatefulWidget {
     this.onMutedChanged,
     this.spokenCountIn = false,
     this.onSpokenCountInChanged,
+    this.beatCounts = const [4],
+    this.clickTone = ClickTone.beep,
+    this.onClickToneChanged,
+    this.clickVolume = 1,
+    this.onClickVolumeChanged,
   });
 
   @override
@@ -61,6 +75,8 @@ class _PracticeSheetState extends State<PracticeSheet> {
   late int _sync = widget.syncOffsetMs;
   late final Set<String> _muted = {...widget.muted};
   late bool _spoken = widget.spokenCountIn;
+  late ClickTone _clickTone = widget.clickTone;
+  late double _clickVolume = widget.clickVolume;
 
   static const _gapChoices = [1, 2, 4];
 
@@ -306,6 +322,23 @@ class _PracticeSheetState extends State<PracticeSheet> {
               value: _s.click,
               onChanged: (v) => _set(_s.copyWith(click: v)),
             ),
+            // Shown for the count-in too, which clicks even when the metronome is off.
+            if (_s.click || _s.countInBars > 0)
+              ClickSettings(
+                pattern: _s.clickPattern,
+                onPatternChanged: (p) => _set(_s.copyWith(clickPattern: p)),
+                beatCounts: widget.beatCounts,
+                tone: _clickTone,
+                onToneChanged: (t) {
+                  setState(() => _clickTone = t);
+                  widget.onClickToneChanged?.call(t);
+                },
+                volume: _clickVolume,
+                onVolumeChanged: (v) {
+                  setState(() => _clickVolume = v);
+                  widget.onClickVolumeChanged?.call(v);
+                },
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Gap click'),

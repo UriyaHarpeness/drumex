@@ -34,9 +34,9 @@ void main() {
     final clicks = plan.clicksBetween(0, 3);
     expect(clicks.map((c) => c.time), [0, 0.5, 1, 1.5, 2, 2.5]);
     expect(clicks.where((c) => c.countIn), hasLength(4));
-    expect(clicks.first.accent, ClickAccent.downbeat);
-    expect(clicks[1].accent, ClickAccent.beat);
-    expect(clicks[4].accent, ClickAccent.downbeat);
+    expect(clicks.first.level, BeatLevel.accent);
+    expect(clicks[1].level, BeatLevel.normal);
+    expect(clicks[4].level, BeatLevel.accent);
     expect(plan.stateAt(3).position, closeTo(0.5, 1e-9));
   });
 
@@ -74,7 +74,7 @@ void main() {
     final plan = PracticePlan(_bars(1), const PracticeSettings(click: true, clickSubdivision: 2));
     final clicks = plan.clicksBetween(0, 1);
     expect(clicks.map((c) => c.time), [0, 0.25, 0.5, 0.75]);
-    expect(clicks[1].accent, ClickAccent.subdivision);
+    expect(clicks[1].isSubdivision, isTrue);
 
     final sixEight = Score(
       tempo: Tempo(60, beatUnit: Dur.dotted(Dur.quarter, 1)),
@@ -120,6 +120,50 @@ void main() {
     final plan = PracticePlan(_bars(1), const PracticeSettings(countInBars: 1, clickSubdivision: 2));
     final clicks = plan.clicksBetween(0, 2);
     expect(clicks.map((c) => c.beat), [1, null, 2, null, 3, null, 4, null]);
+  });
+
+  group('click pattern', () {
+    List<BeatLevel> levels(ClickPattern pattern, {int countInBars = 0, int subdivision = 1}) => [
+      for (final c in PracticePlan(
+        _bars(1),
+        PracticeSettings(
+          click: countInBars == 0,
+          countInBars: countInBars,
+          clickPattern: pattern,
+          clickSubdivision: subdivision,
+        ),
+      ).clicksBetween(0, 2))
+        c.level,
+    ];
+
+    test('all beats can sound the same', () {
+      expect(levels(ClickPattern.even), List.filled(4, BeatLevel.normal));
+      expect(levels(ClickPattern.even, countInBars: 1), List.filled(4, BeatLevel.normal));
+    });
+
+    test('beats can be accented, soft or off, by the number of beats in the bar', () {
+      final p = const ClickPattern()
+          .withLevel(0, 4, BeatLevel.off)
+          .withLevel(1, 4, BeatLevel.accent)
+          .withLevel(3, 4, BeatLevel.soft);
+      expect(levels(p), [BeatLevel.accent, BeatLevel.normal, BeatLevel.soft]);
+      expect(levels(p, countInBars: 1), [BeatLevel.normal, BeatLevel.accent, BeatLevel.normal, BeatLevel.soft]);
+      // The subdivisions of a silent beat still click.
+      expect(levels(p, subdivision: 2), hasLength(7));
+      expect(p.levelAt(0, 3), BeatLevel.accent);
+    });
+
+    test('a pattern set back to the default is not custom; equality and saving', () {
+      final p = const ClickPattern().withLevel(2, 4, BeatLevel.soft).withLevel(1, 3, BeatLevel.off);
+      expect(ClickPattern.decode(p.encode()), p);
+      expect(ClickPattern.decode(p.encode()).hashCode, p.hashCode);
+      expect(ClickPattern.decode(ClickPattern.even.encode()), ClickPattern.even);
+      expect(ClickPattern.decode('first An?'), const ClickPattern());
+      expect(ClickPattern.decode(''), const ClickPattern());
+      final back = p.withLevel(2, 4, BeatLevel.normal).withLevel(1, 3, BeatLevel.normal);
+      expect(back, const ClickPattern());
+      expect(p == back, isFalse);
+    });
   });
 
   test('the gap click counts bars from the start of playback', () {

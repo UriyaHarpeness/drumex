@@ -4,6 +4,7 @@ import '../model/elements.dart';
 import '../model/fraction.dart';
 import '../model/score.dart';
 import '../model/time_signature.dart';
+import 'click_pattern.dart';
 import 'timeline.dart';
 
 /// Options for practicing a score: bar range, looping, tempo, count-in and click.
@@ -35,6 +36,9 @@ class PracticeSettings {
   /// Clicks per beat: 1 for beats only, 2 for eighths in 4/4, 3 for triplets...
   final int clickSubdivision;
 
+  /// Which beats are accented, softer or silent.
+  final ClickPattern clickPattern;
+
   /// Gap click: the click plays for [gapClickBars] bars, then is silent for [gapSilentBars],
   /// counting bars from the start of playback and on through every loop (so a one-bar loop
   /// clicks some passes and is silent for others). Off when either is 0.
@@ -54,6 +58,7 @@ class PracticeSettings {
     this.countInBars = 0,
     this.click = false,
     this.clickSubdivision = 1,
+    this.clickPattern = const ClickPattern(),
     this.gapClickBars = 0,
     this.gapSilentBars = 0,
     this.playNotes = false,
@@ -73,6 +78,7 @@ class PracticeSettings {
     int? countInBars,
     bool? click,
     int? clickSubdivision,
+    ClickPattern? clickPattern,
     int? gapClickBars,
     int? gapSilentBars,
     bool? playNotes,
@@ -86,6 +92,7 @@ class PracticeSettings {
     countInBars: countInBars ?? this.countInBars,
     click: click ?? this.click,
     clickSubdivision: clickSubdivision ?? this.clickSubdivision,
+    clickPattern: clickPattern ?? this.clickPattern,
     gapClickBars: gapClickBars ?? this.gapClickBars,
     gapSilentBars: gapSilentBars ?? this.gapSilentBars,
     playNotes: playNotes ?? this.playNotes,
@@ -103,6 +110,7 @@ class PracticeSettings {
       other.countInBars == countInBars &&
       other.click == click &&
       other.clickSubdivision == clickSubdivision &&
+      other.clickPattern == clickPattern &&
       other.gapClickBars == gapClickBars &&
       other.gapSilentBars == gapSilentBars &&
       other.playNotes == playNotes;
@@ -118,6 +126,7 @@ class PracticeSettings {
     countInBars,
     click,
     clickSubdivision,
+    clickPattern,
     gapClickBars,
     gapSilentBars,
     playNotes,
@@ -126,21 +135,24 @@ class PracticeSettings {
 
 enum PracticePhase { countIn, playing, finished }
 
-enum ClickAccent { downbeat, beat, subdivision }
-
 /// A metronome click at [time] seconds after playback started.
 class PracticeClick {
   final double time;
-  final ClickAccent accent;
+
+  /// Never [BeatLevel.off]; subdivisions are [BeatLevel.soft].
+  final BeatLevel level;
   final bool countIn;
 
   /// 1-based beat in the bar, for clicks on a beat (null for subdivisions).
   final int? beat;
 
-  const PracticeClick(this.time, this.accent, {this.countIn = false, this.beat});
+  const PracticeClick(this.time, this.level, {this.countIn = false, this.beat});
+
+  bool get isSubdivision => beat == null;
 
   @override
-  String toString() => 'PracticeClick(${time.toStringAsFixed(3)}, ${accent.name}${countIn ? ', count-in' : ''})';
+  String toString() =>
+      'PracticeClick(${time.toStringAsFixed(3)}, ${isSubdivision ? 'subdivision' : level.name}${countIn ? ', count-in' : ''})';
 }
 
 /// A note to play at [time] seconds after playback started.
@@ -379,9 +391,12 @@ class PracticePlan {
       final secondsPerWhole = timeline.secondsPerWhole[m] / scaleOf(0);
       final barLength = timeline.measureLengths[m].toDouble();
       for (var bar = 0; bar < settings.countInBars; bar++) {
-        for (final (offset, accent, beat) in _beatGrid(ts)) {
+        for (final (offset, level, beat) in _beatGrid(ts)) {
           final t = (bar * barLength + offset) * secondsPerWhole;
-          if (t >= from && t < to) out.add(PracticeClick(t, accent, countIn: true, beat: beat));
+          if (t < from || t >= to) continue;
+          // Beats that are off still count in, so the count-in is always complete.
+          final heard = level == BeatLevel.off ? BeatLevel.normal : level;
+          out.add(PracticeClick(t, heard, countIn: true, beat: beat));
         }
       }
     }
@@ -398,12 +413,13 @@ class PracticePlan {
         if (barStart >= rangeEnd - 1e-9) break;
         if (isSilentBar(k, m)) continue;
         final ts = timeline.timeSignatures[m];
-        for (final (offset, accent, beat) in _beatGrid(ts)) {
+        for (final (offset, level, beat) in _beatGrid(ts)) {
+          if (level == BeatLevel.off) continue;
           final pos = barStart + offset;
           if (pos < passFrom - 1e-9 || pos >= rangeEnd - 1e-9) continue;
           final t = start + (timeline.secondsAt(pos) - passSeconds) / scale;
           if (t >= to) break;
-          if (t >= from) out.add(PracticeClick(t, accent, beat: beat));
+          if (t >= from) out.add(PracticeClick(t, level, beat: beat));
         }
       }
       if (passStart(k + 1) <= start) break;
@@ -447,7 +463,8 @@ class PracticePlan {
     return out;
   }
 
-  Iterable<(double, ClickAccent, int?)> _beatGrid(TimeSignature ts) sync* {
+  /// The clicks of a bar: offset in whole notes, level, and 1-based beat (null between beats).
+  Iterable<(double, BeatLevel, int?)> _beatGrid(TimeSignature ts) sync* {
     final sub = math.max(1, settings.clickSubdivision);
     final starts = ts.beatStarts;
     final lengths = ts.beatLengths;
@@ -457,7 +474,7 @@ class PracticePlan {
       for (var i = 0; i < sub; i++) {
         yield (
           s + len * i / sub,
-          i > 0 ? ClickAccent.subdivision : (b == 0 ? ClickAccent.downbeat : ClickAccent.beat),
+          i > 0 ? BeatLevel.soft : settings.clickPattern.levelAt(b, starts.length),
           i > 0 ? null : b + 1,
         );
       }

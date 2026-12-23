@@ -3,6 +3,7 @@ library;
 
 export 'src/describe.dart';
 export 'src/engine/beaming.dart' show BeamOptions;
+export 'src/engine/click_pattern.dart';
 export 'src/engine/counting.dart' show CountDensity, CountLabels, countFor, countGrids, countOnGrid;
 export 'src/engine/normalize.dart' show NotationException;
 export 'src/engine/practice.dart';

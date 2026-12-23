@@ -2,6 +2,7 @@ import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'audio/click_sounds.dart';
 import 'library/library.dart';
 import 'library/pattern.dart';
 
@@ -14,6 +15,9 @@ class AppSettings extends ChangeNotifier {
   bool _straightBeams = false;
   bool _playNotes = false;
   bool _spokenCountIn = false;
+  ClickPattern _clickPattern = const ClickPattern();
+  ClickTone _clickTone = ClickTone.beep;
+  double _clickVolume = 1;
   CursorMode _cursor = CursorMode.stepped;
   NotationLayoutMode _layout = NotationLayoutMode.page;
   int _syncOffsetMs = 0;
@@ -47,6 +51,18 @@ class AppSettings extends ChangeNotifier {
   /// Say "one, two, three, four" for the count-in instead of clicking.
   bool get spokenCountIn => _spokenCountIn;
   set spokenCountIn(bool v) => _update(() => _spokenCountIn = v);
+
+  /// Which beats the metronome accents, softens or skips.
+  ClickPattern get clickPattern => _clickPattern;
+  set clickPattern(ClickPattern v) => _update(() => _clickPattern = v);
+
+  ClickTone get clickTone => _clickTone;
+  set clickTone(ClickTone v) => _update(() => _clickTone = v);
+
+  /// Metronome volume, from 0 to 1.
+  double get clickVolume => _clickVolume;
+  set clickVolume(double v) => _update(() => _clickVolume = v.clamp(0, 1));
+
   CursorMode get cursor => _cursor;
   NotationLayoutMode get layout => _layout;
   int get syncOffsetMs => _syncOffsetMs;
@@ -135,6 +151,9 @@ class AppSettings extends ChangeNotifier {
       _straightBeams = p.getBool('straightBeams') ?? _straightBeams;
       _playNotes = p.getBool('playNotes') ?? _playNotes;
       _spokenCountIn = p.getBool('spokenCountIn') ?? _spokenCountIn;
+      if (p.getString('clickPattern') case final text?) _clickPattern = ClickPattern.decode(text);
+      _clickTone = pick(ClickTone.values, 'clickTone', _clickTone);
+      _clickVolume = (p.getDouble('clickVolume') ?? _clickVolume).clamp(0, 1);
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
       _zoom = (p.getDouble('zoom') ?? _zoom).clamp(minZoom, maxZoom);
       _evenBars = p.getBool('evenBars');
@@ -161,6 +180,9 @@ class AppSettings extends ChangeNotifier {
     p.setBool('straightBeams', _straightBeams);
     p.setBool('playNotes', _playNotes);
     p.setBool('spokenCountIn', _spokenCountIn);
+    p.setString('clickPattern', _clickPattern.encode());
+    p.setString('clickTone', _clickTone.name);
+    p.setDouble('clickVolume', _clickVolume);
     p.setInt('syncOffsetMs', _syncOffsetMs);
     p.setDouble('zoom', _zoom);
     void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);

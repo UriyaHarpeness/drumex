@@ -110,7 +110,8 @@ const _guide = [
       'To match a tempo you hear, tap it: press Tap next to the tempo in Practice settings (or the T key) along with the beat a few times.',
       'The bar at the bottom turns the drum sounds, the loop and the metronome click on and off. Practice '
           'settings hold the rest: tempo, which bars to play, speeding up on each loop, the count-in (clicked '
-          'or spoken), muting instruments, a gap click that drops out for a few bars to test your time, and '
+          'or spoken), muting instruments, the click (its sound, its volume, and which beats are accented, '
+          'soft or silent; the pattern is kept for each number of beats in a bar), a gap click that drops out for a few bars to test your time, and '
           'a timing correction if the click feels late.',
     ],
   ),
