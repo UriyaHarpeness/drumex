@@ -26,6 +26,7 @@ enum DrumSound {
   tomMid,
   tomLow,
   tomFloor,
+  tomFloor2,
   cowbell,
   woodblock,
   tambourine,
@@ -42,7 +43,8 @@ DrumSound drumSoundFor(String instrument, Set<NoteModifier> modifiers) => switch
   Drums.highTom => DrumSound.tomHigh,
   Drums.midTom => DrumSound.tomMid,
   Drums.lowTom => DrumSound.tomLow,
-  Drums.floorTom || Drums.floorTom2 => DrumSound.tomFloor,
+  Drums.floorTom => DrumSound.tomFloor,
+  Drums.floorTom2 => DrumSound.tomFloor2,
   Drums.hihat when modifiers.contains(NoteModifier.open) => DrumSound.hatOpen,
   Drums.hihat when modifiers.contains(NoteModifier.halfOpen) => DrumSound.hatHalf,
   Drums.hihat => DrumSound.hatClosed,
@@ -82,6 +84,10 @@ enum Touch {
     _ => hard,
   };
 }
+
+/// The volume of a note: about -17 dB for a ghost note, -4 dB for a plain one, and full for an
+/// accent. The recordings of all touches are equally loud, so this alone sets the dynamics.
+double drumGain(double velocity) => math.pow(velocity, 1.6).toDouble();
 
 /// Recordings of each sound at each touch, played in turn so repeated notes aren't identical.
 const drumTakes = 2;

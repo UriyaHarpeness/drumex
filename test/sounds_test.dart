@@ -86,12 +86,20 @@ void main() {
     ]);
     expect(clickGain(accent), greaterThan(clickGain(normal)));
     expect(clickGain(normal), greaterThan(clickGain(soft)));
-    for (final tone in ClickTone.values) {
-      final data = ByteData.sublistView(clickWav(tone, ClickPitch.beat));
-      final peak = [for (var i = 44; i + 1 < data.lengthInBytes; i += 2) data.getInt16(i, Endian.little).abs()]
-          .reduce((a, b) => a > b ? a : b);
-      expect(peak, inInclusiveRange(25000, 32000), reason: tone.name);
-    }
+    final files = {for (final f in Directory('assets/sounds/clicks').listSync()) f.path};
+    expect(files, {
+      for (final tone in ClickTone.values)
+        if (tone != ClickTone.beep)
+          for (final pitch in ClickPitch.values) clickAsset(tone, pitch),
+    });
+    expect(beepWav(ClickPitch.accent), isNot(beepWav(ClickPitch.beat)));
+  });
+
+  test('ghost notes are far below plain ones, and accents clearly above', () {
+    double db(double velocity) => 20 * math.log(drumGain(velocity)) / math.ln10;
+    expect(db(1), 0);
+    expect(db(0.75), inInclusiveRange(-6, -3));
+    expect(db(0.3) - db(0.75), lessThan(-10));
   });
 
   test('instruments and modifiers pick their sounds', () {

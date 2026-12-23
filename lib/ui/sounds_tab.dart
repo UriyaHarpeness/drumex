@@ -35,8 +35,9 @@ final _groups = <(String, List<_Playable>)>[
       _p('Snare, cross stick', Drums.snare, modifiers: {NoteModifier.crossStick}),
       _p('High tom', Drums.highTom, made: 'a small tom, tuned up'),
       _p('Mid tom', Drums.midTom, made: 'the same tom, tuned down'),
-      _p('Low tom', Drums.lowTom, made: 'the floor tom, tuned up'),
+      _p('Low tom', Drums.lowTom),
       _p('Floor tom', Drums.floorTom),
+      _p('Floor tom 2', Drums.floorTom2),
     ],
   ),
   (
@@ -105,7 +106,7 @@ class _SoundsTabState extends State<SoundsTab> {
       children: [
         const Text(
           'Tap to hear each sound as it plays in an exercise. Tap again for another take of the same stroke. '
-          'The drums are public domain recordings: Virtuosity Drums, and Big Rusty Drums for the bass drum and china.',
+          'The drums are public domain recordings: Virtuosity Drums, and Big Rusty Drums for the bass drum, floor toms and china.',
         ),
         for (final (title, sounds) in _groups) ...[
           Padding(

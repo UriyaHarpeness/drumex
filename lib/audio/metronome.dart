@@ -125,9 +125,12 @@ class SoloudClickSound implements ClickSound {
       final soloud = SoLoud.instance;
       if (!soloud.isInitialized) await soloud.init(sampleRate: synthRate, bufferSize: _bufferSize);
       soloud.setMaxActiveVoiceCount(_maxVoices);
-      final (clicks, drums) = await Isolate.run(_synthesize);
-      for (final MapEntry(key: (tone, pitch), value: wav) in clicks.entries) {
-        _clicks[(tone, pitch)] = await soloud.loadMem('click_${tone.name}_${pitch.name}.wav', wav);
+      final (beeps, drums) = await Isolate.run(_synthesize);
+      for (final pitch in ClickPitch.values) {
+        _clicks[(ClickTone.beep, pitch)] = await soloud.loadMem('click_${pitch.name}.wav', beeps[pitch]!);
+        for (final tone in ClickTone.values) {
+          if (tone != ClickTone.beep) _clicks[(tone, pitch)] = await soloud.loadAsset(clickAsset(tone, pitch));
+        }
       }
       for (final sound in DrumSound.values) {
         if (drums[sound] case final wavs?) {
@@ -162,12 +165,9 @@ class SoloudClickSound implements ClickSound {
     }
   }
 
-  /// The clicks, and the takes of the drums that have no recordings, as WAVs.
-  static (Map<_ClickKey, Uint8List>, Map<DrumSound, List<Uint8List>>) _synthesize() => (
-    {
-      for (final tone in ClickTone.values)
-        for (final pitch in ClickPitch.values) (tone, pitch): clickWav(tone, pitch),
-    },
+  /// The beeps, and the takes of the drums that have no recordings, as WAVs.
+  static (Map<ClickPitch, Uint8List>, Map<DrumSound, List<Uint8List>>) _synthesize() => (
+    {for (final pitch in ClickPitch.values) pitch: beepWav(pitch)},
     {
       for (final sound in synthesizedDrums)
         sound: [for (var take = 0; take < drumTakes; take++) synthesizeDrum(sound, take: take)],
@@ -212,7 +212,7 @@ class SoloudClickSound implements ClickSound {
     final takes = _drums[(sound, Touch.of(note.velocity))];
     if (!_ready || takes == null) return;
     if (hatSounds.contains(sound)) _chokeHat(at);
-    final handle = _play(takes.next(), at, volume: note.velocity, pan: panOf(note.instrument));
+    final handle = _play(takes.next(), at, volume: drumGain(note.velocity), pan: panOf(note.instrument));
     if (ringingHats.contains(sound)) _ringingHat = (handle, at);
   }
 
@@ -240,7 +240,7 @@ class SoloudClickSound implements ClickSound {
       SoLoud.instance.stop(handle);
       _ringingHat = null;
     }
-    final handle = SoLoud.instance.play(takes.next(), volume: note.velocity, pan: panOf(note.instrument));
+    final handle = SoLoud.instance.play(takes.next(), volume: drumGain(note.velocity), pan: panOf(note.instrument));
     if (ringingHats.contains(sound)) _ringingHat = (handle, Duration.zero);
   }
 

@@ -69,6 +69,7 @@ flutter:
   assets:
     - assets/library/
     - assets/images/
+    - assets/sounds/clicks/
     - assets/sounds/count/
     - assets/sounds/drums/
 

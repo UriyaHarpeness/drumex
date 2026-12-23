@@ -1,4 +1,4 @@
-// Builds the drum sounds in assets/sounds/drums from public domain (CC0) recordings.
+// Builds the drum and metronome sounds in assets/sounds from public domain (CC0) recordings.
 //
 //   dart run tool/build_drum_samples.dart
 //
@@ -14,24 +14,24 @@ const _bigRusty = 'https://raw.githubusercontent.com/sfzinstruments/karoryfer.bi
 
 const _rate = 44100;
 const _sources = 'build/drum_sources';
-const _output = 'assets/sounds/drums';
+const _output = 'assets/sounds';
 
 /// The touches of `Touch` in lib/audio/drum_sounds.dart, softest first.
 const _touches = ['soft', 'normal', 'hard'];
 
 class _Recipe {
-  /// The app's name for the sound (`DrumSound`).
+  /// The app's name for the sound: a `DrumSound`, or for a click its `ClickTone` and `ClickPitch`.
   final String name;
 
   /// The microphones to mix, as (URL with `{}` for the stroke, gain).
   final List<(String, double)> mics;
 
-  /// The strokes to use: two takes for each touch.
+  /// The strokes to use: two takes for each touch, or a single one for a click.
   final List<List<String>> strokes;
 
   final double seconds;
 
-  /// Peak level, which sets how the instruments balance. Hi-hats and rides are nearly all attack,
+  /// Peak level of the hard strokes, which sets how the instruments balance. Hi-hats and rides are nearly all attack,
   /// so at the same peak they are far quieter than drums and crashes.
   final double peak;
 
@@ -50,6 +50,16 @@ class _Recipe {
     this.pitch = 1,
     this.tone,
   });
+
+  bool get isClick => strokes.length == 1;
+
+  /// The files to write, one for each of the strokes in order.
+  List<String> get files => isClick
+      ? ['$_output/clicks/$name.flac']
+      : [
+          for (final touch in _touches)
+            for (var take = 0; take < 2; take++) '$_output/drums/${name}_${touch}_$take.flac',
+        ];
 }
 
 /// Two takes of each of the velocity layers [layers].
@@ -128,15 +138,29 @@ final _recipes = [
   for (final (name, drum, pitch, seconds) in const [
     ('tomHigh', 'htom', 1.12, 0.9),
     ('tomMid', 'htom', 0.94, 1.0),
-    ('tomLow', 'ltom', 1.2, 1.2),
-    ('tomFloor', 'ltom', 1.0, 1.5),
+    ('tomLow', 'ltom', 1.05, 1.3),
   ])
     _Recipe(
       name,
       [('$_virtuosity/oh/$drum/oh_${drum}_center_{}.flac', 1)],
       _layers([4, 10, 15]),
       seconds: seconds,
-      peak: 0.75,
+      peak: name == 'tomLow' ? 0.95 : 0.75,
+      pitch: pitch,
+    ),
+  for (final (name, inches, layers, pitch) in const [
+    ('tomFloor', 18, [2, 5, 8], 1.1),
+    ('tomFloor2', 22, [2, 4, 7], 1.15),
+  ])
+    _Recipe(
+      name,
+      [
+        ('$_bigRusty/tom_$inches/center/cl/t${inches}_{}.flac', 1),
+        ('$_bigRusty/tom_$inches/center/oh/t${inches}_{}.flac', 1),
+      ],
+      _takes(layers),
+      seconds: 1.3,
+      peak: 0.85,
       pitch: pitch,
     ),
   _Recipe(
@@ -153,10 +177,45 @@ final _recipes = [
     seconds: 0.3,
     peak: 0.7,
   ),
+  for (final (pitch, ratio) in const [('accent', 1.15), ('beat', 1.0), ('subdivision', 0.87)]) ...[
+    _Recipe(
+      'cowbell_$pitch',
+      const [('$_virtuosity/perc/close/cowbell/Cowbell1_Normal_{}_Close.wav', 1)],
+      const [
+        ['v3_rr1'],
+      ],
+      seconds: 0.3,
+      peak: 0.5,
+      pitch: ratio,
+    ),
+    _Recipe(
+      'wood_$pitch',
+      const [('$_virtuosity/perc/oh/woodblock/woodblock_hi_{}.wav', 1)],
+      const [
+        ['vl6_rr1'],
+      ],
+      seconds: 0.2,
+      peak: 0.95,
+      pitch: ratio,
+    ),
+    // Claves: two hardwood sticks struck together. Drumsticks are a little lower and drier.
+    _Recipe(
+      'stick_$pitch',
+      const [('$_virtuosity/perc/close/claves/Claves1_Hit_{}_Close.wav', 1)],
+      const [
+        ['v3_rr1'],
+      ],
+      seconds: 0.12,
+      peak: 0.95,
+      pitch: 0.85 * ratio,
+    ),
+  ],
 ];
 
 Future<void> main() async {
-  Directory(_output).createSync(recursive: true);
+  for (final folder in ['drums', 'clicks']) {
+    Directory('$_output/$folder').createSync(recursive: true);
+  }
   for (final recipe in _recipes) {
     await _build(recipe);
   }
@@ -178,6 +237,7 @@ Future<void> _build(_Recipe recipe) async {
       }),
   ];
 
+  final outputs = <Float64List>[];
   for (var i = 0; i < strokes.length; i++) {
     final mix = Float64List(mics.map((m) => m.$1[i].first.length).reduce(math.max));
     for (final (m, (files, gain)) in mics.indexed) {
@@ -186,16 +246,23 @@ Future<void> _build(_Recipe recipe) async {
         mix[j] += x[j] * gain;
       }
     }
-    final out = _trim(mix, recipe.seconds);
-    final peak = _peak(out);
-    for (var j = 0; j < out.length; j++) {
-      out[j] *= recipe.peak / peak;
+    outputs.add(_trim(mix, recipe.seconds));
+  }
+
+  // Every stroke gets the loudness of the hard ones at [_Recipe.peak]. Levelling by the peak would
+  // make soft strokes the louder ones, as they have less of a spike at the start.
+  final hard = outputs.sublist(recipe.isClick ? 0 : outputs.length - 2);
+  final target = recipe.peak * hard.map((x) => _loudness(x) / _peak(x)).reduce(math.min);
+  for (final (i, file) in recipe.files.indexed) {
+    final x = outputs[i];
+    final gain = math.min(target / _loudness(x), 0.99 / _peak(x));
+    for (var j = 0; j < x.length; j++) {
+      x[j] *= gain;
     }
-    final file = '$_output/${recipe.name}_${_touches[i ~/ 2]}_${i % 2}.flac';
-    await _save(out, file);
+    await _save(x, file);
     stdout.writeln(
-      '$file ${strokes[i].padRight(9)} ${(out.length / _rate).toStringAsFixed(2)} s, '
-      'recorded peak ${_db(peak)} dB, ${File(file).lengthSync() ~/ 1024} KB',
+      '$file ${strokes[i].padRight(9)} ${(x.length / _rate).toStringAsFixed(2)} s, '
+      'peak ${_db(_peak(x))} dB, loudness ${_db(_loudness(x))} dB, ${File(file).lengthSync() ~/ 1024} KB',
     );
   }
 }
@@ -260,6 +327,12 @@ Future<List<int>> _run(String command, List<String> arguments) async {
 }
 
 double _energy(Float64List x) => x.fold(0, (sum, v) => sum + v * v);
+
+/// The average level of the first 150 ms, about what the ear takes in as one stroke.
+double _loudness(Float64List x) {
+  final start = Float64List.sublistView(x, 0, math.min(x.length, _rate * 150 ~/ 1000));
+  return math.sqrt(_energy(start) / start.length);
+}
 
 double _peak(Float64List x) => x.fold(1e-9, (max, v) => math.max(max, v.abs()));
 
