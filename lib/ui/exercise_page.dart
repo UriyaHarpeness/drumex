@@ -323,7 +323,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         onMutedChanged: (muted) => _sounds.muted = muted,
         spokenCountIn: settings.spokenCountIn,
         onSpokenCountInChanged: (v) => settings.spokenCountIn = v,
-        beatCounts: {for (final ts in _controller.timeline!.timeSignatures) ts.beatStarts.length}.toList()..sort(),
+        meters: {for (final ts in _controller.timeline!.timeSignatures) ClickPattern.keyOf(ts): ts}.values.toList(),
         clickTone: settings.clickTone,
         onClickToneChanged: (t) => settings.clickTone = t,
         clickVolume: settings.clickVolume,

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drum_notation/drum_notation.dart';
@@ -44,46 +46,22 @@ class _Recorder implements ClickSound {
 }
 
 void main() {
-  test('every drum sound is audible and fits in 16 bits', () {
-    for (final sound in DrumSound.values) {
-      final wav = drumSoundWav(sound);
-      final data = ByteData.sublistView(wav);
-      var peak = 0;
-      var clipped = 0;
-      for (var i = 44; i + 1 < wav.length; i += 2) {
-        final v = data.getInt16(i, Endian.little).abs();
-        if (v > peak) peak = v;
-        if (v >= 32000) clipped++;
-      }
-      expect(peak, greaterThan(3000), reason: '${sound.name} is too quiet');
-      expect(clipped, lessThan((wav.length - 44) / 2 * 0.001), reason: '${sound.name} clips');
-    }
-  });
+  test('every drum sound has its recordings, or is synthesized', () {
+    final recorded = {
+      for (final sound in DrumSound.values)
+        if (!synthesizedDrums.contains(sound))
+          for (final touch in Touch.values)
+            for (var take = 0; take < drumTakes; take++) drumAsset(sound, touch, take),
+    };
+    final files = {for (final f in Directory('assets/sounds/drums').listSync()) f.path};
+    expect(files, recorded);
 
-  test('harder strokes are brighter, and takes differ', () {
-    // Energy of the sample-to-sample changes over the total: higher for brighter sounds.
-    double brightness(DrumSound sound, Touch touch) {
-      final data = ByteData.sublistView(drumSoundWav(sound, touch: touch));
-      var energy = 0.0, change = 0.0;
-      for (var i = 46; i + 1 < data.lengthInBytes; i += 2) {
-        final v = data.getInt16(i, Endian.little), before = data.getInt16(i - 2, Endian.little);
-        energy += v * v;
-        change += (v - before) * (v - before);
-      }
-      return change / energy;
-    }
-
-    for (final sound in [
-      DrumSound.kick,
-      DrumSound.snare,
-      DrumSound.rimshot,
-      DrumSound.hatClosed,
-      DrumSound.crash,
-      DrumSound.tomFloor,
-    ]) {
-      expect(brightness(sound, Touch.soft), lessThan(brightness(sound, Touch.normal)), reason: sound.name);
-      expect(brightness(sound, Touch.normal), lessThan(brightness(sound, Touch.hard)), reason: sound.name);
-      expect(drumSoundWav(sound, take: 1), isNot(drumSoundWav(sound)), reason: sound.name);
+    for (final sound in synthesizedDrums) {
+      final data = ByteData.sublistView(synthesizeDrum(sound));
+      final peak = [for (var i = 44; i + 1 < data.lengthInBytes; i += 2) data.getInt16(i, Endian.little).abs()]
+          .reduce(math.max);
+      expect(peak, inInclusiveRange(10000, 32000), reason: sound.name);
+      expect(synthesizeDrum(sound, take: 1), isNot(synthesizeDrum(sound)), reason: sound.name);
     }
     expect([0.3, 0.75, 1.0].map(Touch.of), Touch.values);
   });
@@ -109,31 +87,12 @@ void main() {
     }
   });
 
-  test('hi-hats and cymbals are mostly high frequencies', () {
-    // Energy left after a crude low-pass (an 8-sample average, about 5 kHz) is the low part.
-    double lowShare(DrumSound sound) {
-      final data = ByteData.sublistView(drumSoundWav(sound));
-      final x = [for (var i = 44; i + 1 < data.lengthInBytes; i += 2) data.getInt16(i, Endian.little) / 32768];
-      var total = 0.0, low = 0.0;
-      for (var i = 8; i < x.length; i++) {
-        final avg = x.sublist(i - 8, i).reduce((a, b) => a + b) / 8;
-        total += x[i] * x[i];
-        low += avg * avg;
-      }
-      return low / total;
-    }
-
-    for (final sound in [DrumSound.hatClosed, DrumSound.hatOpen, DrumSound.crash, DrumSound.tambourine]) {
-      expect(lowShare(sound), lessThan(0.1), reason: sound.name);
-    }
-    expect(lowShare(DrumSound.kick), greaterThan(0.5));
-  });
-
   test('instruments and modifiers pick their sounds', () {
     expect(drumSoundFor(Drums.bass, const {}), DrumSound.kick);
     expect(drumSoundFor(Drums.snare, const {NoteModifier.rimshot}), DrumSound.rimshot);
     expect(drumSoundFor(Drums.snare, const {NoteModifier.crossStick}), DrumSound.crossStick);
     expect(drumSoundFor(Drums.hihat, const {NoteModifier.open}), DrumSound.hatOpen);
+    expect(drumSoundFor(Drums.hihat, const {NoteModifier.halfOpen}), DrumSound.hatHalf);
     expect(drumSoundFor(Drums.ride, const {NoteModifier.bell}), DrumSound.rideBell);
     expect(drumSoundFor(Drums.leftHand, const {}), DrumSound.pad);
     expect(drumSoundFor('somethingNew', const {}), DrumSound.snare);
@@ -219,7 +178,7 @@ void main() {
             settings: practice,
             measureCount: 1,
             tempo: const PracticeTempo(100),
-            beatCounts: const [3, 4],
+            meters: const [TimeSignature(7, 8), TimeSignature.fourFour],
             onChanged: (s) => settings.clickPattern = (practice = s).clickPattern,
             onClickToneChanged: (t) => settings.clickTone = t,
             onClickVolumeChanged: (v) => settings.clickVolume = v,
@@ -236,10 +195,16 @@ void main() {
 
     await tap(find.text('All beats the same'));
     expect(practice.clickPattern, ClickPattern.even);
-    expect(find.byTooltip('Beat 1: normal'), findsNWidgets(2));
-    await tap(find.byTooltip('Beat 4: normal'));
-    expect(practice.clickPattern.levelAt(3, 4), BeatLevel.soft);
-    expect(practice.clickPattern.levelAt(2, 3), BeatLevel.normal);
+    expect(find.byTooltip('Count 1: normal'), findsNWidgets(2));
+    // Between the beats of 7/8, a tap on a silent count turns it on.
+    const seven = TimeSignature(7, 8);
+    await tap(find.byTooltip('Count 2: off'));
+    expect(practice.clickPattern.levelsFor(seven)[1], BeatLevel.accent);
+    expect(practice.clickPattern.levelsFor(TimeSignature.fourFour)[1], BeatLevel.normal);
+    await tap(find.text('Every count'));
+    expect(practice.clickPattern.levelsFor(seven), List.filled(7, BeatLevel.normal));
+    await tap(find.byTooltip('Count 7: normal'));
+    expect(practice.clickPattern.levelsFor(seven).last, BeatLevel.soft);
     await tap(find.text('Woodblock'));
     final volume = find.descendant(of: find.byType(ClickSettings), matching: find.byType(Slider));
     await tester.ensureVisible(volume);

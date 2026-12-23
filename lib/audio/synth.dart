@@ -51,7 +51,7 @@ void addSweep(
   }
 }
 
-/// Noise between [low] and [high] Hz that starts at [at], swells over [attack] and decays.
+/// Noise between [low] and [high] Hz that starts at [at] and decays.
 void addNoise(
   Float64List out,
   math.Random random, {
@@ -59,11 +59,10 @@ void addNoise(
   required double low,
   double high = 18000,
   double amp = 1,
-  double attack = 0.0005,
   double at = 0,
 }) {
   final start = (at * synthRate).round();
-  final n = math.min(out.length - start, (9.2 * (decay + attack) * synthRate).ceil());
+  final n = math.min(out.length - start, (9.2 * decay * synthRate).ceil());
   if (n <= 0) return;
   final noise = Float64List(n);
   for (var i = 0; i < n; i++) {
@@ -72,7 +71,8 @@ void addNoise(
   highPass(noise, low);
   lowPass(noise, high);
   final decayStep = math.exp(-1 / (decay * synthRate));
-  final attackStep = math.exp(-1 / (attack * synthRate));
+  // A very short rise, so the noise doesn't start with a tick.
+  final attackStep = math.exp(-1 / (0.0005 * synthRate));
   var fall = amp, rise = 1.0;
   for (var i = 0; i < n; i++) {
     out[start + i] += noise[i] * fall * (1 - rise);
@@ -110,14 +110,6 @@ void _biquad(Float64List x, double n0, double n1, double n2, double cosW, double
     y2 = y1;
     y1 = y;
     x[i] = y;
-  }
-}
-
-/// Soft clipping: adds warmth, and overtones that small speakers can play.
-void saturate(Float64List x, double drive) {
-  for (var i = 0; i < x.length; i++) {
-    final v = x[i] * drive;
-    x[i] = v / (1 + v.abs());
   }
 }
 

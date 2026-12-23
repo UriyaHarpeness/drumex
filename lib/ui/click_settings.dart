@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../audio/click_sounds.dart';
 
-/// The metronome's sound, volume, and level on each beat.
+/// The metronome's sound, volume, and level on each count of the bar.
 class ClickSettings extends StatelessWidget {
   final ClickPattern pattern;
   final ValueChanged<ClickPattern> onPatternChanged;
 
-  /// The numbers of beats in the score's bars; each gets its own row of beats.
-  final List<int> beatCounts;
+  /// The score's time signatures; each gets its own row of counts.
+  final List<TimeSignature> meters;
 
   final ClickTone tone;
   final ValueChanged<ClickTone> onToneChanged;
@@ -22,7 +22,7 @@ class ClickSettings extends StatelessWidget {
     super.key,
     required this.pattern,
     required this.onPatternChanged,
-    required this.beatCounts,
+    required this.meters,
     required this.tone,
     required this.onToneChanged,
     required this.volume,
@@ -40,27 +40,38 @@ class ClickSettings extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final (label, preset) in const [
-              ('Accent the first beat', ClickPattern()),
-              ('All beats the same', ClickPattern.even),
-            ])
-              ChoiceChip(label: Text(label), selected: pattern == preset, onSelected: (_) => onPatternChanged(preset)),
+            for (final (label, accentFirst) in const [('Accent the first beat', true), ('All beats the same', false)])
+              ChoiceChip(
+                label: Text(label),
+                selected: pattern.custom.isEmpty && pattern.accentFirst == accentFirst,
+                onSelected: (_) =>
+                    onPatternChanged(ClickPattern(accentFirst: accentFirst, everyCount: pattern.everyCount)),
+              ),
+            if (meters.any((ts) => ts.groups.length < ts.beats))
+              FilterChip(
+                label: const Text('Every count'),
+                tooltip: 'Click on all 7 eighths of 7/8, not just its beats',
+                selected: pattern.everyCount,
+                onSelected: (v) => onPatternChanged(ClickPattern(accentFirst: pattern.accentFirst, everyCount: v)),
+              ),
           ],
         ),
-        for (final beats in beatCounts)
+        for (final ts in meters) ...[
+          if (meters.length > 1) Text('$ts', style: small),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (var b = 0; b < beats; b++)
-                _BeatButton(
-                  beat: b + 1,
-                  level: pattern.levelAt(b, beats),
-                  onChanged: (level) => onPatternChanged(pattern.withLevel(b, beats, level)),
+              for (final (count, level) in pattern.levelsFor(ts).indexed)
+                _CountButton(
+                  count: count + 1,
+                  level: level,
+                  onChanged: (level) => onPatternChanged(pattern.withLevel(ts, count, level)),
                 ),
             ],
           ),
-        Text('Tap a beat to change it: accent, normal, soft, off', style: small),
+        ],
+        Text('Tap a number to change it: accent, normal, soft, off', style: small),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -87,15 +98,15 @@ class ClickSettings extends StatelessWidget {
   }
 }
 
-/// One beat, as a bar as tall as the beat is loud. Tapping goes to the next level.
-class _BeatButton extends StatelessWidget {
+/// One count, as a bar as tall as its click is loud. Tapping goes to the next level.
+class _CountButton extends StatelessWidget {
   static const _barHeight = 28.0;
 
-  final int beat;
+  final int count;
   final BeatLevel level;
   final ValueChanged<BeatLevel> onChanged;
 
-  const _BeatButton({required this.beat, required this.level, required this.onChanged});
+  const _CountButton({required this.count, required this.level, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +118,7 @@ class _BeatButton extends StatelessWidget {
       BeatLevel.off => (0.0, scheme.secondary),
     };
     return Tooltip(
-      message: 'Beat $beat: ${level.name}',
+      message: 'Count $count: ${level.name}',
       child: Material(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
@@ -130,7 +141,7 @@ class _BeatButton extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text('$beat'),
+                Text('$count'),
               ],
             ),
           ),

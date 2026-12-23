@@ -39,8 +39,8 @@ class PracticeSheet extends StatefulWidget {
   final bool spokenCountIn;
   final ValueChanged<bool>? onSpokenCountInChanged;
 
-  /// The numbers of beats in the score's bars, for setting the click on each beat.
-  final List<int> beatCounts;
+  /// The score's time signatures, for setting the click on each count.
+  final List<TimeSignature> meters;
   final ClickTone clickTone;
   final ValueChanged<ClickTone>? onClickToneChanged;
   final double clickVolume;
@@ -59,7 +59,7 @@ class PracticeSheet extends StatefulWidget {
     this.onMutedChanged,
     this.spokenCountIn = false,
     this.onSpokenCountInChanged,
-    this.beatCounts = const [4],
+    this.meters = const [TimeSignature.fourFour],
     this.clickTone = ClickTone.beep,
     this.onClickToneChanged,
     this.clickVolume = 1,
@@ -327,7 +327,7 @@ class _PracticeSheetState extends State<PracticeSheet> {
               ClickSettings(
                 pattern: _s.clickPattern,
                 onPatternChanged: (p) => _set(_s.copyWith(clickPattern: p)),
-                beatCounts: widget.beatCounts,
+                meters: widget.meters,
                 tone: _clickTone,
                 onToneChanged: (t) {
                   setState(() => _clickTone = t);

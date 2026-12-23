@@ -36,7 +36,7 @@ class PracticeSettings {
   /// Clicks per beat: 1 for beats only, 2 for eighths in 4/4, 3 for triplets...
   final int clickSubdivision;
 
-  /// Which beats are accented, softer or silent.
+  /// Which counts click, and which are accented or softer.
   final ClickPattern clickPattern;
 
   /// Gap click: the click plays for [gapClickBars] bars, then is silent for [gapSilentBars],
@@ -143,12 +143,14 @@ class PracticeClick {
   final BeatLevel level;
   final bool countIn;
 
-  /// 1-based beat in the bar, for clicks on a beat (null for subdivisions).
+  /// 1-based beat in the bar, for clicks on a beat.
   final int? beat;
 
-  const PracticeClick(this.time, this.level, {this.countIn = false, this.beat});
+  /// Whether this only divides a beat, rather than being a count of its own.
+  final bool isSubdivision;
 
-  bool get isSubdivision => beat == null;
+  const PracticeClick(this.time, this.level, {this.countIn = false, this.beat, bool? isSubdivision})
+    : isSubdivision = isSubdivision ?? beat == null;
 
   @override
   String toString() =>
@@ -391,12 +393,12 @@ class PracticePlan {
       final secondsPerWhole = timeline.secondsPerWhole[m] / scaleOf(0);
       final barLength = timeline.measureLengths[m].toDouble();
       for (var bar = 0; bar < settings.countInBars; bar++) {
-        for (final (offset, level, beat) in _beatGrid(ts)) {
+        for (final (offset, level, beat, isSubdivision) in _beatGrid(ts)) {
           final t = (bar * barLength + offset) * secondsPerWhole;
           if (t < from || t >= to) continue;
           // Beats that are off still count in, so the count-in is always complete.
           final heard = level == BeatLevel.off ? BeatLevel.normal : level;
-          out.add(PracticeClick(t, heard, countIn: true, beat: beat));
+          out.add(PracticeClick(t, heard, countIn: true, beat: beat, isSubdivision: isSubdivision));
         }
       }
     }
@@ -413,13 +415,13 @@ class PracticePlan {
         if (barStart >= rangeEnd - 1e-9) break;
         if (isSilentBar(k, m)) continue;
         final ts = timeline.timeSignatures[m];
-        for (final (offset, level, beat) in _beatGrid(ts)) {
+        for (final (offset, level, beat, isSubdivision) in _beatGrid(ts)) {
           if (level == BeatLevel.off) continue;
           final pos = barStart + offset;
           if (pos < passFrom - 1e-9 || pos >= rangeEnd - 1e-9) continue;
           final t = start + (timeline.secondsAt(pos) - passSeconds) / scale;
           if (t >= to) break;
-          if (t >= from) out.add(PracticeClick(t, level, beat: beat));
+          if (t >= from) out.add(PracticeClick(t, level, beat: beat, isSubdivision: isSubdivision));
         }
       }
       if (passStart(k + 1) <= start) break;
@@ -463,21 +465,24 @@ class PracticePlan {
     return out;
   }
 
-  /// The clicks of a bar: offset in whole notes, level, and 1-based beat (null between beats).
-  Iterable<(double, BeatLevel, int?)> _beatGrid(TimeSignature ts) sync* {
+  /// The clicks of a bar: offset in whole notes, level, 1-based beat (null between beats), and
+  /// whether it is only a subdivision. Beats that are off are included, for the count-in.
+  Iterable<(double, BeatLevel, int?, bool)> _beatGrid(TimeSignature ts) sync* {
     final sub = math.max(1, settings.clickSubdivision);
-    final starts = ts.beatStarts;
-    final lengths = ts.beatLengths;
-    for (var b = 0; b < starts.length; b++) {
-      final s = starts[b].toDouble();
-      final len = lengths[b].toDouble();
-      for (var i = 0; i < sub; i++) {
-        yield (
-          s + len * i / sub,
-          i > 0 ? BeatLevel.soft : settings.clickPattern.levelAt(b, starts.length),
-          i > 0 ? null : b + 1,
-        );
+    final levels = settings.clickPattern.levelsFor(ts);
+    var first = 0;
+    for (final (b, length) in ts.groups.indexed) {
+      // Ticks fine enough for both the beat's counts and its subdivisions, which may coincide.
+      for (var tick = 0; tick < length * sub; tick++) {
+        final level = tick % sub == 0 ? levels[first + tick ~/ sub] : BeatLevel.off;
+        final offset = (first + tick / sub) / ts.beatValue;
+        if (tick == 0 || level != BeatLevel.off) {
+          yield (offset, level, tick == 0 ? b + 1 : null, false);
+        } else if (tick % length == 0) {
+          yield (offset, BeatLevel.soft, null, true);
+        }
       }
+      first += length;
     }
   }
 }

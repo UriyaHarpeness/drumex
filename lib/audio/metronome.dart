@@ -68,7 +68,7 @@ class _Takes {
 typedef _ClickKey = (ClickTone, ClickPitch);
 typedef _DrumKey = (DrumSound, Touch);
 
-/// Synthesized clicks and drums through SoLoud, scheduled sample-accurately with `playClocked`.
+/// Clicks and drums through SoLoud, scheduled sample-accurately with `playClocked`.
 ///
 /// Clocked sounds play a constant two output buffers after their given time, plus the
 /// device's own output latency; [latency] reports that total so the player can compensate.
@@ -98,8 +98,8 @@ class SoloudClickSound implements ClickSound {
   ClickTone _tone = ClickTone.beep;
   double _clickVolume = 1;
 
-  /// The open hi-hat still ringing, and when it was struck.
-  (SoundHandle, Duration)? _openHat;
+  /// The hi-hat stroke still ringing, and when it was struck.
+  (SoundHandle, Duration)? _ringingHat;
 
   /// From the session clock to when a clocked sound plays on the engine clock.
   Duration _engineOffset = Duration.zero;
@@ -117,11 +117,21 @@ class SoloudClickSound implements ClickSound {
       for (final MapEntry(key: (tone, pitch), value: wav) in clicks.entries) {
         _clicks[(tone, pitch)] = await soloud.loadMem('click_${tone.name}_${pitch.name}.wav', wav);
       }
-      for (final MapEntry(key: (sound, touch), value: wavs) in drums.entries) {
-        _drums[(sound, touch)] = _Takes([
-          for (final (take, wav) in wavs.indexed)
-            await soloud.loadMem('drum_${sound.name}_${touch.name}_$take.wav', wav),
-        ]);
+      for (final sound in DrumSound.values) {
+        if (drums[sound] case final wavs?) {
+          final takes = _Takes([
+            for (final (take, wav) in wavs.indexed) await soloud.loadMem('drum_${sound.name}_$take.wav', wav),
+          ]);
+          for (final touch in Touch.values) {
+            _drums[(sound, touch)] = takes;
+          }
+        } else {
+          for (final touch in Touch.values) {
+            _drums[(sound, touch)] = _Takes([
+              for (var take = 0; take < drumTakes; take++) await soloud.loadAsset(drumAsset(sound, touch, take)),
+            ]);
+          }
+        }
       }
       for (var n = 1; n <= countWords; n++) {
         try {
@@ -140,16 +150,15 @@ class SoloudClickSound implements ClickSound {
     }
   }
 
-  /// Every click and drum recording, as WAVs.
-  static (Map<_ClickKey, Uint8List>, Map<_DrumKey, List<Uint8List>>) _synthesize() => (
+  /// The clicks, and the takes of the drums that have no recordings, as WAVs.
+  static (Map<_ClickKey, Uint8List>, Map<DrumSound, List<Uint8List>>) _synthesize() => (
     {
       for (final tone in ClickTone.values)
         for (final pitch in ClickPitch.values) (tone, pitch): clickWav(tone, pitch),
     },
     {
-      for (final sound in DrumSound.values)
-        for (final touch in Touch.values)
-          (sound, touch): [for (var k = 0; k < drumTakes; k++) drumSoundWav(sound, touch: touch, take: k)],
+      for (final sound in synthesizedDrums)
+        sound: [for (var take = 0; take < drumTakes; take++) synthesizeDrum(sound, take: take)],
     },
   );
 
@@ -192,15 +201,15 @@ class SoloudClickSound implements ClickSound {
     if (!_ready || takes == null) return;
     if (hatSounds.contains(sound)) _chokeHat(at);
     final handle = _play(takes.next(), at, volume: note.velocity, pan: panOf(note.instrument));
-    if (sound == DrumSound.hatOpen) _openHat = (handle, at);
+    if (ringingHats.contains(sound)) _ringingHat = (handle, at);
   }
 
-  /// Silences an open hi-hat struck before [at], when the hi-hat is played again.
+  /// Silences a hi-hat stroke from before [at], when the hi-hat is played again.
   void _chokeHat(Duration at) {
-    final open = _openHat;
-    if (open == null || open.$2 >= at) return;
-    _openHat = null;
-    SoLoud.instance.fadeScheduled(open.$1, at + _engineOffset, 0, _chokeTime, thenStop: true);
+    final ringing = _ringingHat;
+    if (ringing == null || ringing.$2 >= at) return;
+    _ringingHat = null;
+    SoLoud.instance.fadeScheduled(ringing.$1, at + _engineOffset, 0, _chokeTime, thenStop: true);
   }
 
   @override
@@ -224,7 +233,7 @@ class SoloudClickSound implements ClickSound {
       SoLoud.instance.stop(h);
     }
     _pending.clear();
-    _openHat = null;
+    _ringingHat = null;
   }
 
   @override
@@ -232,7 +241,7 @@ class SoloudClickSound implements ClickSound {
     if (!_ready) return;
     for (final s in [
       ..._clicks.values,
-      for (final takes in _drums.values) ...takes.sources,
+      for (final takes in _drums.values.toSet()) ...takes.sources,
       ..._counts.values,
       ?_anchor,
     ]) {

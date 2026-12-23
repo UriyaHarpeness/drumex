@@ -141,27 +141,88 @@ void main() {
       expect(levels(ClickPattern.even, countInBars: 1), List.filled(4, BeatLevel.normal));
     });
 
-    test('beats can be accented, soft or off, by the number of beats in the bar', () {
+    test('beats can be accented, soft or off, by time signature', () {
       final p = const ClickPattern()
-          .withLevel(0, 4, BeatLevel.off)
-          .withLevel(1, 4, BeatLevel.accent)
-          .withLevel(3, 4, BeatLevel.soft);
+          .withLevel(TimeSignature.fourFour, 0, BeatLevel.off)
+          .withLevel(TimeSignature.fourFour, 1, BeatLevel.accent)
+          .withLevel(TimeSignature.fourFour, 3, BeatLevel.soft);
       expect(levels(p), [BeatLevel.accent, BeatLevel.normal, BeatLevel.soft]);
       expect(levels(p, countInBars: 1), [BeatLevel.normal, BeatLevel.accent, BeatLevel.normal, BeatLevel.soft]);
       // The subdivisions of a silent beat still click.
       expect(levels(p, subdivision: 2), hasLength(7));
-      expect(p.levelAt(0, 3), BeatLevel.accent);
+      expect(p.levelsFor(const TimeSignature(3, 4)).first, BeatLevel.accent);
+    });
+
+    group('in 7/8', () {
+      const seven = TimeSignature(7, 8);
+
+      /// The clicks of a bar, by the eighth they fall on (from 1).
+      Map<double, PracticeClick> clicks(ClickPattern pattern, {int subdivision = 1, int countInBars = 0}) {
+        final plan = PracticePlan(
+          Score(
+            tempo: Tempo(120),
+            measures: [
+              Measure(timeSignature: seven, up: [NoteEvent.single(Drums.snare, Fraction(7, 8))]),
+            ],
+          ),
+          PracticeSettings(
+            click: countInBars == 0,
+            countInBars: countInBars,
+            clickPattern: pattern,
+            clickSubdivision: subdivision,
+          ),
+        );
+        final bar = plan.duration! / (countInBars + 1);
+        final list = plan.clicksBetween(0, bar - 1e-6);
+        final byEighth = {for (final c in list) (c.time / bar * 7 * 100).round() / 100 + 1: c};
+        expect(byEighth, hasLength(list.length), reason: 'no two clicks together');
+        return byEighth;
+      }
+
+      test('only the beats click by default, and any count can be turned on', () {
+        expect(clicks(const ClickPattern()).keys, [1, 3, 5]);
+        final p = const ClickPattern().withLevel(seven, 1, BeatLevel.soft).withLevel(seven, 4, BeatLevel.off);
+        expect(clicks(p).keys, [1, 2, 3]);
+        expect(clicks(p)[2]!.isSubdivision, isFalse);
+        // The count-in keeps all its beats.
+        expect(clicks(p, countInBars: 1).keys, [1, 2, 3, 5]);
+      });
+
+      test('every count can click', () {
+        final all = clicks(const ClickPattern(accentFirst: false, everyCount: true));
+        expect(all.keys, [1, 2, 3, 4, 5, 6, 7]);
+        expect(all.values.map((c) => c.level).toSet(), {BeatLevel.normal});
+        expect(all.values.map((c) => c.beat), [1, null, 2, null, 3, null, null]);
+      });
+
+      test('counts and subdivisions that fall together click once', () {
+        final some = clicks(const ClickPattern(), subdivision: 2);
+        expect(some.keys, [1, 2, 3, 4, 5, 6.5]);
+        expect(some[2]!.isSubdivision, isTrue);
+        final all = clicks(const ClickPattern(everyCount: true), subdivision: 2);
+        expect(all.keys, [1, 2, 3, 4, 5, 6, 6.5, 7]);
+        expect(all[2]!.isSubdivision, isFalse);
+      });
+
+      test('another grouping has its own pattern', () {
+        const other = TimeSignature(7, 8, grouping: [3, 2, 2]);
+        final p = const ClickPattern().withLevel(seven, 1, BeatLevel.accent);
+        expect(p.levelsFor(other), const ClickPattern().levelsFor(other));
+      });
     });
 
     test('a pattern set back to the default is not custom; equality and saving', () {
-      final p = const ClickPattern().withLevel(2, 4, BeatLevel.soft).withLevel(1, 3, BeatLevel.off);
+      const three = TimeSignature(3, 4), seven = TimeSignature(7, 8);
+      final p = const ClickPattern(everyCount: true)
+          .withLevel(seven, 2, BeatLevel.soft)
+          .withLevel(three, 1, BeatLevel.off);
       expect(ClickPattern.decode(p.encode()), p);
       expect(ClickPattern.decode(p.encode()).hashCode, p.hashCode);
       expect(ClickPattern.decode(ClickPattern.even.encode()), ClickPattern.even);
-      expect(ClickPattern.decode('first An?'), const ClickPattern());
+      expect(ClickPattern.decode('first 1+1/4=An? 1+1+1/4=An'), const ClickPattern());
       expect(ClickPattern.decode(''), const ClickPattern());
-      final back = p.withLevel(2, 4, BeatLevel.normal).withLevel(1, 3, BeatLevel.normal);
-      expect(back, const ClickPattern());
+      final back = p.withLevel(seven, 2, BeatLevel.normal).withLevel(three, 1, BeatLevel.normal);
+      expect(back, const ClickPattern(everyCount: true));
       expect(p == back, isFalse);
     });
   });
