@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'changes_reference.dart';
 import 'shortcuts.dart';
+import 'sounds_tab.dart';
 
-enum HelpTab { guide, changes, shortcuts, about }
+enum HelpTab { guide, changes, sounds, shortcuts, about }
 
 Route<void> helpRoute([HelpTab tab = HelpTab.guide]) => MaterialPageRoute<void>(
   builder: (_) => HelpPage(initialTab: tab),
@@ -56,12 +57,13 @@ class HelpPage extends StatelessWidget {
             tabs: [
               Tab(text: 'Guide'),
               Tab(text: 'Writing changes'),
+              Tab(text: 'Sounds'),
               Tab(text: 'Keyboard shortcuts'),
               Tab(text: 'About'),
             ],
           ),
         ),
-        body: const TabBarView(children: [_Guide(), ChangesReference(), _ShortcutList(), _About()]),
+        body: const TabBarView(children: [_Guide(), ChangesReference(), SoundsTab(), _ShortcutList(), _About()]),
       ),
     ),
   );

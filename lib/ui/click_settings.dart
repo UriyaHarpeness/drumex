@@ -29,9 +29,23 @@ class ClickSettings extends StatelessWidget {
     required this.onVolumeChanged,
   });
 
+  static const _beatPresets = [('Accent on 1', ClickPattern()), ('All beats the same', ClickPattern.even)];
+
+  /// For time signatures with counts between the beats, like 7/8.
+  static const _countPresets = [
+    ('Beats, accent on 1', ClickPattern()),
+    ('Beats, all the same', ClickPattern.even),
+    ('Every count, accent on 1', ClickPattern(everyCount: true)),
+    ('Every count, all the same', ClickPattern(accentFirst: false, everyCount: true)),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
+    final hasCountsBetween = meters.any((ts) => ts.groups.length < ts.beats);
+    final presets = hasCountsBetween ? _countPresets : _beatPresets;
+    // By what the score's bars sound like, however they were set.
+    bool isSelected(ClickPattern preset) => meters.every((ts) => pattern.matches(preset, ts));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -40,20 +54,22 @@ class ClickSettings extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final (label, accentFirst) in const [('Accent the first beat', true), ('All beats the same', false)])
+            for (final (label, preset) in presets)
               ChoiceChip(
                 label: Text(label),
-                selected: pattern.custom.isEmpty && pattern.accentFirst == accentFirst,
-                onSelected: (_) =>
-                    onPatternChanged(ClickPattern(accentFirst: accentFirst, everyCount: pattern.everyCount)),
+                selected: isSelected(preset),
+                onSelected: (_) => onPatternChanged(
+                  pattern.withDefault(
+                    accentFirst: preset.accentFirst,
+                    // Without counts between the beats there is no choice here, so other scores keep theirs.
+                    everyCount: hasCountsBetween ? preset.everyCount : pattern.everyCount,
+                    meters: meters,
+                  ),
+                ),
               ),
-            if (meters.any((ts) => ts.groups.length < ts.beats))
-              FilterChip(
-                label: const Text('Every count'),
-                tooltip: 'Click on all 7 eighths of 7/8, not just its beats',
-                selected: pattern.everyCount,
-                onSelected: (v) => onPatternChanged(ClickPattern(accentFirst: pattern.accentFirst, everyCount: v)),
-              ),
+            // Set by the buttons below, so tapping it changes nothing.
+            if (!presets.any((p) => isSelected(p.$2)))
+              ChoiceChip(label: const Text('Custom'), selected: true, onSelected: (_) {}),
           ],
         ),
         for (final ts in meters) ...[

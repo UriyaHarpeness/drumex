@@ -9,6 +9,7 @@ import 'startup.dart';
 import 'ui/help_page.dart';
 import 'ui/shortcuts.dart';
 import 'ui/library_page.dart';
+import 'ui/sounds_tab.dart';
 
 /// Opens an exercise at launch, for authors: `--dart-define=DRUMEX_OPEN=grooves/rock-basic`,
 /// optionally with variations: `--dart-define="DRUMEX_VARIATIONS=In 6/8;Half time"`.
@@ -108,6 +109,7 @@ class _DrumexAppState extends State<DrumexApp> {
           menus: [
             PlatformMenuItem(label: 'DrumEx Help', onSelected: () => _help(HelpTab.guide)),
             PlatformMenuItem(label: 'Writing Changes', onSelected: () => _help(HelpTab.changes)),
+            PlatformMenuItem(label: 'Sounds', onSelected: () => _help(HelpTab.sounds)),
             PlatformMenuItem(label: 'Keyboard Shortcuts', onSelected: () => _help(HelpTab.shortcuts)),
           ],
         ),
@@ -126,54 +128,57 @@ class _DrumexAppState extends State<DrumexApp> {
   @override
   Widget build(BuildContext context) => AppScope(
     settings: _settings,
-    child: LibraryScope(
-      source: widget.source,
-      child: ListenableBuilder(
-        listenable: _settings,
-        builder: (context, _) => MaterialApp(
-          title: 'DrumEx',
-          navigatorKey: _navigator,
-          builder: (context, child) => _withMenus(
-            ShortcutKeys(
-              bindings: {
-                Shortcut.shortcutsHelp: (_) => _help(HelpTab.shortcuts),
-                Shortcut.guide: (_) => _help(HelpTab.guide),
-                Shortcut.theme: (_) => _settings.cycleTheme(),
-              },
-              child: child!,
+    child: SoundScope(
+      sound: widget.clickSound,
+      child: LibraryScope(
+        source: widget.source,
+        child: ListenableBuilder(
+          listenable: _settings,
+          builder: (context, _) => MaterialApp(
+            title: 'DrumEx',
+            navigatorKey: _navigator,
+            builder: (context, child) => _withMenus(
+              ShortcutKeys(
+                bindings: {
+                  Shortcut.shortcutsHelp: (_) => _help(HelpTab.shortcuts),
+                  Shortcut.guide: (_) => _help(HelpTab.guide),
+                  Shortcut.theme: (_) => _settings.cycleTheme(),
+                },
+                child: child!,
+              ),
             ),
-          ),
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
-          darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),
-          themeMode: _settings.themeMode,
-          home: FutureBuilder<void>(
-            future: _loading,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Scaffold(body: Center(child: Text('Could not load the library: ${snapshot.error}')));
-              }
-              final library = LibraryScope.of(context)?.library;
-              final ready = snapshot.connectionState == ConnectionState.done && library != null;
-              return AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: KeyedSubtree(
-                  key: ValueKey(ready),
-                  child: !ready
-                      ? StartupScreen(startup: widget.startup)
-                      : LibraryPage(
-                          key: ObjectKey(library),
-                          library: library,
-                          clickSound: widget.clickSound,
-                          openAtLaunch: _openAtLaunch.isEmpty ? null : _openAtLaunch,
-                          variationsAtLaunch: [
-                            for (final v in _variationsAtLaunch.split(';'))
-                              if (v.trim().isNotEmpty) v.trim(),
-                          ],
-                        ),
-                ),
-              );
-            },
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
+            darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),
+            themeMode: _settings.themeMode,
+            home: FutureBuilder<void>(
+              future: _loading,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Scaffold(body: Center(child: Text('Could not load the library: ${snapshot.error}')));
+                }
+                final library = LibraryScope.of(context)?.library;
+                final ready = snapshot.connectionState == ConnectionState.done && library != null;
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: KeyedSubtree(
+                    key: ValueKey(ready),
+                    child: !ready
+                        ? StartupScreen(startup: widget.startup)
+                        : LibraryPage(
+                            key: ObjectKey(library),
+                            library: library,
+                            clickSound: widget.clickSound,
+                            openAtLaunch: _openAtLaunch.isEmpty ? null : _openAtLaunch,
+                            variationsAtLaunch: [
+                              for (final v in _variationsAtLaunch.split(';'))
+                                if (v.trim().isNotEmpty) v.trim(),
+                            ],
+                          ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

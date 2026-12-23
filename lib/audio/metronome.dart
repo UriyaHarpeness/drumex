@@ -20,6 +20,12 @@ abstract class ClickSound implements ClickScheduler {
   /// Says [beat] ("one", "two", ...) at [at] on the session clock, for a spoken count-in.
   void scheduleCount(int beat, Duration at);
 
+  /// Plays [note] right away, on its own.
+  void playNote(PracticeNote note);
+
+  /// Plays [click] right away, on its own, with [tone].
+  void playClick(PracticeClick click, ClickTone tone);
+
   void dispose();
 }
 
@@ -47,6 +53,12 @@ class SilentClickSound implements ClickSound {
 
   @override
   void scheduleCount(int beat, Duration at) {}
+
+  @override
+  void playNote(PracticeNote note) {}
+
+  @override
+  void playClick(PracticeClick click, ClickTone tone) {}
 
   @override
   void stop() {}
@@ -217,6 +229,26 @@ class SoloudClickSound implements ClickSound {
     final source = _counts[beat];
     if (!_ready || source == null) return;
     _play(source, at);
+  }
+
+  @override
+  void playNote(PracticeNote note) {
+    final sound = drumSoundFor(note.instrument, note.modifiers);
+    final takes = _drums[(sound, Touch.of(note.velocity))];
+    if (!_ready || takes == null) return;
+    if (_ringingHat case (final handle, _) when hatSounds.contains(sound)) {
+      SoLoud.instance.stop(handle);
+      _ringingHat = null;
+    }
+    final handle = SoLoud.instance.play(takes.next(), volume: note.velocity, pan: panOf(note.instrument));
+    if (ringingHats.contains(sound)) _ringingHat = (handle, Duration.zero);
+  }
+
+  @override
+  void playClick(PracticeClick click, ClickTone tone) {
+    final source = _clicks[(tone, ClickPitch.of(click))];
+    if (!_ready || source == null) return;
+    SoLoud.instance.play(source, volume: clickGain(click) * _clickVolume);
   }
 
   SoundHandle _play(AudioSource source, Duration at, {double volume = 1, double pan = 0}) {

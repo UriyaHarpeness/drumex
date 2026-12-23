@@ -10,6 +10,7 @@ import 'package:drumex/audio/metronome.dart';
 import 'package:drumex/practice_panel.dart';
 import 'package:drumex/ui/click_settings.dart';
 import 'package:drumex/ui/exercise_page.dart';
+import 'package:drumex/ui/sounds_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,12 @@ class _Recorder implements ClickSound {
 
   @override
   void scheduleCount(int beat, Duration at) => played.add('say $beat');
+
+  @override
+  void playNote(PracticeNote note) => played.add('play ${drumSoundFor(note.instrument, note.modifiers).name}');
+
+  @override
+  void playClick(PracticeClick click, ClickTone tone) => played.add('play ${tone.name} ${click.level.name}');
 
   @override
   void stop() {}
@@ -193,18 +200,34 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('All beats the same'));
-    expect(practice.clickPattern, ClickPattern.even);
-    expect(find.byTooltip('Count 1: normal'), findsNWidgets(2));
-    // Between the beats of 7/8, a tap on a silent count turns it on.
+    /// The labels that are lit, leaving out the metronome sounds.
+    List<String> selected() => [
+      for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
+        if (chip.selected && !ClickTone.values.any((t) => t.label == (chip.label as Text).data))
+          (chip.label as Text).data!,
+    ];
     const seven = TimeSignature(7, 8);
+
+    expect(selected(), ['Beats, accent on 1']);
+    await tap(find.text('Beats, all the same'));
+    expect(practice.clickPattern, ClickPattern.even);
+    expect(selected(), ['Beats, all the same']);
+    // Between the beats of 7/8, a tap on a silent count turns it on.
     await tap(find.byTooltip('Count 2: off'));
     expect(practice.clickPattern.levelsFor(seven)[1], BeatLevel.accent);
     expect(practice.clickPattern.levelsFor(TimeSignature.fourFour)[1], BeatLevel.normal);
-    await tap(find.text('Every count'));
+    expect(selected(), ['Custom']);
+    // Set back by hand, it is the preset again.
+    for (final level in ['accent', 'normal', 'soft']) {
+      await tap(find.byTooltip('Count 2: $level').first);
+    }
+    expect(selected(), ['Beats, all the same']);
+    await tap(find.text('Every count, all the same'));
     expect(practice.clickPattern.levelsFor(seven), List.filled(7, BeatLevel.normal));
+    expect(selected(), ['Every count, all the same']);
     await tap(find.byTooltip('Count 7: normal'));
     expect(practice.clickPattern.levelsFor(seven).last, BeatLevel.soft);
+    expect(selected(), ['Custom']);
     await tap(find.text('Woodblock'));
     final volume = find.descendant(of: find.byType(ClickSettings), matching: find.byType(Slider));
     await tester.ensureVisible(volume);
@@ -217,5 +240,54 @@ void main() {
     expect(reloaded.clickPattern, practice.clickPattern);
     expect(reloaded.clickTone, ClickTone.wood);
     expect(reloaded.clickVolume, closeTo(0.5, 0.051));
+  });
+
+  testWidgets('a pattern saved for another time signature does not change the labels', (tester) async {
+    final saved = const ClickPattern().withLevel(const TimeSignature(7, 8), 1, BeatLevel.soft);
+    var pattern = saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ClickSettings(
+              pattern: pattern,
+              onPatternChanged: (p) => setState(() => pattern = p),
+              meters: const [TimeSignature.fourFour],
+              tone: ClickTone.beep,
+              onToneChanged: (_) {},
+              volume: 1,
+              onVolumeChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    bool lit(String label) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label)).selected;
+    expect(lit('Accent on 1'), isTrue);
+    expect(find.text('Custom'), findsNothing);
+    await tester.tap(find.text('All beats the same'));
+    await tester.pumpAndSettle();
+    expect((lit('Accent on 1'), lit('All beats the same')), (false, true));
+    expect(pattern.custom, saved.custom);
+  });
+
+  testWidgets('the sounds tab plays every drum sound', (tester) async {
+    tester.view.physicalSize = const Size(1000, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final recorder = _Recorder();
+    await tester.pumpWidget(
+      SoundScope(
+        sound: recorder,
+        child: const MaterialApp(home: Scaffold(body: SoundsTab())),
+      ),
+    );
+    for (final button in find.widgetWithText(OutlinedButton, 'Accent').evaluate()) {
+      await tester.tap(find.byWidget(button.widget));
+    }
+    expect(recorder.played.toSet(), {
+      for (final sound in DrumSound.values) 'play ${sound.name}',
+      for (final tone in ClickTone.values) 'play ${tone.name} accent',
+    });
   });
 }

@@ -57,6 +57,27 @@ class ClickPattern {
     );
   }
 
+  /// Whether bars in [ts] sound the same as with [other].
+  bool matches(ClickPattern other, TimeSignature ts) => listEquals(levelsFor(ts), other.levelsFor(ts));
+
+  /// This pattern with a new default that [meters] follow; the custom patterns of other time
+  /// signatures stay.
+  ClickPattern withDefault({
+    required bool accentFirst,
+    required bool everyCount,
+    required Iterable<TimeSignature> meters,
+  }) {
+    final reset = {for (final ts in meters) keyOf(ts)};
+    return ClickPattern(
+      accentFirst: accentFirst,
+      everyCount: everyCount,
+      custom: {
+        for (final e in custom.entries)
+          if (!reset.contains(e.key)) e.key: e.value,
+      },
+    );
+  }
+
   static const _letters = {BeatLevel.accent: 'A', BeatLevel.normal: 'n', BeatLevel.soft: 's', BeatLevel.off: '-'};
 
   /// A short text form for saving, like "even every 2+2+3/8=A-n-nss": the default, then each

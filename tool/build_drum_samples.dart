@@ -63,17 +63,16 @@ List<List<String>> _layers(List<int> layers) => [
 ];
 
 final _recipes = [
+  // A damped 24" drum: a short thump. Undamped ones ring at a pitch, like a tom.
   _Recipe(
     'kick',
-    const [
-      ('$_virtuosity/kickmic/kick/kickmic_kick_snoff_{}.flac', 1),
-      ('$_virtuosity/oh/kick/oh_kick_snoff_{}.flac', 3),
-    ],
-    _takes([1, 3, 4]),
-    seconds: 0.7,
-    peak: 0.8,
-    // More of the beater, so the kick is clear on small speakers too.
-    tone: 'treble=gain=8:frequency=2500',
+    const [('$_bigRusty/kick_24/kick/kick/k_{}.flac', 1), ('$_bigRusty/kick_24/kick/oh/k_{}.flac', 0.7)],
+    _takes([3, 8, 13]),
+    seconds: 0.45,
+    peak: 0.9,
+    // Tuned up from 30-50 Hz, with more of the beater, so small speakers can play it.
+    pitch: 1.2,
+    tone: 'equalizer=frequency=75:width_type=o:width=1.2:gain=5,treble=gain=8:frequency=2500',
   ),
   for (final (name, stroke, layers) in const [
     ('snare', 'center', [6, 20, 33]),
