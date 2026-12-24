@@ -38,6 +38,11 @@ parts:
     bd | x..x x..x x..x x..x |
     hf | .... x... .... x... |
 
+  reggae: |
+    hh | X.x X.x X.x X.x | X.x X.x X.x X.x |
+    sn | ... ... x.. ... | ... ... z.. ..X |
+    bd | x.. ..x ... ..x | ..x ..x ... ... |
+
 exercises:
   - id: rock-basic
     title: Basic rock beat
@@ -158,3 +163,15 @@ exercises:
         do: replace rd with hh
       - name: Without the foot
         do: remove hf
+
+  - id: reggae
+    title: Reggae groove
+    level: 3
+    tempo: 120
+    tags: [reggae]
+    part: reggae
+    variations:
+      - name: Add cowbell on backbeats
+        do: add cowbell on backbeats
+      - name: Add splash at the end
+        do: add splash on 4let in last bar
