@@ -374,6 +374,12 @@ Positions can also follow another instrument: `add bd on every sn`, `accent ever
 `add hf an 8th before 3`. A position moved past the end of
 the pattern wraps around to its start.
 
+`last` counts from the end, so it works in any time signature: `last 1/16` (or `last 16th`),
+`last triplet`, `last 2 8ths` and `last beat` are at the end of the bar. Add a beat for the end of that
+beat: `last 1/16 of beat 2` (or `on beat 2`), `last 1/16 of beats 2 and 4`, `last triplet of every beat`.
+For example, `add splash on last 1/16 in bar 2`. Numbers after the beat belong to it, so write other
+positions first: `on 1 and last 1/16 of beat 2`.
+
 For figures that repeat in groups of an odd length, name the slots inside each group:
 `add bd on 1, 3 and 4 of every 5/16` plays the 1st, 3rd and 4th 16th of every five 16ths, and
 `add bd on every 5/16 at 1/16, 3/16 and 4/16` says the same thing. The slots are the group's own

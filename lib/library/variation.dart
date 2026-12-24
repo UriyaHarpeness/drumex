@@ -194,14 +194,15 @@ const variationReference = <VariationHelp>[
 
 /// Positions: `1`, `2 and 4`, `1&`, `3e`, `4a`, `&` (every "and"), `e`, `a`, `trip`, `let`,
 /// `beats`, `offbeats`, `backbeats`, `every 8th` (or `8ths`), `every 16th`, `every triplet`,
-/// `every 3rd note`, `every other 8th`, `every sn`, `1/16 after every bd`, `everywhere`.
+/// `every 3rd note`, `every other 8th`, `every sn`, `1/16 after every bd`, `last 1/16`,
+/// `last 1/16 of beat 2`, `last beat`, `everywhere`.
 /// Where: `on <positions>`, `except [on] <positions>`, `in bar 2`, `in bars 1-2`,
 /// `in last bar`, `in odd bars`, `in every 4th bar`, `with <inst>`, `without <inst>`.
 const positionsHelp =
     'Positions: 1, 2 and 4, 1&, the and of 2, 3e, 4a, & (every and), e, a, trip, let, beats, offbeats, '
     'backbeats, every 8th (or 8ths), every 16th, every triplet, every dotted 8th, every 3rd note, '
     'every 3 16ths, every other 8th, every sn, every other bd, 1/16 after every bd, an 8th before 3, 1, 3 and 4 of every 5/16, '
-    'every 5/16 at 1/16 and 3/16, everywhere. '
+    'every 5/16 at 1/16 and 3/16, last 1/16, last 1/16 of beat 2, last 2 8ths, last beat, everywhere. '
     'Where: on <positions>, except <positions>, in bar 2, in bars 1-2, in last bar, in odd bars, '
     'in every 4th bar, with <inst>, without <inst>, between <inst> and <inst>. '
     'Kinds of notes before an instrument: plain, accented, unaccented, ghost, flam, buzz, open, rimshot...';
@@ -243,6 +244,11 @@ const positionReference = <ReferenceRow>[
   (
     example: '1, 3 and 4 of every 5/16',
     meaning: 'Slots inside groups of odd length, across barlines; same as "every 5/16 at 1/16, 3/16 and 4/16".',
+  ),
+  (example: 'last 1/16, last beat, last 2 8ths', meaning: 'The end of every bar, in any time signature.'),
+  (
+    example: 'last 1/16 of beat 2, last triplet of every beat',
+    meaning: 'The end of a beat; "on beat 2" works too, and "of beats 2 and 4" for several.',
   ),
   (example: 'everywhere', meaning: 'Every note.'),
 ];
@@ -668,6 +674,26 @@ List<Fraction>? _labelPoints(TimeSignature ts, int? beat, String? label) {
   return out;
 }
 
+/// The last [count] slots of [unit] (null for beats) in a bar of [ts], or in each of its [beats]:
+/// 1-based, or empty for every beat. Null when there is no such beat or the slots don't fit.
+List<Fraction>? _lastPoints(TimeSignature ts, Fraction? unit, int count, List<int>? beats) {
+  final starts = ts.beatStarts;
+  if (unit == null) return count > starts.length ? null : starts.sublist(starts.length - count);
+  final lengths = ts.beatLengths;
+  final spans = beats == null
+      ? [(Fraction.zero, ts.measureLength)]
+      : [
+          for (var b = 0; b < starts.length; b++)
+            if (beats.isEmpty || beats.contains(b + 1)) (starts[b], lengths[b]),
+        ];
+  if (beats != null && beats.any((b) => b < 1 || b > starts.length)) return null;
+  if (spans.any((s) => unit.scale(count) > s.$2)) return null;
+  return [
+    for (final (start, length) in spans)
+      for (var k = count; k > 0; k--) start + length - unit.scale(k),
+  ];
+}
+
 // --- Parser ------------------------------------------------------------------------------
 
 class _Parser {
@@ -926,6 +952,9 @@ class _Parser {
       i += 3;
       return _GridPos(text, (ts) => _labelPoints(ts, beat, label));
     }
+    if (accept('last')) return _last();
+    // "beat 2" is just "2".
+    if ((peek == 'beat' || peek == 'beats') && i + 1 < t.length && int.tryParse(t[i + 1]) != null) i++;
     final grouped = _ofGroup();
     if (grouped != null) return grouped;
     final w = peek;
@@ -1008,6 +1037,52 @@ class _Parser {
       _notesWord();
       return _InstPos(inst == null ? null : {inst}, 1, kind);
     }
+    return null;
+  }
+
+  /// After "last": "1/16", "2 8ths", "beat", or "1/16 of beat 2": the end of the bar or of a beat.
+  _Pos _last() {
+    final from = i - 1;
+    final number = int.tryParse(peek ?? '');
+    if (number != null) i++;
+    final count = number ?? 1;
+    final unit = accept('beat') || accept('beats') ? null : grid();
+    if (count < 1 || (unit == null && !const {'beat', 'beats'}.contains(t[i - 1]))) {
+      fail(
+        peek == 'bar'
+            ? 'for the last bar, write "in last bar"'
+            : 'expected "last 1/16", "last 2 8ths", "last triplet" or "last beat"',
+        from: from,
+        to: i < t.length ? i + 1 : i,
+      );
+    }
+    final beats = unit == null ? null : _whichBeats();
+    return _GridPos(t.sublist(from, i).join(' '), (ts) => _lastPoints(ts, unit, count, beats));
+  }
+
+  /// "of beat 2", "on beats 2 and 4", "of 2", or "of every beat" (an empty list); null (consuming
+  /// nothing) when no beat follows.
+  List<int>? _whichBeats() {
+    final save = i;
+    final of = accept('of');
+    if (of || accept('on') || accept('in')) {
+      if (accept('every')) {
+        if (accept('beat')) return const [];
+      } else {
+        final named = accept('beat') || accept('beats');
+        final plural = named && t[i - 1] == 'beats';
+        final numbers = <int>[];
+        while (named || of) {
+          final and = numbers.isNotEmpty && peek == 'and' ? 1 : 0;
+          final n = i + and < t.length ? int.tryParse(t[i + and]) : null;
+          if (n == null) break;
+          numbers.add(n);
+          i += and + 1;
+        }
+        if (numbers.isNotEmpty || plural) return numbers;
+      }
+    }
+    i = save;
     return null;
   }
 

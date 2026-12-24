@@ -268,6 +268,55 @@ remove bd on 3
       expect(times(applyVariation(base, 'add cr on every 3rd triplet'), Drums.crash), ['0', '1/4', '1/2', '3/4']);
     });
 
+    group('last', () {
+      List<String> splash(String where, {Pattern? on}) =>
+          times(applyVariation(on ?? base, 'add splash $where'), Drums.splash);
+
+      test('is the end of the bar', () {
+        for (final unit in ['1/16', '16th', '16th note']) {
+          expect(splash('on last $unit'), ['15/16'], reason: unit);
+        }
+        expect(splash('on the last triplet'), ['11/12']);
+        expect(splash('on last 2 8ths'), ['3/4', '7/8']);
+        expect(splash('on last beat'), ['3/4']);
+        expect(splash('on 1 and last 1/16'), ['0', '15/16']);
+        expect(splash('on 1/16 before last beat'), ['11/16']);
+        expect(splash('on last 1/16 in bar 2', on: base.repeated(2)), ['31/16']);
+        expect(splash('on last 1/16 in last bar', on: base.repeated(2)), ['31/16']);
+        expect(splash('on last 1/16 in every other bar', on: base.repeated(4)), ['31/16', '63/16']);
+      });
+
+      test('is the end of a beat', () {
+        for (final beat in ['on beat 2', 'of beat 2', 'in beat 2', 'of 2']) {
+          expect(splash('on last 1/16 $beat'), ['7/16'], reason: beat);
+        }
+        expect(splash('on last 1/16 on beat 2 in bar 2', on: base.repeated(2)), ['23/16']);
+        expect(splash('on last 1/16 of beats 2 and 4'), ['7/16', '15/16']);
+        expect(splash('on last triplet of every beat'), ['1/6', '5/12', '2/3', '11/12']);
+        expect(splash('on last 1/16 of beats'), ['3/16', '7/16', '11/16', '15/16']);
+      });
+
+      test('follows the time signature', () {
+        final seven = applyVariation(base, 'time 7/8');
+        expect(splash('on last 1/8 in bar 1', on: seven), ['3/4']);
+        expect(splash('on last beat in bar 1', on: seven), ['1/2']);
+      });
+
+      test('explains what it cannot do', () {
+        Matcher error(String text) => throwsA(predicate((e) => '$e'.contains(text), 'mentions "$text"'));
+        expect(() => splash('on last 1/2 of beat 2'), error('not a position in 4/4'));
+        expect(() => splash('on last 1/16 of beat 5'), error('not a position in 4/4'));
+        expect(() => splash('on last bar'), error('in last bar'));
+        expect(() => splash('on last'), error('last 2 8ths'));
+        expect(() => splash('on last 0 8ths'), error('last 2 8ths'));
+      });
+    });
+
+    test('"beat 2" is the same as "2"', () {
+      expect(times(applyVariation(base, 'add cr on beat 2'), Drums.crash), ['1/4']);
+      expect(times(applyVariation(base, 'add cr on beats 2 and 4'), Drums.crash), ['1/4', '3/4']);
+    });
+
     test('every nth bar', () {
       final four = applyVariation(base, 'repeat 4');
       expect(times(applyVariation(four, 'add cr on 1 in every 4th bar'), Drums.crash), ['3']);
