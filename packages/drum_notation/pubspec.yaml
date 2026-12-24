@@ -4,14 +4,14 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  sdk: ^3.13.4
-  flutter: ">=3.35.0"
+  sdk: ^3.14.4
+  flutter: ">=3.50.4"
 
 dependencies:
   flutter:
     sdk: flutter
-  pdf: ^3.11.0
-  vector_math: ^2.2.0
+  pdf: ^3.14.0
+  vector_math: ^2.4.4
 
 dev_dependencies:
   flutter_test:

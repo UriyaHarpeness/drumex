@@ -11,7 +11,7 @@ import 'package:drumex/practice_panel.dart';
 import 'package:drumex/ui/click_settings.dart';
 import 'package:drumex/ui/exercise_page.dart';
 import 'package:drumex/ui/sounds_tab.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

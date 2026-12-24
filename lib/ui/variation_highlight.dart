@@ -1,5 +1,5 @@
 import 'package:drum_notation/drum_notation.dart' show Dynamic;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../library/instruments.dart';
 import '../library/variation.dart';

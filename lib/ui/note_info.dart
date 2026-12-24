@@ -1,5 +1,5 @@
 import 'package:drum_notation/drum_notation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef NoteInfoAction = ({String label, VoidCallback onPressed});
 

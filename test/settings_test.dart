@@ -1,7 +1,7 @@
 import 'package:drumex/app_settings.dart';
 import 'package:drumex/library/library.dart';
 import 'package:drumex/library/pattern.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

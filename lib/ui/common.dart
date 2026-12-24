@@ -1,6 +1,6 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
 import '../library/library.dart';

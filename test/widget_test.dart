@@ -11,7 +11,7 @@ import 'package:drumex/startup.dart';
 import 'package:drumex/ui/exercise_page.dart';
 import 'package:drumex/ui/note_info.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

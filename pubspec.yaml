@@ -19,8 +19,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.13.4
-  flutter: 3.47.5
+  sdk: ^3.14.4
+  flutter: 3.50.4
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -37,8 +37,9 @@ dependencies:
   cupertino_icons: ^2.0.0
   drum_notation:
     path: packages/drum_notation
-  flutter_soloud: ^5.4.2
-  printing: ^5.15.1
+  flutter_soloud: ^5.6.1
+  material_ui: ^1.14.0
+  printing: ^6.0.0
   yaml: ^3.1.4
   shared_preferences: ^2.5.6
   file_selector: ^1.1.0
