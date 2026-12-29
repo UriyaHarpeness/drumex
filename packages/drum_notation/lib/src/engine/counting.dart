@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../model/fraction.dart';
 import '../model/time_signature.dart';
 
@@ -42,40 +44,46 @@ enum CountDensity {
 
 int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
 
+int _lcm(int a, int b) => a * b ~/ _gcd(a, b);
+
 /// The counting grid (subdivisions per beat) for each beat of a bar, for
 /// [CountDensity.thinned]. Uses the grid shared by all onsets when it has labels, else the
 /// hands' grid, else the feet's, else the plain grid of the beat (2, or 3 for compound beats).
 List<int> countGrids(TimeSignature ts, List<Fraction> handOnsets, List<Fraction> footOnsets, CountLabels labels) {
   final starts = ts.beatStarts;
   final lengths = ts.beatLengths;
-  return [
-    for (var b = 0; b < starts.length; b++)
-      () {
-        final compound = _isCompound(ts, lengths[b]);
-        final table = compound ? labels.compound : labels.simple;
-        int gridOf(Iterable<Fraction> onsets) {
-          var n = 1;
-          for (final t in onsets) {
-            if (t < starts[b] || t >= starts[b] + lengths[b]) continue;
-            final d = ((t - starts[b]) / lengths[b]).denominator;
-            n = n * d ~/ _gcd(n, d);
-          }
-          return n;
-        }
 
-        bool usable(int n) => n == 1 || table.containsKey(n);
-        final all = gridOf([...handOnsets, ...footOnsets]);
-        final hands = gridOf(handOnsets);
-        // The shared grid only when one voice's grid contains the other's (16ths over 8ths);
-        // triplets over 8ths are counted in the hands' triplets, not in sextuplets.
-        if (usable(all) && (all == hands || all == gridOf(footOnsets))) return all;
-        if (usable(hands)) return hands;
-        final feetPlay = footOnsets.any((t) => t >= starts[b] && t < starts[b] + lengths[b]);
-        final feet = gridOf(footOnsets);
-        if (feetPlay && usable(feet)) return feet;
-        return compound ? 3 : 2;
-      }(),
-  ];
+  /// The grid each beat needs for [onsets] (0 for a beat without any).
+  List<int> gridsOf(List<Fraction> onsets) {
+    final grids = List.filled(starts.length, 0);
+    for (final t in onsets) {
+      final beat = starts.lastIndexWhere((s) => s <= t);
+      if (beat < 0) continue;
+      final position = (t - starts[beat]) / lengths[beat];
+      if (position < Fraction.one) grids[beat] = _lcm(math.max(grids[beat], 1), position.denominator);
+    }
+    return grids;
+  }
+
+  final handGrids = gridsOf(handOnsets);
+  final footGrids = gridsOf(footOnsets);
+
+  int gridOf(int beat) {
+    final compound = _isCompound(ts, lengths[beat]);
+    final table = compound ? labels.compound : labels.simple;
+    bool usable(int n) => n == 1 || table.containsKey(n);
+    final hands = math.max(handGrids[beat], 1);
+    final feet = math.max(footGrids[beat], 1);
+    final all = _lcm(hands, feet);
+    // The shared grid only when one voice's grid contains the other's (16ths over 8ths);
+    // triplets over 8ths are counted in the hands' triplets, not in sextuplets.
+    if (usable(all) && (all == hands || all == feet)) return all;
+    if (usable(hands)) return hands;
+    if (footGrids[beat] > 0 && usable(feet)) return feet;
+    return compound ? 3 : 2;
+  }
+
+  return [for (var beat = 0; beat < starts.length; beat++) gridOf(beat)];
 }
 
 bool _isCompound(TimeSignature ts, Fraction beatLength) => beatLength == Fraction(3, ts.beatValue) && ts.beatValue >= 8;

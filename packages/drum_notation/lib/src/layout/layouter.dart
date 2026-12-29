@@ -102,10 +102,27 @@ class _MeasurePlan {
   double timeSigWidth = 0;
   MeasureBox? box;
 
+  /// From each column to the next, and from the last one to the barline. Fitting a line tries many
+  /// stretches, so these are worked out once.
+  late final List<_Space> spaces;
+
   /// Counting grid per beat for thinned counts.
   List<int>? countGrids;
 
   _MeasurePlan(this.nm, this.source, this.showTimeSig);
+}
+
+/// A distance that grows with the stretch of its line, but never below [min].
+class _Space {
+  final double min;
+
+  /// Per unit of stretch, and an amount always taken off.
+  final double ideal;
+  final double less;
+
+  const _Space(this.min, this.ideal, [this.less = 0]);
+
+  double at(double stretch) => math.max(min, ideal * stretch - less);
 }
 
 /// Drawn positions of an item, for ties and spanners.
@@ -488,6 +505,10 @@ class _Layout {
       plan.timeSigWidth = _timeSigWidth(nm.timeSignature);
       plan.leading = 1.0 + plan.timeSigWidth + 1.2;
     }
+    plan.spaces = [
+      for (var i = 0; i + 1 < plan.columns.length; i++) _gap(plan.columns[i], plan.columns[i + 1]),
+      if (plan.columns.isNotEmpty) _tail(plan),
+    ];
     return plan;
   }
 
@@ -754,17 +775,14 @@ class _Layout {
     var w = p.leading;
     if (cols.isEmpty) return w + 8 * f * style.spacing;
     w += cols.first.leftExt;
-    for (var i = 0; i + 1 < cols.length; i++) {
-      w += _gap(p, i, f);
+    for (final space in p.spaces) {
+      w += space.at(f);
     }
-    w += _tail(p, f);
     if (p.measureRests.isNotEmpty) w = math.max(w, p.leading + 6 * f);
     return w;
   }
 
-  double _gap(_MeasurePlan p, int i, double f) {
-    final a = p.columns[i];
-    final b = p.columns[i + 1];
+  _Space _gap(_Column a, _Column b) {
     var min = a.rightExt + b.leftExt + 0.45;
     if (a.count != null || b.count != null) min = math.max(min, (a.countWidth + b.countWidth) / 2 + 0.5);
     for (var r = 0; r < math.max(a.stickingWidths.length, b.stickingWidths.length); r++) {
@@ -772,19 +790,19 @@ class _Layout {
       final wb = r < b.stickingWidths.length ? b.stickingWidths[r] : 0.0;
       min = math.max(min, (wa + wb) / 2 + 0.4);
     }
-    return math.max(min, _space(b.local - a.local) * f * style.spacing);
+    return _Space(min, _space(b.local - a.local) * style.spacing);
   }
 
   /// Ideal distance for a duration: grows slower than the duration, unless spacing is
   /// proportional.
   double _space(Fraction d) => style.proportionalSpacing ? 1.5 * d.toDouble() * 16 : _ideal(d);
 
-  double _tail(_MeasurePlan p, double f) {
+  _Space _tail(_MeasurePlan p) {
     final last = p.columns.last;
-    final d = p.nm.length - last.local;
+    final ideal = _space(p.nm.length - last.local) * style.spacing;
+    final min = math.max(last.rightExt + 1.0, last.countWidth / 2 + 0.6);
     // Proportional: the next bar's leading space counts toward the time after the last note.
-    final ideal = style.proportionalSpacing ? _space(d) * f * style.spacing - 1.0 : _ideal(d) * f * style.spacing * 0.9;
-    return math.max(last.rightExt + 1.0, math.max(last.countWidth / 2 + 0.6, ideal));
+    return style.proportionalSpacing ? _Space(min, ideal, 1.0) : _Space(min, ideal * 0.9);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -913,9 +931,9 @@ class _Layout {
       var colX = cx + cols.first.leftExt * sp;
       for (var i = 0; i < cols.length; i++) {
         cols[i].box.x = colX;
-        if (i + 1 < cols.length) colX += _gap(p, i, f) * sp;
+        if (i + 1 < cols.length) colX += p.spaces[i].at(f) * sp;
       }
-      end = colX + _tail(p, f) * sp;
+      end = colX + p.spaces.last.at(f) * sp;
       end = math.max(end, x + _measureWidth(p, f) * sp);
     }
     if (width != null) end = x + width;
