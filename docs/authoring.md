@@ -144,6 +144,34 @@ The Display menu can override these ("Even bar widths", "Bars per line", "Space 
 A `layout` at the top of a file applies to every exercise in it (or every page of a source); an
 exercise or a page can set its own `layout`, changing only the options it names.
 
+## Exercises made from others
+
+`from:` makes an exercise out of another one, in any file. It takes over the tempo, level, layout,
+kit, items and variations, and gives its own for those it names; `do:` changes the music:
+
+```yaml
+  - id: rock-on-the-ride
+    title: Rock on the ride
+    from: grooves/rock-basic
+    do: replace hh with ride
+    tempo: 100
+```
+
+For a [page of short exercises](#pages-of-short-exercises), `item: 5` takes only that number.
+
+`variations-for:` at the top level of a file adds variations to exercises of other files:
+
+```yaml
+variations-for:
+  grooves/rock-basic:
+    - name: Pulse
+      do: accent hh on beats
+```
+
+What is written and saved in the app uses these two. "Export my exercises and variations" on the
+home screen gives them as a library file, ready to put in a library folder or in `assets/library`.
+Don't call it `my-exercises.yaml`, the name the app uses for what it keeps itself.
+
 ## Pages of short exercises
 
 A page of a groove book, with many short numbered exercises, is one exercise with `items`.
@@ -332,8 +360,9 @@ Display menu's "Hands" options switch between the two for any hands-only part.
 ## Variations
 
 A variation is plain text, one change per line, applied top to bottom. Selected variations
-stack in the order they were picked; "Write your own" in the app adds lines on top and shows
-errors while you type.
+stack in the order they were picked; "Write your own" in the app adds lines on top, suggests what
+can come next, and shows errors while you type. It also warns about lines that change nothing, such
+as `add hh on 4let with splash` where no splash plays there; the library tests fail on those.
 
 | Change | Example |
 | --- | --- |

@@ -112,9 +112,23 @@ const _guide = [
       'To match a tempo you hear, tap it: press Tap next to the tempo in Practice settings (or the T key) along with the beat a few times.',
       'The bar at the bottom turns the drum sounds, the loop and the metronome click on and off. Practice '
           'settings hold the rest: tempo, which bars to play, speeding up on each loop, the count-in (clicked '
-          'or spoken), muting instruments, the click (its sound, its volume, and the level of every count, so '
+          'or spoken), the volume of each instrument, the click (its sound, its volume, and the level of every count, so '
           '7/8 can click on just its beats or on all 7; kept for each time signature), a gap click that drops out for a few bars to test your time, and '
           'a timing correction if the click feels late.',
+      'To play only some bars, drag over them on the music (on a touch screen, hold first, then drag). The '
+          '× in the bar at the bottom goes back to all of them.',
+      'Speeding up can wait for several loops at each tempo, and stop at a target. With the drum sounds '
+          'on, every instrument has its own volume, mute and solo: mute the part you are playing yourself.',
+    ],
+  ),
+  (
+    Icons.insights_outlined,
+    'Practice history',
+    [
+      'The app keeps the tempos you played each exercise at, separately for every choice of variations. The '
+          'exercise shows the last and the fastest one; tap either to practice at that tempo again. History '
+          'has the days and a chart. Only passes from the first bar to the last of what you picked count, '
+          'and the app can\'t hear you: it knows what you played along to, not how it went.',
     ],
   ),
   (
@@ -125,6 +139,18 @@ const _guide = [
           'more. They stack in the order you pick them; the number on each one shows its place. "Write your '
           'own" lets you write your own steps; "Writing changes" above lists every instrument, kind of note, '
           'position and change.',
+      'While you write, the row under the text suggests what can come next; tap a suggestion, or press Tab '
+          'for the first. A line that works but changes nothing gets a warning that says why.',
+    ],
+  ),
+  (
+    Icons.edit_note,
+    'Your own exercises and variations',
+    [
+      'Save… next to the variations keeps your changes, as a variation of the exercise or as a new exercise. '
+          'The pencil button on the home page writes an exercise from scratch.',
+      'They are kept in the app, on this device. To back them up or share them, export them from the same '
+          'button: the file is a library file like any other.',
     ],
   ),
   (
