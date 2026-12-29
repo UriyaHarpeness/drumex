@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drum_notation/drum_notation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,7 @@ class AppSettings extends ChangeNotifier {
   ClickPattern _clickPattern = const ClickPattern();
   ClickTone _clickTone = ClickTone.beep;
   double _clickVolume = 1;
+  Map<String, double> _instrumentLevels = const {};
   CursorMode _cursor = CursorMode.stepped;
   NotationLayoutMode _layout = NotationLayoutMode.page;
   int _syncOffsetMs = 0;
@@ -62,6 +65,10 @@ class AppSettings extends ChangeNotifier {
   /// Metronome volume, from 0 to 1.
   double get clickVolume => _clickVolume;
   set clickVolume(double v) => _update(() => _clickVolume = v.clamp(0, 1));
+
+  /// Volume of the drum sounds by instrument id, from 0 to 1; those at full volume are left out.
+  Map<String, double> get instrumentLevels => _instrumentLevels;
+  set instrumentLevels(Map<String, double> v) => _update(() => _instrumentLevels = Map.unmodifiable(v));
 
   CursorMode get cursor => _cursor;
   NotationLayoutMode get layout => _layout;
@@ -154,6 +161,12 @@ class AppSettings extends ChangeNotifier {
       if (p.getString('clickPattern') case final text?) _clickPattern = ClickPattern.decode(text);
       _clickTone = pick(ClickTone.values, 'clickTone', _clickTone);
       _clickVolume = (p.getDouble('clickVolume') ?? _clickVolume).clamp(0, 1);
+      if (p.getString('instrumentLevels') case final text?) {
+        _instrumentLevels = {
+          for (final MapEntry(:key, :value) in (jsonDecode(text) as Map<String, Object?>).entries)
+            if (value is num) key: value.toDouble().clamp(0, 1),
+        };
+      }
       _syncOffsetMs = p.getInt('syncOffsetMs') ?? _syncOffsetMs;
       _zoom = (p.getDouble('zoom') ?? _zoom).clamp(minZoom, maxZoom);
       _evenBars = p.getBool('evenBars');
@@ -183,6 +196,7 @@ class AppSettings extends ChangeNotifier {
     p.setString('clickPattern', _clickPattern.encode());
     p.setString('clickTone', _clickTone.name);
     p.setDouble('clickVolume', _clickVolume);
+    p.setString('instrumentLevels', jsonEncode(_instrumentLevels));
     p.setInt('syncOffsetMs', _syncOffsetMs);
     p.setDouble('zoom', _zoom);
     void put<T>(String key, T? v, Future<bool> Function(String, T) set) => v == null ? p.remove(key) : set(key, v);

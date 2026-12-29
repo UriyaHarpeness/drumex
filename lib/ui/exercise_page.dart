@@ -7,16 +7,20 @@ import '../library/library.dart';
 import '../library/library_source.dart';
 import '../library/pattern.dart';
 import '../audio/metronome.dart';
+import '../audio/practice_sounds.dart';
+import '../practice_log.dart';
 import '../practice_panel.dart';
 import '../tap_tempo.dart';
 import 'common.dart';
 import 'help_page.dart';
 import 'image_export.dart';
+import 'item_picker.dart';
 import 'note_info.dart';
+import 'practice_history.dart';
 import 'shortcuts.dart';
 import 'transport_bar.dart';
 import 'variation_editor.dart';
-import 'variation_highlight.dart';
+import 'variation_panel.dart';
 import 'zoom.dart';
 
 /// Practice one exercise: notation, variations to stack on top, and the practice tools.
@@ -61,6 +65,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     clickScheduler: _sounds,
   )..addListener(_onPlayerChanged);
   late final _sounds = PracticeSounds(widget.clickSound);
+  late final _tracker = PassTracker(_logPass);
+  PracticeLog? _log;
 
   late final List<VariationDef> _applied = [...widget.initialVariations];
   late String _custom = widget.initialCustom ?? '';
@@ -84,6 +90,12 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     final settings = AppScope.of(context);
     _player.syncOffset = Duration(milliseconds: settings.syncOffsetMs);
     _sounds.spokenCountIn = settings.spokenCountIn;
+    _sounds.mix = InstrumentMix(
+      levels: settings.instrumentLevels,
+      muted: _sounds.mix.muted,
+      soloed: _sounds.mix.soloed,
+    );
+    _log = PracticeScope.read(context);
     widget.clickSound.setClick(settings.clickTone, settings.clickVolume);
     _player.settings = _player.settings.copyWith(playNotes: settings.playNotes, clickPattern: settings.clickPattern);
     _followReload();
@@ -106,7 +118,24 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _onPlayerChanged() => setState(() {});
+  /// What shows the player's state listens to it directly, so the page isn't rebuilt on every
+  /// beat of the count-in and every loop.
+  void _onPlayerChanged() => _tracker.update(_player.plan, _player.state);
+
+  void _logPass(PracticePass pass) => _log?.record(
+    _exercise.fullId,
+    _version,
+    bpm: _tempo.bpm(pass.tempoScale),
+    seconds: pass.seconds,
+    whole: pass.whole,
+  );
+
+  /// Names what is being practiced (the item and the changes to it) in the practice history.
+  String get _version => [
+    if (_item != null) _exercise.items[_item!].label,
+    for (final v in _applied) v.name,
+    if (_custom.trim().isNotEmpty) _custom.trim().replaceAll(RegExp(r'\s*\n\s*'), '; '),
+  ].join(' · ');
 
   /// After the library files change, shows the new version of this exercise with the same
   /// variations picked.
@@ -270,20 +299,32 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     if (measure != null) _onTap(NotationHit(column.measureIndex, column, measure));
   }
 
-  void _loopBar(int measureIndex) {
+  bool _isLooping(int measureIndex) {
     final s = _player.settings;
-    final looping = s.fromMeasure == measureIndex && s.toMeasure == measureIndex;
-    _player.settings = looping
-        ? s.copyWith(fromMeasure: () => null, toMeasure: () => null)
-        : s.copyWith(fromMeasure: () => measureIndex, toMeasure: () => measureIndex, loop: true);
+    return s.fromMeasure == measureIndex && s.toMeasure == measureIndex;
   }
+
+  void _loopBar(int measureIndex) =>
+      _isLooping(measureIndex) ? _playAllBars() : _loopBars((measureIndex, measureIndex));
+
+  void _loopBars((int, int) bars) =>
+      _player.settings = _player.settings.copyWith(fromMeasure: () => bars.$1, toMeasure: () => bars.$2, loop: true);
+
+  void _playAllBars() => _player.settings = _player.settings.copyWith(fromMeasure: () => null, toMeasure: () => null);
+
+  /// The bars picked to practice, when not all of them.
+  (int, int)? get _selectedBars {
+    final s = _player.settings;
+    return s.hasRange ? (s.fromMeasure ?? 0, s.toMeasure ?? _score.measures.length - 1) : null;
+  }
+
+  void _useTempo(int bpm) => _player.settings = _player.settings.copyWith(tempoScale: _tempo.scale(bpm));
 
   Widget? _noteInfo() {
     final hit = _picked;
     if (hit == null) return null;
     final item = _exercise.hasItems && _item == null ? _itemOfMeasure(hit.measureIndex) : null;
-    final s = _player.settings;
-    final looping = s.fromMeasure == hit.measureIndex && s.toMeasure == hit.measureIndex;
+    final looping = _isLooping(hit.measureIndex);
     return NoteInfoCard(
       description: describeHit(hit, _score),
       onPrevious: () => _stepNote(-1),
@@ -324,8 +365,9 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         syncOffsetMs: settings.syncOffsetMs,
         onSyncOffsetChanged: (ms) => settings.syncOffsetMs = ms,
         instruments: instrumentsIn(_score),
-        muted: _sounds.muted,
-        onMutedChanged: (muted) => _sounds.muted = muted,
+        mix: _sounds.mix,
+        onMixChanged: (mix) => _sounds.mix = mix,
+        onLevelsChanged: (levels) => settings.instrumentLevels = levels,
         spokenCountIn: settings.spokenCountIn,
         onSpokenCountInChanged: (v) => settings.spokenCountIn = v,
         meters: {for (final ts in _controller.timeline!.timeSignatures) ClickPattern.keyOf(ts): ts}.values.toList(),
@@ -365,17 +407,21 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       color: style.backgroundColor!,
       child: ZoomableNotation(
         settings: settings,
-        child: DrumNotationView(
-          score: _score,
-          style: style,
-          mode: settings.layout,
-          controller: _controller,
-          onTap: _onTap,
-          enableZoom: false,
+        child: ListenableBuilder(
+          listenable: _player,
+          builder: (context, _) => DrumNotationView(
+            score: _score,
+            style: style,
+            mode: settings.layout,
+            controller: _controller,
+            onTap: _onTap,
+            selectedBars: _selectedBars,
+            onSelectBars: _score.measures.length > 1 ? _loopBars : null,
+            enableZoom: false,
+          ),
         ),
       ),
     );
-    final info = _noteInfo();
     final notationWithInfo = Stack(
       children: [
         Positioned.fill(child: notation),
@@ -383,33 +429,45 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
           left: 12,
           right: 12,
           bottom: 12,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 150),
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(animation),
-                child: child,
-              ),
-            ),
-            child: info == null ? const SizedBox.shrink() : KeyedSubtree(key: const ValueKey('info'), child: info),
+          child: ListenableBuilder(
+            listenable: _player,
+            builder: (context, _) {
+              final info = _noteInfo();
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 150),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: info == null ? const SizedBox.shrink() : KeyedSubtree(key: const ValueKey('info'), child: info),
+              );
+            },
           ),
         ),
       ],
     );
-    final panel = _VariationPanel(
+    final panel = VariationPanel(
       exercise: _exercise,
       note: widget.note,
       applied: _applied,
       custom: _custom,
       error: _error,
       wide: wide,
+      history: PracticeSummary(
+        exerciseId: _exercise.fullId,
+        exerciseTitle: _exercise.title,
+        version: _version,
+        onUseTempo: _useTempo,
+      ),
       onToggle: _toggleVariation,
       onEditCustom: _exercise.supportsVariations ? _editCustom : null,
       onClear: _applied.isEmpty && _custom.isEmpty ? null : _clearVariations,
     );
     final picker = _exercise.hasItems
-        ? _ItemPicker(items: _exercise.items, selected: _item, onSelect: _selectItem)
+        ? ItemPicker(items: _exercise.items, selected: _item, onSelect: _selectItem)
         : null;
     final notationArea = picker == null
         ? notationWithInfo
@@ -559,12 +617,16 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
                     ],
                   ),
           ),
-          TransportBar(
-            player: _player,
-            controller: _controller,
-            tempo: _tempo,
-            onPlayPause: _togglePlay,
-            onOpenPractice: _openPractice,
+          ListenableBuilder(
+            listenable: _player,
+            builder: (context, _) => TransportBar(
+              player: _player,
+              controller: _controller,
+              tempo: _tempo,
+              onPlayPause: _togglePlay,
+              onPlayAllBars: _playAllBars,
+              onOpenPractice: _openPractice,
+            ),
           ),
         ],
       ),
@@ -587,359 +649,4 @@ class _MenuShortcut extends StatelessWidget {
       Text(keys, style: Theme.of(context).textTheme.bodySmall),
     ],
   );
-}
-
-/// Description and variations. Variations stack in the order they're picked; the number on
-/// each chip shows its place.
-class _VariationPanel extends StatelessWidget {
-  final Exercise exercise;
-  final String? note;
-  final List<VariationDef> applied;
-  final String custom;
-  final LibraryIssue? error;
-  final bool wide;
-  final ValueChanged<VariationDef> onToggle;
-  final VoidCallback? onEditCustom;
-  final VoidCallback? onClear;
-
-  const _VariationPanel({
-    required this.exercise,
-    required this.note,
-    required this.applied,
-    required this.custom,
-    required this.error,
-    required this.wide,
-    required this.onToggle,
-    required this.onEditCustom,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final header = <Widget>[
-      if (note != null)
-        Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          color: scheme.tertiaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(note!, style: TextStyle(color: scheme.onTertiaryContainer)),
-          ),
-        ),
-      Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (exercise.level != null) LevelBadge(exercise.level!),
-          if (exercise.pad) const PadBadge(),
-          if (exercise.tempo != null) Text('${exercise.tempo!.round()} bpm', style: theme.textTheme.labelMedium),
-          for (final t in exercise.tags)
-            Text('#$t', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary)),
-        ],
-      ),
-      if (exercise.description != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(exercise.description!, style: theme.textTheme.bodyMedium),
-        ),
-      if (error != null)
-        Container(
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(8)),
-          child: Text(
-            '${error!.where ?? 'Variation'}, line ${error!.line}: ${error!.message}',
-            style: TextStyle(color: scheme.onErrorContainer),
-          ),
-        ),
-    ];
-    final title = Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
-      child: Row(
-        children: [
-          Expanded(child: Text('Variations', style: theme.textTheme.titleSmall)),
-          if (onClear != null) TextButton(onPressed: onClear, child: const Text('Clear')),
-        ],
-      ),
-    );
-    if (!exercise.supportsVariations) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ...header,
-            const SizedBox(height: 8),
-            Text('A reference score; it has no variations.', style: theme.textTheme.bodySmall),
-          ],
-        ),
-      );
-    }
-    final customChip = ActionChip(
-      avatar: Icon(custom.isEmpty ? Icons.add : Icons.edit_note, size: 18),
-      label: Text(custom.isEmpty ? 'Write your own' : 'Your changes'),
-      onPressed: onEditCustom,
-    );
-    if (wide) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ...header,
-          title,
-          for (final v in exercise.variations) _tile(context, v),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: customChip),
-          if (custom.isNotEmpty) _source(context, custom),
-        ],
-      );
-    }
-    return Material(
-      color: scheme.surfaceContainerLow,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...header,
-              title,
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final v in exercise.variations)
-                    Tooltip(
-                      message: v.description == null ? v.source.trim() : '${v.description}\n\n${v.source.trim()}',
-                      child: FilterChip(
-                        avatar: applied.contains(v) ? _orderBadge(context, applied.indexOf(v) + 1) : null,
-                        showCheckmark: false,
-                        label: Text(v.name),
-                        selected: applied.contains(v),
-                        onSelected: (_) => onToggle(v),
-                      ),
-                    ),
-                  customChip,
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _orderBadge(BuildContext context, int n) => CircleAvatar(
-    radius: 9,
-    backgroundColor: Theme.of(context).colorScheme.primary,
-    child: Text('$n', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimary)),
-  );
-
-  Widget _source(BuildContext context, String text) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(top: 4),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Text.rich(
-      highlightVariation(text.trim(), Theme.of(context).colorScheme),
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
-    ),
-  );
-
-  Widget _tile(BuildContext context, VariationDef v) {
-    final selected = applied.contains(v);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 6),
-      color: selected ? Theme.of(context).colorScheme.secondaryContainer : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => onToggle(v),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (selected) ...[_orderBadge(context, applied.indexOf(v) + 1), const SizedBox(width: 8)],
-                  Expanded(child: Text(v.name, style: Theme.of(context).textTheme.titleSmall)),
-                ],
-              ),
-              if (v.description != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(v.description!)),
-              _source(context, v.source),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Picks one numbered exercise of a page, or the whole page.
-class _ItemPicker extends StatefulWidget {
-  final List<ExerciseItem> items;
-  final int? selected;
-  final ValueChanged<int?> onSelect;
-
-  const _ItemPicker({required this.items, required this.selected, required this.onSelect});
-
-  @override
-  State<_ItemPicker> createState() => _ItemPickerState();
-}
-
-class _ItemPickerState extends State<_ItemPicker> {
-  final _all = GlobalKey();
-  late final _keys = [for (final _ in widget.items) GlobalKey()];
-
-  @override
-  void initState() {
-    super.initState();
-    _reveal();
-  }
-
-  @override
-  void didUpdateWidget(_ItemPicker old) {
-    super.didUpdateWidget(old);
-    if (old.selected != widget.selected) _reveal();
-  }
-
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final index = widget.selected;
-      final chip = (index == null ? _all : _keys[index]).currentContext;
-      if (chip != null && chip.mounted) {
-        Scrollable.ensureVisible(chip, alignment: 0.5, duration: const Duration(milliseconds: 200));
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final items = widget.items;
-    final index = widget.selected;
-    final onSelect = widget.onSelect;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Previous ([)',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: index == null ? null : () => onSelect(index == 0 ? null : index - 1),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    Padding(
-                      key: _all,
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: const Text('All'),
-                        tooltip: 'The whole page, one after another',
-                        showCheckmark: false,
-                        selected: index == null,
-                        onSelected: (_) => onSelect(null),
-                      ),
-                    ),
-                    for (var i = 0; i < items.length; i++)
-                      Padding(
-                        key: _keys[i],
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text('${items[i].number}'),
-                          tooltip: items[i].label,
-                          showCheckmark: false,
-                          selected: index == i,
-                          onSelected: (_) => onSelect(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Next (])',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: index != null && index + 1 >= items.length
-                  ? null
-                  : () => onSelect(index == null ? 0 : index + 1),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The practice sounds for one exercise: instruments can be muted, and the count-in spoken.
-class PracticeSounds implements ClickScheduler {
-  final ClickSound sound;
-
-  /// Instrument ids not to play.
-  Set<String> muted = {};
-
-  /// Say the count-in beats instead of clicking them.
-  bool spokenCountIn = false;
-
-  PracticeSounds(this.sound);
-
-  @override
-  Duration get latency => sound.latency;
-
-  @override
-  void start(Duration now) => sound.start(now);
-
-  @override
-  void schedule(PracticeClick click, Duration at) {
-    if (!spokenCountIn || !click.countIn) return sound.schedule(click, at);
-    if (click.beat case final beat?) sound.scheduleCount(beat, at);
-  }
-
-  @override
-  void scheduleNote(PracticeNote note, Duration at) {
-    if (!muted.contains(note.instrument)) sound.scheduleNote(note, at);
-  }
-
-  @override
-  void stop() => sound.stop();
-}
-
-/// The instruments [score] uses, in kit order, with their names.
-List<(String, String)> instrumentsIn(Score score) {
-  final used = <String>{};
-  void walk(List<VoiceElement> elements) {
-    for (final e in elements) {
-      switch (e) {
-        case NoteEvent():
-          used.addAll(e.notes.map((n) => n.instrument));
-        case Tuplet():
-          walk(e.children);
-        case Rest():
-          break;
-      }
-    }
-  }
-
-  for (final m in score.measures) {
-    walk(m.combined ?? [...m.up, ...m.down]);
-  }
-  final kit = score.kit;
-  return [
-    for (final id in kit.instruments.keys)
-      if (used.contains(id)) (id, kit.instruments[id]!.name),
-    for (final id in used)
-      if (!kit.instruments.containsKey(id)) (id, id),
-  ];
 }

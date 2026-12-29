@@ -17,6 +17,10 @@ abstract class ClickSound implements ClickScheduler {
   /// Sets how the metronome sounds, with [volume] from 0 to 1.
   void setClick(ClickTone tone, double volume);
 
+  /// Plays [note], with its volume multiplied by [gain].
+  @override
+  void scheduleNote(PracticeNote note, Duration at, {double gain = 1});
+
   /// Says [beat] ("one", "two", ...) at [at] on the session clock, for a spoken count-in.
   void scheduleCount(int beat, Duration at);
 
@@ -49,7 +53,7 @@ class SilentClickSound implements ClickSound {
   void schedule(PracticeClick click, Duration at) {}
 
   @override
-  void scheduleNote(PracticeNote note, Duration at) {}
+  void scheduleNote(PracticeNote note, Duration at, {double gain = 1}) {}
 
   @override
   void scheduleCount(int beat, Duration at) {}
@@ -207,12 +211,12 @@ class SoloudClickSound implements ClickSound {
   }
 
   @override
-  void scheduleNote(PracticeNote note, Duration at) {
+  void scheduleNote(PracticeNote note, Duration at, {double gain = 1}) {
     final sound = drumSoundFor(note.instrument, note.modifiers, buzz: note.buzz);
     final takes = _drums[(sound, Touch.of(note.velocity))];
     if (!_ready || takes == null) return;
     if (hatSounds.contains(sound)) _chokeHat(at);
-    final handle = _play(takes.next(), at, volume: drumGain(note.velocity), pan: panOf(note.instrument));
+    final handle = _play(takes.next(), at, volume: drumGain(note.velocity) * gain, pan: panOf(note.instrument));
     if (ringingHats.contains(sound)) _ringingHat = (handle, at);
   }
 

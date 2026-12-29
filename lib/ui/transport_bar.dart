@@ -10,6 +10,9 @@ class TransportBar extends StatelessWidget {
   final NotationController controller;
   final PracticeTempo tempo;
   final VoidCallback onPlayPause;
+
+  /// Goes back from the picked bars to all of them.
+  final VoidCallback onPlayAllBars;
   final VoidCallback onOpenPractice;
 
   const TransportBar({
@@ -18,6 +21,7 @@ class TransportBar extends StatelessWidget {
     required this.controller,
     required this.tempo,
     required this.onPlayPause,
+    required this.onPlayAllBars,
     required this.onOpenPractice,
   });
 
@@ -72,6 +76,8 @@ class TransportBar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (s.hasRange)
+                IconButton(tooltip: 'Play all the bars', icon: const Icon(Icons.clear), onPressed: onPlayAllBars),
               IconButton(
                 tooltip: s.playNotes ? 'Drum sounds on (D)' : 'Drum sounds off (D)',
                 isSelected: s.playNotes,

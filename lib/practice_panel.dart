@@ -2,8 +2,10 @@ import 'package:drum_notation/drum_notation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/click_sounds.dart';
+import 'audio/practice_sounds.dart';
 import 'tap_tempo.dart';
 import 'ui/click_settings.dart';
+import 'ui/mixer.dart';
 
 /// Practice settings expressed in bpm of the score's first tempo.
 class PracticeTempo {
@@ -31,10 +33,13 @@ class PracticeSheet extends StatefulWidget {
   final int syncOffsetMs;
   final ValueChanged<int>? onSyncOffsetChanged;
 
-  /// The score's instruments (id, name), to mute when the notes are played.
+  /// The score's instruments (id, name), to mix when the notes are played.
   final List<(String, String)> instruments;
-  final Set<String> muted;
-  final ValueChanged<Set<String>>? onMutedChanged;
+  final InstrumentMix mix;
+  final ValueChanged<InstrumentMix>? onMixChanged;
+
+  /// Called when a volume is let go, to save the levels.
+  final ValueChanged<Map<String, double>>? onLevelsChanged;
 
   final bool spokenCountIn;
   final ValueChanged<bool>? onSpokenCountInChanged;
@@ -55,8 +60,9 @@ class PracticeSheet extends StatefulWidget {
     this.syncOffsetMs = 0,
     this.onSyncOffsetChanged,
     this.instruments = const [],
-    this.muted = const {},
-    this.onMutedChanged,
+    this.mix = const InstrumentMix(),
+    this.onMixChanged,
+    this.onLevelsChanged,
     this.spokenCountIn = false,
     this.onSpokenCountInChanged,
     this.meters = const [TimeSignature.fourFour],
@@ -73,12 +79,13 @@ class PracticeSheet extends StatefulWidget {
 class _PracticeSheetState extends State<PracticeSheet> {
   late PracticeSettings _s = widget.settings;
   late int _sync = widget.syncOffsetMs;
-  late final Set<String> _muted = {...widget.muted};
+  late InstrumentMix _mix = widget.mix;
   late bool _spoken = widget.spokenCountIn;
   late ClickTone _clickTone = widget.clickTone;
   late double _clickVolume = widget.clickVolume;
 
   static const _gapChoices = [1, 2, 4];
+  static const _rampLoops = [1, 2, 4, 8];
 
   final _tapTempo = TapTempo();
 
@@ -86,6 +93,8 @@ class _PracticeSheetState extends State<PracticeSheet> {
     setState(() => _s = s);
     widget.onChanged(s);
   }
+
+  String get _everyLoops => _s.rampEvery == 1 ? 'every loop' : 'every ${_s.rampEvery} loops';
 
   static String _bars(int n) => n == 1 ? '1 bar' : '$n bars';
 
@@ -209,9 +218,11 @@ class _PracticeSheetState extends State<PracticeSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Speed up each loop'),
+              title: const Text('Speed up while looping'),
               subtitle: Text(
-                ramping ? '+$stepBpm bpm per loop, up to $targetBpm bpm' : 'Raise the tempo after every loop',
+                ramping
+                    ? '+$stepBpm bpm $_everyLoops, up to $targetBpm bpm'
+                    : 'Raise the tempo every loop, or every few',
               ),
               value: ramping && _s.loop,
               onChanged: !_s.loop
@@ -226,6 +237,19 @@ class _PracticeSheetState extends State<PracticeSheet> {
                     ),
             ),
             if (ramping && _s.loop) ...[
+              Row(
+                children: [
+                  const SizedBox(width: 96, child: Text('Every')),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final n in _rampLoops) ButtonSegment(value: n, label: Text(n == 1 ? '1 loop' : '$n')),
+                    ],
+                    selected: {_rampLoops.contains(_s.rampEvery) ? _s.rampEvery : 1},
+                    onSelectionChanged: (v) => _set(_s.copyWith(rampEvery: v.single)),
+                  ),
+                ],
+              ),
               Row(
                 children: [
                   const SizedBox(width: 96, child: Text('Step')),
@@ -294,25 +318,16 @@ class _PracticeSheetState extends State<PracticeSheet> {
                     value: _s.playNotes,
                     onChanged: (v) => _set(_s.copyWith(playNotes: v)),
                   ),
-                  if (_s.playNotes && widget.instruments.length > 1 && widget.onMutedChanged != null) ...[
-                    Text('Tap to mute', style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final (id, name) in widget.instruments)
-                          FilterChip(
-                            label: Text(name),
-                            selected: !_muted.contains(id),
-                            onSelected: (on) {
-                              setState(() => on ? _muted.remove(id) : _muted.add(id));
-                              widget.onMutedChanged!({..._muted});
-                            },
-                          ),
-                      ],
+                  if (_s.playNotes && widget.instruments.isNotEmpty && widget.onMixChanged != null)
+                    Mixer(
+                      instruments: widget.instruments,
+                      mix: _mix,
+                      onChanged: (mix) {
+                        setState(() => _mix = mix);
+                        widget.onMixChanged!(mix);
+                      },
+                      onLevelsChanged: widget.onLevelsChanged,
                     ),
-                  ],
                 ],
               ),
             ),

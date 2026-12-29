@@ -7,9 +7,10 @@ import 'package:drumex/app_settings.dart';
 import 'package:drumex/audio/click_sounds.dart';
 import 'package:drumex/audio/drum_sounds.dart';
 import 'package:drumex/audio/metronome.dart';
+import 'package:drumex/audio/practice_sounds.dart';
 import 'package:drumex/practice_panel.dart';
 import 'package:drumex/ui/click_settings.dart';
-import 'package:drumex/ui/exercise_page.dart';
+import 'package:drumex/ui/mixer.dart';
 import 'package:drumex/ui/sounds_tab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,8 @@ class _Recorder implements ClickSound {
   void schedule(PracticeClick click, Duration at) => played.add('click ${click.level.name}');
 
   @override
-  void scheduleNote(PracticeNote note, Duration at) => played.add('note ${note.instrument}');
+  void scheduleNote(PracticeNote note, Duration at, {double gain = 1}) =>
+      played.add('note ${note.instrument}${gain == 1 ? '' : ' $gain'}');
 
   @override
   void scheduleCount(int beat, Duration at) => played.add('say $beat');
@@ -117,7 +119,7 @@ void main() {
 
   test('muted instruments are skipped and the count-in can be spoken', () {
     final recorder = _Recorder();
-    final sounds = PracticeSounds(recorder)..muted = {Drums.bass};
+    final sounds = PracticeSounds(recorder)..mix = const InstrumentMix(muted: {Drums.bass});
     sounds.scheduleNote(const PracticeNote(0, Drums.bass, 1), Duration.zero);
     sounds.scheduleNote(const PracticeNote(0, Drums.snare, 1), Duration.zero);
     sounds.schedule(const PracticeClick(0, BeatLevel.accent, countIn: true, beat: 1), Duration.zero);
@@ -126,6 +128,24 @@ void main() {
     sounds.schedule(const PracticeClick(0, BeatLevel.soft, countIn: true), Duration.zero);
     sounds.schedule(const PracticeClick(0, BeatLevel.normal, beat: 2), Duration.zero);
     expect(recorder.played, ['note snare', 'click accent', 'say 1', 'click normal']);
+  });
+
+  test('the mix: volumes, mute and solo', () {
+    var mix = const InstrumentMix().withLevel(Drums.hihat, 0.4).toggleMute(Drums.bass);
+    double gain(String id) => mix.gainOf(id);
+    expect([Drums.hihat, Drums.snare, Drums.bass].map(gain), [0.4, 1, 0]);
+    // Solo wins over mute, and silences the rest.
+    mix = mix.toggleSolo(Drums.bass);
+    expect([Drums.hihat, Drums.snare, Drums.bass].map(gain), [0, 0, 1]);
+    mix = mix.toggleSolo(Drums.bass).toggleMute(Drums.bass);
+    expect(mix.isDefault, isFalse);
+    expect(mix.withLevel(Drums.hihat, 1).isDefault, isTrue);
+
+    final recorder = _Recorder();
+    PracticeSounds(recorder)
+      ..mix = mix
+      ..scheduleNote(const PracticeNote(0, Drums.hihat, 1), Duration.zero);
+    expect(recorder.played, ['note hihat 0.4']);
   });
 
   test('the instruments of a score, in kit order', () {
@@ -145,7 +165,8 @@ void main() {
 
   testWidgets('the practice sheet turns on drum sounds, mutes, the gap click and the spoken count', (tester) async {
     var settings = const PracticeSettings(click: true, countInBars: 1);
-    Set<String>? muted;
+    InstrumentMix? mix;
+    Map<String, double>? saved;
     bool? spoken;
     await tester.pumpWidget(
       AppScope(
@@ -158,7 +179,8 @@ void main() {
               tempo: const PracticeTempo(100),
               onChanged: (s) => settings = s,
               instruments: const [(Drums.hihat, 'Hi-hat'), (Drums.bass, 'Bass drum')],
-              onMutedChanged: (m) => muted = m,
+              onMixChanged: (m) => mix = m,
+              onLevelsChanged: (levels) => saved = levels,
               onSpokenCountInChanged: (v) => spoken = v,
             ),
           ),
@@ -174,8 +196,15 @@ void main() {
 
     await tap(find.text('Play the notes'));
     expect(settings.playNotes, isTrue);
-    await tap(find.text('Bass drum'));
-    expect(muted, {Drums.bass});
+    await tap(find.byTooltip('Mute Bass drum'));
+    expect(mix!.muted, {Drums.bass});
+    await tap(find.byTooltip('Solo Hi-hat'));
+    expect(mix!.soloed, {Drums.hihat});
+    await tap(find.descendant(of: find.byType(Mixer), matching: find.byType(Slider)).first);
+    expect(saved, {Drums.hihat: closeTo(0.5, 0.051)});
+    await tap(find.text('Reset the mix'));
+    expect(mix!.isDefault, isTrue);
+    expect(saved, isEmpty);
     await tap(find.text('Say the count'));
     expect(spoken, isTrue);
     await tap(find.text('Gap click'));

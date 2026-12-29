@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/library.dart';
 import '../library/library_source.dart';
 import '../audio/metronome.dart';
+import '../practice_log.dart';
 import 'common.dart';
 import 'exercise_page.dart';
 import 'help_page.dart';
@@ -298,16 +299,14 @@ class _AssignmentCard extends StatelessWidget {
 
   const _AssignmentCard({required this.assignment, required this.clickSound, this.expanded = false});
 
-  static String _date(DateTime d) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[d.month - 1]} ${d.day}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final a = assignment;
-    final dates = [if (a.date != null) 'Given ${_date(a.date!)}', if (a.due != null) 'due ${_date(a.due!)}'].join(', ');
+    final dates = [
+      if (a.date != null) 'Given ${shortDate(a.date!)}',
+      if (a.due != null) 'due ${shortDate(a.due!)}',
+    ].join(', ');
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       color: expanded ? theme.colorScheme.primaryContainer : null,
@@ -441,7 +440,9 @@ class ExerciseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final e = exercise;
+    final last = PracticeScope.of(context)?.latest(e.fullId);
     final details = [
+      if (last != null) 'Last practiced ${shortDate(last.day)} at ${last.bpm} bpm',
       if (showCollection) e.collection.title,
       if (e.tempo != null) '${e.tempo!.round()} bpm',
       if (e.hasItems) '${e.items.length} exercises',

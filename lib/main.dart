@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'app_settings.dart';
 import 'library/library_source.dart';
 import 'audio/metronome.dart';
+import 'practice_log.dart';
 import 'startup.dart';
 import 'ui/help_page.dart';
 import 'ui/shortcuts.dart';
@@ -21,13 +22,15 @@ void main() {
   final settings = AppSettings();
   final source = LibrarySource(rootBundle);
   final sound = SoloudClickSound();
+  final log = PracticeLog();
   runApp(
     DrumexApp(
       clickSound: sound,
       settings: settings,
       source: source,
+      log: log,
       startup: Startup([
-        StartupStep('Reading settings', settings.load),
+        StartupStep('Reading settings', () => Future.wait([settings.load(), log.load()])),
         StartupStep('Loading the library', source.load),
         // Playback waits for the sounds itself, so a slow audio device only delays the first play.
         StartupStep('Preparing sounds', () => sound.init().timeout(const Duration(seconds: 5), onTimeout: () {})),
@@ -42,6 +45,7 @@ class DrumexApp extends StatefulWidget {
   final ClickSound clickSound;
   final AppSettings? settings;
   final LibrarySource source;
+  final PracticeLog? log;
 
   /// Settings, the library and the sounds, prepared behind a loading screen.
   final Startup? startup;
@@ -51,6 +55,7 @@ class DrumexApp extends StatefulWidget {
     this.clickSound = const SilentClickSound(),
     this.settings,
     required this.source,
+    this.log,
     this.startup,
   });
 
@@ -60,6 +65,7 @@ class DrumexApp extends StatefulWidget {
 
 class _DrumexAppState extends State<DrumexApp> {
   late final AppSettings _settings = widget.settings ?? AppSettings();
+  late final PracticeLog _log = widget.log ?? PracticeLog();
   late final Future<void> _loading = widget.startup?.done ?? Future.value();
   final _navigator = GlobalKey<NavigatorState>();
 
@@ -132,52 +138,55 @@ class _DrumexAppState extends State<DrumexApp> {
       sound: widget.clickSound,
       child: LibraryScope(
         source: widget.source,
-        child: ListenableBuilder(
-          listenable: _settings,
-          builder: (context, _) => MaterialApp(
-            title: 'DrumEx',
-            navigatorKey: _navigator,
-            builder: (context, child) => _withMenus(
-              ShortcutKeys(
-                bindings: {
-                  Shortcut.shortcutsHelp: (_) => _help(HelpTab.shortcuts),
-                  Shortcut.guide: (_) => _help(HelpTab.guide),
-                  Shortcut.theme: (_) => _settings.cycleTheme(),
-                },
-                child: child!,
+        child: PracticeScope(
+          log: _log,
+          child: ListenableBuilder(
+            listenable: _settings,
+            builder: (context, _) => MaterialApp(
+              title: 'DrumEx',
+              navigatorKey: _navigator,
+              builder: (context, child) => _withMenus(
+                ShortcutKeys(
+                  bindings: {
+                    Shortcut.shortcutsHelp: (_) => _help(HelpTab.shortcuts),
+                    Shortcut.guide: (_) => _help(HelpTab.guide),
+                    Shortcut.theme: (_) => _settings.cycleTheme(),
+                  },
+                  child: child!,
+                ),
               ),
-            ),
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
-            darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),
-            themeMode: _settings.themeMode,
-            home: FutureBuilder<void>(
-              future: _loading,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Scaffold(body: Center(child: Text('Could not load the library: ${snapshot.error}')));
-                }
-                final library = LibraryScope.of(context)?.library;
-                final ready = snapshot.connectionState == ConnectionState.done && library != null;
-                return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: KeyedSubtree(
-                    key: ValueKey(ready),
-                    child: !ready
-                        ? StartupScreen(startup: widget.startup)
-                        : LibraryPage(
-                            key: ObjectKey(library),
-                            library: library,
-                            clickSound: widget.clickSound,
-                            openAtLaunch: _openAtLaunch.isEmpty ? null : _openAtLaunch,
-                            variationsAtLaunch: [
-                              for (final v in _variationsAtLaunch.split(';'))
-                                if (v.trim().isNotEmpty) v.trim(),
-                            ],
-                          ),
-                  ),
-                );
-              },
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.light, appBarTheme: _appBar),
+              darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, appBarTheme: _appBar),
+              themeMode: _settings.themeMode,
+              home: FutureBuilder<void>(
+                future: _loading,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Scaffold(body: Center(child: Text('Could not load the library: ${snapshot.error}')));
+                  }
+                  final library = LibraryScope.of(context)?.library;
+                  final ready = snapshot.connectionState == ConnectionState.done && library != null;
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: KeyedSubtree(
+                      key: ValueKey(ready),
+                      child: !ready
+                          ? StartupScreen(startup: widget.startup)
+                          : LibraryPage(
+                              key: ObjectKey(library),
+                              library: library,
+                              clickSound: widget.clickSound,
+                              openAtLaunch: _openAtLaunch.isEmpty ? null : _openAtLaunch,
+                              variationsAtLaunch: [
+                                for (final v in _variationsAtLaunch.split(';'))
+                                  if (v.trim().isNotEmpty) v.trim(),
+                              ],
+                            ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

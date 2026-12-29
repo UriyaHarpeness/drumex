@@ -291,3 +291,9 @@ class LevelBadge extends StatelessWidget {
     );
   }
 }
+
+/// "Dec 29", or "Dec 29, 2026".
+String shortDate(DateTime d, {bool withYear = false}) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${months[d.month - 1]} ${d.day}${withYear ? ', ${d.year}' : ''}';
+}
