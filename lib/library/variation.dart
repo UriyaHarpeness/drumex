@@ -1,4 +1,5 @@
 import 'package:drum_notation/drum_notation.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 
 import 'instruments.dart';
 import 'pattern.dart';
@@ -7,6 +8,7 @@ import 'variation/reference.dart';
 
 export 'variation/reference.dart';
 
+part 'variation/idle.dart';
 part 'variation/operations.dart';
 part 'variation/parser.dart';
 part 'variation/positions.dart';
@@ -45,12 +47,15 @@ class Variation {
 
   bool get isEmpty => _ops.isEmpty;
 
-  Pattern apply(Pattern pattern, [VariationContext? context]) {
+  /// Applies every line in order. [onIdle] hears about lines that changed nothing.
+  Pattern apply(Pattern pattern, [VariationContext? context, void Function(IdleChange)? onIdle]) {
     final c = context ?? VariationContext();
     var p = pattern;
     for (final op in _ops) {
       try {
+        final before = p;
         p = op.run(p, c);
+        if (onIdle != null && _sameMusic(before, p)) onIdle((line: op.line, reason: _whyIdle(op, before)));
       } on _ApplyError catch (e) {
         throw SourceError(e.message, line: op.line, column: e.span?.$1, length: e.span?.$2);
       }
@@ -60,8 +65,12 @@ class Variation {
 }
 
 /// Parses and applies [source] in one step.
-Pattern applyVariation(Pattern pattern, String source, [VariationContext? context]) =>
-    Variation.parse(source).apply(pattern, context);
+Pattern applyVariation(
+  Pattern pattern,
+  String source, [
+  VariationContext? context,
+  void Function(IdleChange)? onIdle,
+]) => Variation.parse(source).apply(pattern, context, onIdle);
 
 class _ApplyError implements Exception {
   final String message;
@@ -74,7 +83,15 @@ class _ApplyError implements Exception {
 class _Op {
   final int line;
   final Pattern Function(Pattern p, VariationContext c) run;
-  _Op(this.line, this.run);
+
+  /// The notes it picks, and the instrument it adds, to explain why it changed nothing.
+  final _Selection? selection;
+  final String? adds;
+
+  /// The grid it adds on, for "fill".
+  final Fraction? grid;
+
+  _Op(this.line, this.run, {this.selection, this.adds, this.grid});
 }
 
 /// Every word that names a kind of note, for highlighting.

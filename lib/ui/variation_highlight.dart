@@ -28,8 +28,15 @@ final _value = RegExp(r'^([+-]?\d+%?|\(.*\)|\d+-\d+|[RLBrlb]+)$');
 final _dynamics = {for (final d in Dynamic.values) d.name};
 
 /// Colors variation text: the change, instruments, positions and values. The words a
-/// [problem] is about (or its whole line) get a wavy underline in the error color.
-TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, VariationProblem? problem}) {
+/// [problem] is about (or its whole line) get a wavy underline in the error color; the lines of
+/// [hints] get a dotted one.
+TextSpan highlightVariation(
+  String text,
+  ColorScheme scheme, {
+  TextStyle? style,
+  VariationProblem? problem,
+  List<VariationProblem> hints = const [],
+}) {
   final colors = {
     _Kind.verb: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
     _Kind.instrument: TextStyle(color: scheme.tertiary),
@@ -45,6 +52,12 @@ TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, 
     decorationStyle: TextDecorationStyle.wavy,
     decorationColor: scheme.error,
   );
+  final hinted = {for (final h in hints) h.line};
+  final hint = TextStyle(
+    decoration: TextDecoration.underline,
+    decorationStyle: TextDecorationStyle.dotted,
+    decorationColor: scheme.tertiary,
+  );
   final lines = text.split('\n');
   final children = <InlineSpan>[];
   for (var l = 0; l < lines.length; l++) {
@@ -57,7 +70,8 @@ TextSpan highlightVariation(String text, ColorScheme scheme, {TextStyle? style, 
     var offset = 0;
     for (final (token, kind) in _classify(line)) {
       final end = offset + token.length;
-      final base = kind == null ? null : colors[kind];
+      var base = kind == null ? null : colors[kind];
+      if (hinted.contains(l + 1) && kind != _Kind.comment) base = (base ?? const TextStyle()).merge(hint);
       if (bad == null || end <= bad.$1 || offset >= bad.$2) {
         children.add(TextSpan(text: token, style: base));
       } else {
@@ -145,7 +159,8 @@ int _instrumentSpan(List<String> tokens, int i) {
 /// A text field controller that highlights variation text as it's typed.
 class VariationTextController extends TextEditingController {
   final ColorScheme Function() scheme;
-  VariationProblem? error;
+  VariationProblem? problem;
+  List<VariationProblem> hints = const [];
 
   VariationTextController({super.text, required this.scheme});
 
@@ -154,6 +169,6 @@ class VariationTextController extends TextEditingController {
     if (withComposing && value.isComposingRangeValid) {
       return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
     }
-    return highlightVariation(text, scheme(), style: style, problem: error);
+    return highlightVariation(text, scheme(), style: style, problem: problem, hints: hints);
   }
 }

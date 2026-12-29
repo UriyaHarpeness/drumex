@@ -224,13 +224,40 @@ class Exercise {
     return done(all!, _subtitle(names), labels);
   }
 
+  /// Checks [custom] text on top of [applied] without building a score: the first error, or
+  /// the lines that change nothing. On a page of items, only lines that change none of them.
+  ({LibraryIssue? error, List<IdleChange> idle}) checkCustom(
+    String custom, {
+    List<VariationDef> applied = const [],
+    int? item,
+  }) {
+    final changes = [VariationDef(name: 'Custom', source: custom)];
+    List<IdleChange>? idle;
+    try {
+      for (final i in !hasItems || item != null ? [item ?? 0] : Iterable<int>.generate(items.length)) {
+        final here = <IdleChange>[];
+        _vary(_vary(pattern(item: i), applied), changes, onIdle: here.add);
+        final lines = {for (final change in here) change.line};
+        idle = idle == null
+            ? here
+            : [
+                for (final change in idle)
+                  if (lines.contains(change.line)) change,
+              ];
+      }
+    } on LibraryIssue catch (e) {
+      return (error: e, idle: const []);
+    }
+    return (error: null, idle: idle ?? const []);
+  }
+
   static String? _subtitle(List<String> parts) => parts.isEmpty ? null : parts.join(' · ');
 
-  Pattern _vary(Pattern p, List<VariationDef> changes) {
+  Pattern _vary(Pattern p, List<VariationDef> changes, {void Function(IdleChange)? onIdle}) {
     final context = collection.library.contextFor(collection);
     for (final v in changes) {
       try {
-        p = applyVariation(p, v.source, context);
+        p = applyVariation(p, v.source, context, onIdle);
       } on SourceError catch (e) {
         throw LibraryIssue(
           v.file ?? file,
@@ -296,6 +323,12 @@ class Collection {
 
   /// "Page 37" or "Page 37: Eighth-note rests".
   String pageTitle(int n) => pages[n] == null ? 'Page $n' : 'Page $n: ${pages[n]}';
+
+  /// The named parts, without those made for inline tabs.
+  List<String> get partNames => [
+    for (final name in parts.keys)
+      if (!name.startsWith('_')) name,
+  ];
 
   Set<String> get tags => {for (final e in exercises) ...e.tags};
 }

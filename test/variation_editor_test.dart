@@ -1,5 +1,6 @@
 import 'package:drumex/ui/variation_editor.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,7 +11,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: VariationEditor(initial: '', check: (_) => null),
+          body: VariationEditor(initial: '', check: (_) => (problem: null, hints: const [])),
         ),
       ),
     );
@@ -26,5 +27,53 @@ void main() {
       expect(scrollable.position.maxScrollExtent, extent);
     }
     expect(scrollable.position.pixels, extent);
+  });
+
+  testWidgets('suggests what comes next, and warns about lines that change nothing', (tester) async {
+    String? applied;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => applied = await showModalBottomSheet<String>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => VariationEditor(
+                  initial: '',
+                  playing: const {'hihat'},
+                  check: (text) => (
+                    problem: null,
+                    hints: [
+                      if (text.contains('ride'))
+                        (line: 1, message: 'changes nothing: there is no ride here', column: null, length: null),
+                    ],
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'accent'));
+    await tester.pumpAndSettle();
+    String text() => tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    expect(text(), 'accent ');
+    expect(find.widgetWithText(ActionChip, 'hh'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'accent rid');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(text(), 'accent ride ');
+    expect(find.text('Line 1: changes nothing: there is no ride here'), findsOneWidget);
+    // A warning doesn't stop it from being used.
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(applied, 'accent ride ');
   });
 }

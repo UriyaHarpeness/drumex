@@ -1,20 +1,34 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/completion.dart';
 import '../library/instruments.dart';
 import '../library/variation.dart';
 import 'help_page.dart';
 import 'variation_highlight.dart';
+
+/// What's wrong with variation text ([problem], which stops it from working), and the lines
+/// that work but change nothing ([hints]).
+typedef VariationCheck = ({VariationProblem? problem, List<VariationProblem> hints});
 
 /// Edits variation text with live checking and a reference of every change. Pops with the
 /// text when applied.
 class VariationEditor extends StatefulWidget {
   final String initial;
 
-  /// Returns the problem, its line (1-based) and the columns it covers, or null when the
-  /// text works.
-  final VariationProblem? Function(String text) check;
+  final VariationCheck Function(String text) check;
 
-  const VariationEditor({super.key, required this.initial, required this.check});
+  /// The instruments in the exercise, suggested first, and the parts `layer` can add.
+  final Set<String> playing;
+  final List<String> parts;
+
+  const VariationEditor({
+    super.key,
+    required this.initial,
+    required this.check,
+    this.playing = const {},
+    this.parts = const [],
+  });
 
   @override
   State<VariationEditor> createState() => _VariationEditorState();
@@ -22,7 +36,9 @@ class VariationEditor extends StatefulWidget {
 
 class _VariationEditorState extends State<VariationEditor> {
   late final _text = VariationTextController(text: widget.initial, scheme: () => Theme.of(context).colorScheme);
-  VariationProblem? _problem;
+  VariationCheck _result = (problem: null, hints: const []);
+  List<Completion> _completions = const [];
+  String? _checked;
 
   @override
   void initState() {
@@ -32,8 +48,53 @@ class _VariationEditorState extends State<VariationEditor> {
   }
 
   void _recheck() {
-    _problem = _text.text.trim().isEmpty ? null : widget.check(_text.text);
-    _text.error = _problem;
+    _completions = _completionsAtCursor();
+    // The listener also hears the cursor move, which needs no new check.
+    final text = _text.text;
+    if (text == _checked) return;
+    _checked = text;
+    _result = text.trim().isEmpty ? (problem: null, hints: const []) : widget.check(text);
+    _text.problem = _result.problem;
+    _text.hints = _result.hints;
+  }
+
+  List<Completion> _completionsAtCursor() {
+    final selection = _text.selection;
+    final text = _text.text;
+    if (!selection.isValid) {
+      return text.isEmpty ? completionsFor('', playing: widget.playing, parts: widget.parts) : const [];
+    }
+    if (!selection.isCollapsed) return const [];
+    final at = selection.extentOffset;
+    // In the middle of a word there's nothing to complete.
+    if (at < text.length && !RegExp(r'[\s,]').hasMatch(text[at])) return const [];
+    return completionsFor(_lineBefore(at), playing: widget.playing, parts: widget.parts);
+  }
+
+  String _lineBefore(int at) => _text.text.substring(_lineStart(at), at);
+
+  int _lineStart(int at) => at == 0 ? 0 : _text.text.lastIndexOf('\n', at - 1) + 1;
+
+  void _complete(Completion completion) {
+    final text = _text.text;
+    final at = _text.selection.isValid ? _text.selection.extentOffset : text.length;
+    final start = _lineStart(at) + completion.start;
+    final spaced = at < text.length && text[at] == ' ';
+    final word = spaced ? completion.text : '${completion.text} ';
+    _text.value = TextEditingValue(
+      text: text.replaceRange(start, at, word),
+      selection: TextSelection.collapsed(offset: start + word.length + (spaced ? 1 : 0)),
+    );
+  }
+
+  /// Tab finishes a partly typed word; otherwise it moves the focus as usual.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.tab) return KeyEventResult.ignored;
+    if (_completions.isEmpty || HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
+    final first = _completions.first;
+    if (_lineBefore(_text.selection.extentOffset).length == first.start) return KeyEventResult.ignored;
+    _complete(first);
+    return KeyEventResult.handled;
   }
 
   @override
@@ -52,7 +113,8 @@ class _VariationEditorState extends State<VariationEditor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final ok = _problem == null;
+    final problem = _result.problem;
+    final hints = _result.hints;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -68,21 +130,34 @@ class _VariationEditorState extends State<VariationEditor> {
                 const SizedBox(height: 4),
                 Text('One change per line, applied after the selected variations.', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _text,
-                  autofocus: true,
-                  minLines: 4,
-                  maxLines: 10,
-                  style: const TextStyle(fontFamily: 'monospace', height: 1.4),
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    hintText: 'time 6/8\nreplace hh with ride\naccent on 1',
-                    errorText: _problem == null ? null : 'Line ${_problem!.line}: ${_problem!.message}',
-                    errorMaxLines: 4,
-                    helperText: ok && _text.text.trim().isNotEmpty ? 'Looks good' : null,
+                Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _onKey,
+                  child: TextField(
+                    controller: _text,
+                    autofocus: true,
+                    minLines: 4,
+                    maxLines: 10,
+                    style: const TextStyle(fontFamily: 'monospace', height: 1.4),
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      hintText: 'time 6/8\nreplace hh with ride\naccent on 1',
+                      errorText: problem == null ? null : _describe(problem),
+                      errorMaxLines: 4,
+                      helperText: _text.text.trim().isEmpty
+                          ? null
+                          : hints.isEmpty
+                          ? 'Looks good'
+                          : [for (final h in hints) _describe(h)].join('\n'),
+                      helperMaxLines: 6,
+                      helperStyle: hints.isEmpty ? null : TextStyle(color: scheme.tertiary),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                _CompletionRow(completions: _completions, onPick: _complete),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     TextButton(onPressed: () => _text.clear(), child: const Text('Clear')),
@@ -90,7 +165,7 @@ class _VariationEditorState extends State<VariationEditor> {
                     TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                     const SizedBox(width: 8),
                     FilledButton(
-                      onPressed: ok ? () => Navigator.pop(context, _text.text) : null,
+                      onPressed: problem == null ? () => Navigator.pop(context, _text.text) : null,
                       child: const Text('Apply'),
                     ),
                   ],
@@ -138,4 +213,30 @@ class _VariationEditorState extends State<VariationEditor> {
       ),
     );
   }
+}
+
+String _describe(VariationProblem p) => 'Line ${p.line}: ${p.message}';
+
+/// What can come next, as chips in one row that scrolls (so typing doesn't move the page).
+class _CompletionRow extends StatelessWidget {
+  final List<Completion> completions;
+  final ValueChanged<Completion> onPick;
+
+  const _CompletionRow({required this.completions, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: completions.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 6),
+      itemBuilder: (_, i) => ActionChip(
+        label: Text(completions[i].text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+        tooltip: completions[i].hint,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => onPick(completions[i]),
+      ),
+    ),
+  );
 }

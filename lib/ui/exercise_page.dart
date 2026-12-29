@@ -207,13 +207,18 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       showDragHandle: true,
       builder: (_) => VariationEditor(
         initial: _custom,
+        playing: {for (final (id, _) in instrumentsIn(_score)) id},
+        parts: _exercise.collection.partNames,
         check: (text) {
-          try {
-            _exercise.build(applied: _applied, custom: text, item: _item);
-            return null;
-          } on LibraryIssue catch (e) {
-            return (line: e.line ?? 1, message: e.message, column: e.column, length: e.length);
-          }
+          final (:error, :idle) = _exercise.checkCustom(text, applied: _applied, item: _item);
+          return (
+            problem: error == null
+                ? null
+                : (line: error.line ?? 1, message: error.message, column: error.column, length: error.length),
+            hints: [
+              for (final i in idle) (line: i.line, message: 'changes nothing: ${i.reason}', column: null, length: null),
+            ],
+          );
         },
       ),
     );

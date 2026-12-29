@@ -537,7 +537,8 @@ class _Parser {
     return s;
   }
 
-  _Op op(Pattern Function(Pattern p, VariationContext c) run) => _Op(line, run);
+  _Op op(Pattern Function(Pattern p, VariationContext c) run, {_Selection? selection, String? adds, Fraction? grid}) =>
+      _Op(line, run, selection: selection, adds: adds, grid: grid);
 
   _Op parse() {
     final verb = _verbAliases[t.first] ?? t.first;
@@ -595,7 +596,7 @@ class _Parser {
                 if (!r.hit(h)) h,
             ],
           );
-        });
+        }, selection: s);
       case 'keep':
         const usage = 'keep only <instruments>';
         accept('only');
@@ -750,7 +751,7 @@ class _Parser {
       }.toList()..sort();
       final turn = {for (final (k, t) in times.indexed) t: to[k % to.length]};
       return _dedupe(p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? _moveTo(h, turn[h.time]!) : h]));
-    });
+    }, selection: s);
   }
 
   _Op _add() {
@@ -760,17 +761,21 @@ class _Parser {
     final s = selection(instruments: false);
     end(usage);
     if (s.on.isEmpty && s.withInst == null) fail('say where — usage: $usage');
-    return op((p, c) {
-      final r = _Resolver(p, s);
-      final existing = {for (final h in p.hits) (h.instrument, h.time)};
-      return p.copyWith(
-        hits: [
-          ...p.hits,
-          for (final t in r.points())
-            if (!existing.contains((inst, t))) _styled(Hit(inst, t), style),
-        ],
-      );
-    });
+    return op(
+      (p, c) {
+        final r = _Resolver(p, s);
+        final existing = {for (final h in p.hits) (h.instrument, h.time)};
+        return p.copyWith(
+          hits: [
+            ...p.hits,
+            for (final t in r.points())
+              if (!existing.contains((inst, t))) _styled(Hit(inst, t), style),
+          ],
+        );
+      },
+      selection: s,
+      adds: inst,
+    );
   }
 
   Dynamic? _dynamicMark() {
@@ -846,7 +851,7 @@ class _Parser {
         ),
         last: (h) => h.copyWith(hairpin: () => HairpinMark.end, dynamic: to == null ? null : () => to),
       });
-    });
+    }, selection: s);
   }
 
   _Op _dynamic() {
@@ -867,7 +872,7 @@ class _Parser {
         targets.add(notes.reduce((a, b) => b.time < a.time ? b : a));
       }
       return _mark(p, {for (final h in targets) h: (h) => h.copyWith(dynamic: () => mark)});
-    });
+    }, selection: s);
   }
 
   /// Techniques before an instrument: "ghost", "accented buzz", "flam".
@@ -904,21 +909,26 @@ class _Parser {
     final inst = requireInstrument(usage);
     final s = selection(instruments: false);
     end(usage);
-    return op((p, c) {
-      final voice = c.voiceOf(inst);
-      final taken = {
-        for (final h in p.hits)
-          if (c.voiceOf(h.instrument) == voice) h.time,
-      };
-      final r = _Resolver(p, s);
-      return p.copyWith(
-        hits: [
-          ...p.hits,
-          for (final t in r.points(grid: unit))
-            if (!taken.contains(t)) _styled(Hit(inst, t), style),
-        ],
-      );
-    });
+    return op(
+      (p, c) {
+        final voice = c.voiceOf(inst);
+        final taken = {
+          for (final h in p.hits)
+            if (c.voiceOf(h.instrument) == voice) h.time,
+        };
+        final r = _Resolver(p, s);
+        return p.copyWith(
+          hits: [
+            ...p.hits,
+            for (final t in r.points(grid: unit))
+              if (!taken.contains(t)) _styled(Hit(inst, t), style),
+          ],
+        );
+      },
+      selection: s,
+      adds: inst,
+      grid: unit,
+    );
   }
 
   _Op _double() {
@@ -944,7 +954,7 @@ class _Parser {
               h.copyWith(time: h.time + by),
         ],
       );
-    });
+    }, selection: s);
   }
 
   _Op _shift() {
@@ -964,7 +974,7 @@ class _Parser {
       final r = _Resolver(p, s);
       Fraction wrap(Fraction t) => (t + amount).mod(p.length);
       return _dedupe(p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? h.at(wrap(h.time)) : h]));
-    });
+    }, selection: s);
   }
 
   _Op _play() {
@@ -1073,7 +1083,7 @@ class _Parser {
     return op((p, c) {
       final r = _Resolver(p, s);
       return p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? change(h) : h]);
-    });
+    }, selection: s);
   }
 }
 
