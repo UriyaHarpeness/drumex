@@ -25,6 +25,13 @@ class DrumNotationView extends StatefulWidget {
   /// Called with the tapped bar and (if close enough) the tapped column and its events.
   final ValueChanged<NotationHit>? onTap;
 
+  /// Bars to shade, as the first and last (0-based, inclusive).
+  final (int, int)? selectedBars;
+
+  /// Called with the first and last bar after dragging across them: with the mouse button held,
+  /// or after a long press on a touch screen (where a plain drag scrolls).
+  final ValueChanged<(int, int)>? onSelectBars;
+
   final bool enableZoom;
   final double minScale;
   final double maxScale;
@@ -43,6 +50,8 @@ class DrumNotationView extends StatefulWidget {
     this.mode = NotationLayoutMode.page,
     this.controller,
     this.onTap,
+    this.selectedBars,
+    this.onSelectBars,
     this.enableZoom = true,
     this.minScale = 0.5,
     this.maxScale = 3,
@@ -64,6 +73,11 @@ class _DrumNotationViewState extends State<DrumNotationView> {
   double? _pinchStartDistance;
   double _pinchStartScale = 1;
   double _panZoomStartScale = 1;
+
+  /// The bars being dragged across: where the drag started, and where it is now.
+  (int, int)? _drag;
+  Offset _dragStart = Offset.zero;
+  bool _dragged = false;
 
   NotationLayout? _layout;
   Object? _layoutKey;
@@ -148,6 +162,74 @@ class _DrumNotationViewState extends State<DrumNotationView> {
     widget.onScaleChanged?.call(clamped);
   }
 
+  void _tapAt(Offset p) {
+    final hit = _layout?.hitTest(p);
+    if (hit != null) widget.onTap?.call(hit);
+  }
+
+  /// A mouse drag shorter than this is an unsteady click.
+  static const _minDrag = 8.0;
+
+  void _startDrag(Offset p, {bool immediately = false}) {
+    final bar = _layout?.measureNear(p)?.index;
+    if (bar == null) return;
+    _dragStart = p;
+    _dragged = immediately;
+    setState(() => _drag = (bar, bar));
+  }
+
+  void _updateDrag(Offset p) {
+    final drag = _drag;
+    final bar = _layout?.measureNear(p)?.index;
+    if (drag == null || bar == null) return;
+    final moved = _dragged || (p - _dragStart).distance >= _minDrag;
+    if (moved == _dragged && bar == drag.$2) return;
+    setState(() {
+      _dragged = moved;
+      _drag = (drag.$1, bar);
+    });
+  }
+
+  void _endDrag() {
+    final drag = _drag;
+    if (drag == null) return;
+    setState(() => _drag = null);
+    if (_dragged) {
+      widget.onSelectBars?.call(_ordered(drag));
+    } else {
+      _tapAt(_dragStart);
+    }
+  }
+
+  void _cancelDrag() {
+    if (_drag != null) setState(() => _drag = null);
+  }
+
+  static (int, int) _ordered((int, int) bars) => bars.$1 <= bars.$2 ? bars : (bars.$2, bars.$1);
+
+  /// Dragging across bars: right away with a mouse, after a long press by touch.
+  Widget _selectable(Widget child) => widget.onSelectBars == null
+      ? child
+      : GestureDetector(
+          supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus},
+          onLongPressStart: (d) {
+            HapticFeedback.selectionClick();
+            _startDrag(d.localPosition, immediately: true);
+          },
+          onLongPressMoveUpdate: (d) => _updateDrag(d.localPosition),
+          onLongPressEnd: (_) => _endDrag(),
+          onLongPressCancel: _cancelDrag,
+          child: GestureDetector(
+            supportedDevices: const {PointerDeviceKind.mouse},
+            dragStartBehavior: DragStartBehavior.down,
+            onPanStart: (d) => _startDrag(d.localPosition),
+            onPanUpdate: (d) => _updateDrag(d.localPosition),
+            onPanEnd: (_) => _endDrag(),
+            onPanCancel: _cancelDrag,
+            child: child,
+          ),
+        );
+
   void _onPointerDown(PointerDownEvent e) {
     _pointers[e.pointer] = e.localPosition;
     if (_pointers.length == 2) {
@@ -195,37 +277,40 @@ class _DrumNotationViewState extends State<DrumNotationView> {
             child: Text('$_error', style: const TextStyle(color: Color(0xFFD32F2F))),
           );
         }
+        final drag = _drag;
+        final selected = drag != null && _dragged ? _ordered(drag) : widget.selectedBars;
         Widget content = SizedBox.fromSize(
           size: layout.size,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: widget.onTap == null
-                ? null
-                : (d) {
-                    final hit = layout.hitTest(d.localPosition);
-                    if (hit != null) widget.onTap!(hit);
-                  },
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _ScorePainter(
-                        layout,
-                        _painter,
-                        _effectiveStyle,
-                        widget.score,
-                        widget.onTap,
-                        Directionality.maybeOf(context) ?? TextDirection.ltr,
+          child: _selectable(
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: widget.onTap == null ? null : (d) => _tapAt(d.localPosition),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _ScorePainter(
+                          layout,
+                          _painter,
+                          _effectiveStyle,
+                          widget.score,
+                          widget.onTap,
+                          Directionality.maybeOf(context) ?? TextDirection.ltr,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (widget.controller != null)
-                  Positioned.fill(
-                    child: CustomPaint(painter: _CursorPainter(layout, _painter, _effectiveStyle, widget.controller!)),
-                  ),
-              ],
+                  if (selected != null)
+                    Positioned.fill(child: CustomPaint(painter: _BarsPainter(layout, selected, _effectiveStyle))),
+                  if (widget.controller != null)
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _CursorPainter(layout, _painter, _effectiveStyle, widget.controller!),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -305,6 +390,41 @@ class _ScorePainter extends CustomPainter {
 
   @override
   bool shouldRebuildSemantics(_ScorePainter old) => old.layout != layout || old.score != score;
+}
+
+/// Shades a range of bars, with a line at each end.
+class _BarsPainter extends CustomPainter {
+  final NotationLayout layout;
+  final (int, int) bars;
+  final NotationStyle style;
+
+  _BarsPainter(this.layout, this.bars, this.style);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (first, last) = bars;
+    final sp = layout.staffSpace;
+    final fill = Paint()..color = style.highlightColor.withValues(alpha: 0.12);
+    final edge = Paint()..color = style.highlightColor.withValues(alpha: 0.8);
+    for (final system in layout.systems) {
+      final inside = [
+        for (final m in system.measures)
+          if (m.index >= first && m.index <= last) m,
+      ];
+      if (inside.isEmpty) continue;
+      final top = system.staffTop - 1.5 * sp;
+      final bottom = system.staffBottom + 1.5 * sp;
+      final left = inside.first.x0;
+      final right = inside.last.x1;
+      canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), fill);
+      if (inside.first.index == first) canvas.drawRect(Rect.fromLTRB(left, top, left + sp * 0.3, bottom), edge);
+      if (inside.last.index == last) canvas.drawRect(Rect.fromLTRB(right - sp * 0.3, top, right, bottom), edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) =>
+      old.layout != layout || old.bars != bars || old.style.highlightColor != style.highlightColor;
 }
 
 class _CursorPainter extends CustomPainter {

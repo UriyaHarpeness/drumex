@@ -289,6 +289,23 @@ class NotationLayout {
     return null;
   }
 
+  /// The bar closest to [p], which may be outside every system. Null when there are no bars.
+  MeasureBox? measureNear(Offset p) {
+    double away(double v, double from, double to) => v < from ? from - v : (v > to ? v - to : 0);
+    SystemBox? system;
+    for (final s in systems) {
+      if (s.measures.isEmpty) continue;
+      if (system == null || away(p.dy, s.rect.top, s.rect.bottom) < away(p.dy, system.rect.top, system.rect.bottom)) {
+        system = s;
+      }
+    }
+    MeasureBox? measure;
+    for (final m in system?.measures ?? const <MeasureBox>[]) {
+      if (measure == null || away(p.dx, m.x0, m.x1) < away(p.dx, measure.x0, measure.x1)) measure = m;
+    }
+    return measure;
+  }
+
   /// Finds the closest column to [p] within a system.
   NotationHit? hitTest(Offset p) {
     final s = systemAt(p);

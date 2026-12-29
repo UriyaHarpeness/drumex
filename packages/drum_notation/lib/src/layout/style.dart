@@ -1,5 +1,6 @@
 import 'dart:ui' show Brightness;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/painting.dart';
 
 import '../engine/beaming.dart';
@@ -241,4 +242,45 @@ class NotationStyle {
     justifyLastSystemRatio: justifyLastSystemRatio ?? this.justifyLastSystemRatio,
     padding: padding ?? this.padding,
   );
+
+  List<Object?> get _all => [
+    staffSpace,
+    color,
+    highlightColor,
+    cursorColor,
+    backgroundColor,
+    cursorMode,
+    cursorGlide,
+    highlightPlayedNotes,
+    textStyle,
+    showHeader,
+    showTempo,
+    showLegend,
+    showSticking,
+    stickingPosition,
+    showCounts,
+    countLabels,
+    countDensity,
+    showMeasureNumbers,
+    showDynamics,
+    restsForEmptyVoices,
+    beaming,
+    slopedBeams,
+    spacing,
+    systemGap,
+    maxMeasuresPerSystem,
+    evenMeasures,
+    measuresPerSystem,
+    proportionalSpacing,
+    justifyLastSystem,
+    justifyLastSystemRatio,
+    padding,
+  ];
+
+  /// Styles are often built anew on every frame; equal ones share their layout.
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is NotationStyle && listEquals(other._all, _all);
+
+  @override
+  int get hashCode => Object.hashAll(_all);
 }

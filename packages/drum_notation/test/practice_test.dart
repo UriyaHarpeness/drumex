@@ -63,6 +63,17 @@ void main() {
     expect(plan.stateAt(14).loop, 2);
   });
 
+  test('the ramp can stay at each tempo for several loops', () {
+    const settings = PracticeSettings(loop: true, tempoScale: 0.5, rampStep: 0.1, rampEvery: 3, rampTarget: 0.65);
+    final plan = PracticePlan(_bars(1), settings);
+    expect(
+      [for (var k = 0; k < 9; k++) plan.scaleOf(k)],
+      [
+        for (final s in [0.5, 0.6, 0.65]) ...List.filled(3, closeTo(s, 1e-9)),
+      ],
+    );
+  });
+
   test('a start position inside the range is used for the first pass only', () {
     final plan = PracticePlan(_bars(2), const PracticeSettings(loop: true), startPosition: 1.5);
     expect(plan.stateAt(0).position, closeTo(1.5, 1e-9));

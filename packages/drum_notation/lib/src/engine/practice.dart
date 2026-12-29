@@ -22,8 +22,12 @@ class PracticeSettings {
   /// Playback tempo as a fraction of the written tempo (0.5 plays at half speed).
   final double tempoScale;
 
-  /// After every completed loop, raise [tempoScale] by this much (0 disables the ramp).
+  /// After every [rampEvery] completed loops, raise [tempoScale] by this much (0 disables the
+  /// ramp).
   final double rampStep;
+
+  /// Loops played at each tempo of the ramp.
+  final int rampEvery;
 
   /// The ramp stops rising at this tempo scale.
   final double rampTarget;
@@ -55,6 +59,7 @@ class PracticeSettings {
     this.loop = false,
     this.tempoScale = 1,
     this.rampStep = 0,
+    this.rampEvery = 1,
     this.rampTarget = 1,
     this.countInBars = 0,
     this.click = false,
@@ -75,6 +80,7 @@ class PracticeSettings {
     bool? loop,
     double? tempoScale,
     double? rampStep,
+    int? rampEvery,
     double? rampTarget,
     int? countInBars,
     bool? click,
@@ -89,6 +95,7 @@ class PracticeSettings {
     loop: loop ?? this.loop,
     tempoScale: tempoScale ?? this.tempoScale,
     rampStep: rampStep ?? this.rampStep,
+    rampEvery: rampEvery ?? this.rampEvery,
     rampTarget: rampTarget ?? this.rampTarget,
     countInBars: countInBars ?? this.countInBars,
     click: click ?? this.click,
@@ -107,6 +114,7 @@ class PracticeSettings {
       other.loop == loop &&
       other.tempoScale == tempoScale &&
       other.rampStep == rampStep &&
+      other.rampEvery == rampEvery &&
       other.rampTarget == rampTarget &&
       other.countInBars == countInBars &&
       other.click == click &&
@@ -123,6 +131,7 @@ class PracticeSettings {
     loop,
     tempoScale,
     rampStep,
+    rampEvery,
     rampTarget,
     countInBars,
     click,
@@ -342,7 +351,8 @@ class PracticePlan {
   double scaleOf(int k) {
     final s = settings;
     if (s.rampStep <= 0 || !s.loop) return _clampScale(s.tempoScale);
-    return _clampScale(math.min(math.max(s.rampTarget, s.tempoScale), s.tempoScale + k * s.rampStep));
+    final raises = k ~/ math.max(1, s.rampEvery);
+    return _clampScale(math.min(math.max(s.rampTarget, s.tempoScale), s.tempoScale + raises * s.rampStep));
   }
 
   double _passFrom(int k) => k == 0 ? firstPosition : rangeStart;
