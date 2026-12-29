@@ -1,0 +1,154 @@
+collection: Odd time
+category: Time keeping
+order: 13
+description: Grooves in five, seven and nine. Count the groups, not the notes.
+
+parts:
+  five-rock:
+    time: 5/4
+    tab: |
+      hh | xx xx xx xx xx |
+      sn | .. x. .. .. x. |
+      bd | x. .. xx .x .. |
+
+  five-swing:
+    time: 5/4
+    tab: |
+      rd | x.. x.x x.x x.. x.x |
+      hf | ... x.. ... ... x.. |
+      bd | x.. ... ... x.. ... |
+
+  seven-223:
+    time: 7/8 (2+2+3)
+    tab: |
+      hh | xxxxxxx |
+      sn | ..x...x |
+      bd | x...x.. |
+
+  seven-322:
+    time: 7/8 (3+2+2)
+    tab: |
+      hh | XxxXxXx |
+      sn | ...x.x. |
+      bd | x.x.... |
+
+  seven-four:
+    time: 7/4
+    tab: |
+      hh | xx xx xx xx xx xx xx |
+      sn | .. x. .. x. .. x. .. |
+      bd | x. .x x. .. x. .. xx |
+
+  nine-2223:
+    time: 9/8 (2+2+2+3)
+    tab: |
+      hh | XxXxXxXxx |
+      sn | ..x...x.. |
+      bd | x...x...x |
+
+exercises:
+  - id: five-rock
+    title: Rock in five
+    level: 2
+    tempo: 100
+    tags: [odd time, 5/4, rock]
+    description: Three beats and then two, with the backbeat on 2 and 5.
+    part: five-rock
+    variations:
+      - name: Quarter-note hi-hat
+        description: The hands stay together, so the bass drum is easier to place.
+        do: remove hh on &
+      - name: Accent the groups
+        do: accent hh on 1 and 4
+      - name: Ride and hi-hat foot
+        do: |
+          replace hh with ride
+          add hf on beats
+      - name: Back to four
+        description: The last beat dropped, to hear what it adds.
+        do: |
+          time 4/4
+          add sn on 4
+
+  - id: five-swing
+    title: Swing in five
+    level: 3
+    tempo: 150
+    tags: [odd time, 5/4, jazz]
+    description: A bar of waltz and a bar of two. The bass drum marks where each begins.
+    part: five-swing
+    variations:
+      - name: Cross-stick before each group
+        do: add cross-stick sn on 3let and 5let
+      - name: Ride alone
+        do: keep only rd
+
+  - id: seven-eight
+    title: Seven, 2+2+3
+    level: 3
+    tempo: 100
+    tags: [odd time, 7/8]
+    description: Two short groups and a long one. Say "one two, one two, one two three".
+    part: seven-223
+    variations:
+      - name: Hi-hat on the groups
+        do: |
+          remove hh
+          add hh on beats
+      - name: Accent the groups
+        do: accent hh on beats
+      - name: Hi-hat in quarters, across two bars
+        description: The hi-hat falls on the beat in one bar and off it in the next.
+        do: |
+          repeat 2
+          remove hh
+          add hh on every quarter
+      - name: Four bars and a crash
+        do: |
+          repeat 4
+          add crash with bd on 1 in bar 1
+
+  - id: seven-eight-long-first
+    title: Seven, 3+2+2
+    level: 3
+    tempo: 100
+    tags: [odd time, 7/8, balkan]
+    description: The long group comes first, as in many Balkan dances.
+    part: seven-322
+    variations:
+      - name: Feet on the groups
+        do: add hf on beats
+      - name: On the floor tom
+        do: replace hh with ft
+
+  - id: seven-four
+    title: Seven quarter notes
+    level: 3
+    tempo: 110
+    tags: [odd time, 7/4, rock]
+    description: A bar of four and a bar of three, with a backbeat on every even beat.
+    part: seven-four
+    variations:
+      - name: Quarter-note ride
+        do: |
+          remove hh on &
+          replace hh with ride
+      - name: Crash on 1
+        do: add crash with bd on 1
+      - name: Cowbell on the beats
+        do: add cowbell on beats
+
+  - id: nine-eight
+    title: Nine, 2+2+2+3
+    level: 4
+    tempo: 110
+    tags: [odd time, 9/8, balkan]
+    description: Three short groups and a long one, the Turkish way of counting nine.
+    part: nine-2223
+    variations:
+      - name: Accents off
+        do: plain hh
+      - name: Crash into the long group
+        do: add crash on 4
+      - name: Feet on the groups
+        do: add hf on beats

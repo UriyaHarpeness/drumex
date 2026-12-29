@@ -1,0 +1,152 @@
+# Routines: pages to play from top to bottom, each number four times.
+collection: Warm-ups and routines
+category: Technique
+order: 19
+description: |
+  Routines to play from top to bottom. Open one, press play on All, and turn up the tempo tomorrow.
+
+parts:
+  singles-8: |
+    sn | xx xx xx xx |
+    st | RL RL RL RL |
+  singles-triplet: |
+    sn | xxx xxx xxx xxx |
+    st | RLR LRL RLR LRL |
+  singles-16: |
+    sn | xxxx xxxx xxxx xxxx |
+    st | RLRL RLRL RLRL RLRL |
+  right-hand: |
+    sn | xx xx xx xx |
+    st | RR RR RR RR |
+  left-hand: |
+    sn | xx xx xx xx |
+    st | LL LL LL LL |
+  doubles: |
+    sn | xxxx xxxx xxxx xxxx |
+    st | RRLL RRLL RRLL RRLL |
+  paradiddles: |
+    sn | Xxxx Xxxx Xxxx Xxxx |
+    st | RLRR LRLL RLRR LRLL |
+  six-stroke: |
+    sn | XxxxxX XxxxxX XxxxxX XxxxxX |
+    st | RLLRRL RLLRRL RLLRRL RLLRRL |
+  flams: |
+    sn | f. f. f. f. |
+    st | R. L. R. L. |
+  moving-accent: |
+    sn | Xxxx Xxxx Xxxx Xxxx | xXxx xXxx xXxx xXxx | xxXx xxXx xxXx xxXx | xxxX xxxX xxxX xxxX |
+    st | RLRL RLRL RLRL RLRL | RLRL RLRL RLRL RLRL | RLRL RLRL RLRL RLRL | RLRL RLRL RLRL RLRL |
+
+  rock-hands: |
+    hh | xx xx xx xx |
+    sn | .. x. .. x. |
+
+  samba-feet: |
+    bd | x..x x..x x..x x..x |
+    hf | ..x. ..x. ..x. ..x. |
+
+exercises:
+  - id: pad-warm-up
+    title: Pad warm-up
+    level: 1
+    tempo: 70
+    kit: pad
+    tags: [warm-up, routine, sticking]
+    description: |
+      From one hand at a time to doubles and flams, four bars of each. Start slower than you need to;
+      the point is to end loose.
+    items:
+      - {title: Right hand, part: right-hand x4}
+      - {title: Left hand, part: left-hand x4}
+      - {title: Singles in 8ths, part: singles-8 x4}
+      - {title: Singles in triplets, part: singles-triplet x4}
+      - {title: Singles in 16ths, part: singles-16 x4}
+      - {title: The accent moves, part: moving-accent}
+      - {title: Doubles, part: doubles x4}
+      - {title: Paradiddles, part: paradiddles x4}
+      - {title: Six-stroke rolls, part: six-stroke x4}
+      - {title: Flams, part: flams x4}
+    variations:
+      - name: Left hand leads
+        do: lead left
+      - name: Each one twice as long
+        do: repeat 2
+      - name: Soft, then loud
+        do: crescendo from pp to f
+
+  - id: timetable
+    title: Up and down the timetable
+    level: 2
+    tempo: 60
+    kit: pad
+    tags: [warm-up, subdivisions, time]
+    description: |
+      The beat stays and the notes inside it change: 8ths, triplets, 16ths, sextuplets, and back.
+      Turn on the gap click once the changes feel easy.
+    tab: |
+      sn | xx xx xx xx | xxx xxx xxx xxx | xxxx xxxx xxxx xxxx | xxxxxx xxxxxx xxxxxx xxxxxx |
+
+      sn | xxxxxx xxxxxx xxxxxx xxxxxx | xxxx xxxx xxxx xxxx | xxx xxx xxx xxx | xx xx xx xx |
+    variations:
+      - name: Accent the beats
+        do: accent on beats
+      - name: Hand to hand
+        do: sticking RL
+      - name: Feet in quarters
+        do: add bd on beats
+      - name: Only the way up
+        do: bars 1-4
+
+  - id: independence-rock
+    title: Independence, bass drum under rock hands
+    level: 2
+    tempo: 75
+    tags: [routine, independence, 16ths]
+    description: |
+      The hands stay on a rock beat while the bass drum visits every 16th. Repeat a number until the
+      hi-hat stops flinching, then go on.
+    over: rock-hands
+    items:
+      - bd | x... x... x... x... |
+      - bd | .x.. .x.. .x.. .x.. |
+      - bd | ..x. ..x. ..x. ..x. |
+      - bd | ...x ...x ...x ...x |
+      - bd | xx.. xx.. xx.. xx.. |
+      - bd | .xx. .xx. .xx. .xx. |
+      - bd | ..xx ..xx ..xx ..xx |
+      - bd | x..x x..x x..x x..x |
+      - {title: In threes, tab: "bd | x..x ..x. .x.. x..x |"}
+    variations:
+      - name: On the ride, with the foot
+        do: |
+          replace hh with ride
+          add hf on beats
+      - name: Quarter-note hi-hat
+        do: remove hh on &
+      - name: Each one four times
+        do: repeat 4
+
+  - id: independence-feet
+    title: Independence, hands over samba feet
+    level: 4
+    tempo: 70
+    tags: [routine, independence, samba, ostinato]
+    description: The feet play a samba and don't stop. The hands go through the rudiments on top.
+    over: samba-feet
+    items:
+      - {title: Quarters, tab: "sn | x... x... x... x... |"}
+      - {title: 8ths, tab: "sn | x.x. x.x. x.x. x.x. |"}
+      - {title: The ands, tab: "sn | ..x. ..x. ..x. ..x. |"}
+      - {title: The e's, tab: "sn | .x.. .x.. .x.. .x.. |"}
+      - {title: The a's, tab: "sn | ...x ...x ...x ...x |"}
+      - {title: Singles, part: singles-16}
+      - {title: Doubles, part: doubles}
+      - {title: Paradiddles, part: paradiddles}
+      - {title: The accent moves, part: moving-accent}
+    variations:
+      - name: Each one twice
+        do: repeat 2
+      - name: Bass drum only
+        do: remove hf
+      - name: Left hand on the snare, right on the floor tom
+        do: replace right-hand sn with ft

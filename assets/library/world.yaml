@@ -1,0 +1,237 @@
+# Reggae, Afro-Cuban and Brazilian grooves. See docs/authoring.md for the format.
+collection: Reggae and Latin
+category: Time keeping
+order: 11
+description: |
+  One drop, steppers, tumbao, cascara, songo, samba and more, each with its layers to add one at a time.
+
+parts:
+  one-drop: |
+    hh | X.x X.x X.x X.x |
+    sn | ... ... c.. ... |
+    bd | ... ... x.. ... |
+
+  rockers: |
+    hh | Xx Xx Xx Xx |
+    sn | .. .. c. .. |
+    bd | x. .. x. .. |
+
+  steppers: |
+    hh | X.x. X.x. X.x. X.x. |
+    sn | .... .... c... ...c |
+    bd | x... x... x... x... |
+
+  dub: |
+    hh | x.xx x.x. x.xx x.o. | x.xx x.x. x.x. .... |
+    sn | .... ...c r... .... | .... ..c. r..r ..r. |
+    bd | .... .... x... .... | .... .... x... ...x |
+
+  # Two bars of 8ths. The clave starts on its three-side.
+  son-clave: |
+    sn | c..c..c. | ..c.c... |
+  rumba-clave: |
+    sn | c..c...c | ..c.c... |
+  cascara: |
+    ft | X.x.Xx.X | x.Xx.X.x |
+  tumbao: |
+    bd | ...x..x. | ...x..x. |
+  hats-2-and-4: |
+    hf | ..x...x. | ..x...x. |
+
+  songo: |
+    cb | x... x... x... x... |
+    sn | ..g. c..g .g.g ..X. |
+    bd | ...x ..x. ...x ..x. |
+    hf | .... x... .... x... |
+
+  bembe:
+    time: 12/8
+    tab: |
+      cb | x.x .xx .x. x.x |
+      sn | ... c.. ... c.. |
+      bd | ..x ... ..x ... |
+      hf | x.. x.. x.. x.. |
+
+  samba:
+    time: 2/4
+    tab: |
+      sn | XgXg gXgX | gXgg XgXg |
+      bd | x..x x..x | x..x x..x |
+      hf | ..x. ..x. | ..x. ..x. |
+
+  baiao:
+    time: 2/4
+    tab: |
+      hh | xxXx xxXx |
+      sn | ...c ..c. |
+      bd | x..x ..x. |
+
+exercises:
+  - id: one-drop
+    title: One drop
+    level: 2
+    tempo: 140
+    tags: [reggae, triplets, cross-stick]
+    description: |
+      Nothing on 1: the bass drum and the cross-stick drop together on 3. Leave the space alone.
+    part: one-drop
+    variations:
+      - name: Every triplet on the hi-hat
+        do: fill triplets with hh
+      - name: Open hat into the drop
+        do: open hh on 2let
+      - name: Four bars with a turnaround
+        do: |
+          repeat 4
+          add rimshot sn on 4 and 4let in last bar
+          add splash on 1 in bar 1
+
+  - id: rockers
+    title: Rockers
+    level: 1
+    tempo: 140
+    tags: [reggae, 8ths, cross-stick]
+    description: The one drop with the bass drum back on 1.
+    part: rockers
+    variations:
+      - name: Bass drum on every 8th
+        do: add bd on every 8th
+      - name: Open the last hi-hat
+        do: open hh on 4&
+      - name: Swung
+        do: swing
+
+  - id: steppers
+    title: Steppers
+    level: 2
+    tempo: 72
+    tags: [reggae, dub, 16ths]
+    description: The bass drum walks on every beat. Keep it soft enough for the cross-stick to speak.
+    part: steppers
+    variations:
+      - name: Without the last cross-stick
+        do: remove sn on 4a
+      - name: 16ths on the hi-hat
+        do: fill 16ths with hh
+      - name: Swung 16ths
+        do: swing 16ths
+
+  - id: dub
+    title: Dub, with echoes
+    level: 3
+    tempo: 70
+    tags: [reggae, dub, 16ths]
+    description: |
+      A one drop in 16ths. The rimshots at the end play the part of a tape echo: let each one be
+      softer than the last.
+    part: dub
+    variations:
+      - name: Fading echoes
+        do: decrescendo sn from f to pp in bar 2
+      - name: Splash after the drop
+        do: add splash on 3& in bar 1
+      - name: Just the first bar
+        do: bars 1
+
+  - id: son-montuno
+    title: Cascara with son clave
+    level: 4
+    tempo: 170
+    tags: [afro-cuban, salsa, clave]
+    description: |
+      The right hand plays the cascara on the shell (written on the floor tom), the left the 3-2
+      son clave. Build it up: clave alone, then the cascara, then the feet.
+    part: cascara + son-clave + tumbao
+    variations:
+      - name: Clave alone
+        do: keep only sn
+      - name: Hands only
+        do: remove bd
+      - name: Clave and tumbao
+        do: keep only sn, bd
+      - name: Rumba clave
+        description: The last note of the three-side moves an 8th later.
+        do: |
+          remove sn
+          layer rumba-clave
+      - name: 2-3 clave
+        description: Starts on the other bar, with everything turned around together.
+        do: shift by 1/1
+      - name: Hi-hat foot on 2 and 4
+        do: layer hats-2-and-4
+      - name: On the ride bell
+        do: |
+          replace ft with ride
+          bell ride
+
+  - id: songo
+    title: Songo
+    level: 4
+    tempo: 92
+    tags: [afro-cuban, songo, ghost notes]
+    description: |
+      A Cuban groove from the 1970s that leaves beat 1 to the bell. The bass drum never lands on a beat.
+    part: songo
+    variations:
+      - name: Without the ghost notes
+        do: remove ghost sn
+      - name: Bell on 8ths
+        do: add cowbell on &
+      - name: Feet and bell
+        do: remove sn
+
+  - id: bembe
+    title: Afro-Cuban 12/8
+    level: 4
+    tempo: 100
+    tags: [afro-cuban, 12/8, bell]
+    description: |
+      The seven-note bell over four beats. The foot keeps the four; hear the bell against it, not
+      the other way around.
+    part: bembe
+    variations:
+      - name: Bell and foot
+        do: keep only cowbell, hf
+      - name: Foot in six
+        description: The same bell felt in six quarter notes.
+        do: |
+          remove hf
+          add hf on every quarter
+      - name: Ghosts in the gaps of the bell
+        do: |
+          add ghost sn on every 8th
+          remove ghost sn with cowbell
+
+  - id: samba
+    title: Samba
+    level: 4
+    tempo: 100
+    tags: [brazilian, samba, 16ths]
+    description: The feet rock back and forth while the snare plays every 16th, with the accents on top.
+    part: samba
+    variations:
+      - name: Feet alone
+        do: remove sn
+      - name: Accents only
+        do: remove ghost sn
+      - name: Hand to hand
+        do: sticking RL
+      - name: Accents on the toms
+        do: replace accented sn with t1, t2, ft in turn
+
+  - id: baiao
+    title: Baião
+    level: 3
+    tempo: 100
+    tags: [brazilian, baiao, 16ths]
+    description: From the north-east of Brazil. The bass drum plays 1, the "a", and the "and" of 2.
+    part: baiao
+    variations:
+      - name: Open the ands
+        do: open hh on &
+      - name: Hi-hat foot, ride on top
+        do: |
+          replace hh with ride
+          add hf on &
+      - name: Bass drum and cross-stick
+        do: remove hh

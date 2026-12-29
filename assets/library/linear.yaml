@@ -1,0 +1,105 @@
+collection: Linear grooves
+category: Coordination
+order: 45
+description: |
+  One limb at a time: no two notes ever land together. Play them slowly and evenly before adding accents.
+
+parts:
+  sixteenths-a: |
+    hh | x.x. .x.x .x.x .xx. |
+    sn | .g.. X.g. ..g. X..g |
+    bd | ...x .... x... .... |
+
+  sixteenths-b: |
+    hh | .xx. .x.x x.x. .x.x |
+    sn | ...g X.g. .... X.g. |
+    bd | x... .... .x.x .... |
+
+  threes: |
+    hh | x..x ..x. .x.. x..x |
+    sn | .x.. x..x ..x. .x.. |
+    bd | ..x. .x.. x..x ..x. |
+
+  gadd-six:
+    time: 6/8
+    tab: |
+      sn | X..X.. |
+      hh | .x..x. |
+      bd | ..x..x |
+
+exercises:
+  - id: hand-hand-foot
+    title: Hand, hand, foot
+    level: 2
+    tempo: 80
+    tags: [linear, 16ths]
+    description: |
+      Groups of three 16ths: hi-hat, snare, bass drum. They run across the beat and start over in
+      the next bar.
+    part: threes
+    variations:
+      - name: Hands around the toms
+        do: |
+          replace hh with ft
+          replace sn with t1
+      - name: Three bars, until it comes around
+        description: The threes run on over the barlines and meet beat 1 again after three bars.
+        do: |
+          repeat 3
+          remove everywhere
+          add hh on every 3/16
+          add sn on 2 of every 3/16
+          add bd on 3 of every 3/16
+      - name: As triplets
+        do: play 16ths as triplets
+      - name: Accent the snare
+        do: accent sn
+
+  - id: linear-funk
+    title: Linear funk
+    level: 4
+    tempo: 80
+    tags: [linear, funk, ghost notes, 16ths]
+    description: The backbeat is where it always was; the ghosts and the bass drum fill the rest.
+    part: sixteenths-a
+    variations:
+      - name: Backbeat and feet only
+        do: |
+          remove ghost sn
+          remove hh
+      - name: Open hat before the backbeat
+        do: open hh on 3a
+      - name: Swung 16ths
+        do: swing 16ths
+      - name: Hands on the ride
+        do: replace hh with ride
+
+  - id: linear-funk-two
+    title: Linear funk, bass drum on 1
+    level: 4
+    tempo: 84
+    tags: [linear, funk, ghost notes, 16ths]
+    part: sixteenths-b
+    variations:
+      - name: Without the ghosts
+        do: remove ghost sn
+      - name: Two bars with the first groove
+        do: then sixteenths-a
+      - name: Slower practice tempo
+        do: tempo 70%
+
+  - id: linear-six
+    title: Linear six
+    level: 2
+    tempo: 90
+    tags: [linear, 6/8]
+    description: The same three limbs in 6/8, where they fit the beat.
+    part: gadd-six
+    variations:
+      - name: Orchestrated
+        description: The accents walk down the toms.
+        do: |
+          repeat 2
+          replace accented sn with sn, t1, t2, ft in turn
+      - name: Doubled foot
+        do: double bd by 1/16

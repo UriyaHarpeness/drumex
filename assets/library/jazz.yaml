@@ -1,0 +1,121 @@
+collection: Jazz comping
+category: Coordination
+order: 42
+description: |
+  Left hand and bass drum figures under a swing ride. The ride and the hi-hat foot never change.
+
+parts:
+  time: |
+    rd | x.. x.x x.. x.x |
+    hf | ... x.. ... x.. |
+
+  waltz-time:
+    time: 3/4
+    tab: |
+      rd | x.. x.x x.. |
+      hf | ... x.. ... |
+
+exercises:
+  - id: swing-time
+    title: Swing time
+    level: 1
+    tempo: 120
+    tags: [jazz, swing, ride]
+    description: The ride pattern with the hi-hat foot on 2 and 4. Everything else in this collection goes under it.
+    part: time
+    variations:
+      - name: Feathered bass drum
+        description: Four quarter notes, felt more than heard.
+        do: add ghost bd on beats
+      - name: Cross-stick on 4
+        do: add cross-stick sn on 4
+      - name: Quarter notes only
+        do: remove rd on let
+      - name: Accents on 2 and 4
+        do: accent rd on 2 and 4
+
+  - id: snare-comping
+    title: Snare comping
+    level: 3
+    tempo: 110
+    tags: [jazz, swing, independence]
+    description: One figure at a time, until the ride stops noticing. Then play the page from the top.
+    over: time
+    items:
+      - sn | ..x ... ... ... |
+      - sn | ... ..x ... ... |
+      - sn | ... ... ..x ... |
+      - sn | ... ... ... ..x |
+      - sn | ..x ... ..x ... |
+      - sn | ... ..x ... ..x |
+      - sn | ..x ..x ..x ..x |
+      - sn | x.. ..x ... x.. |
+      - sn | ..x x.. ..x x.. |
+      - sn | .x. ... .x. ... |
+      - sn | .xx ... .xx ... |
+      - title: Charleston
+        tab: sn | x.. ..x ... ... |
+    variations:
+      - name: On the bass drum
+        do: replace sn with bd
+      - name: Feathered bass drum
+        do: add ghost bd on beats
+      - name: Cross-stick
+        do: cross-stick sn
+      - name: Each one twice
+        do: repeat 2
+
+  - id: snare-and-bass
+    title: Snare and bass drum conversation
+    level: 4
+    tempo: 100
+    tags: [jazz, swing, independence]
+    description: The left hand asks and the bass drum answers.
+    over: time
+    items:
+      - |
+        sn | ..x ... ... ... |
+        bd | ... ... ..x ... |
+      - |
+        sn | ... ..x ... ... |
+        bd | ... ... ... ..x |
+      - |
+        sn | ..x ... ..x ... |
+        bd | ... ..x ... ..x |
+      - |
+        sn | .x. ... .x. ... |
+        bd | ..x ... ..x ... |
+      - |
+        sn | .x. .x. .x. .x. |
+        bd | ..x ..x ..x ..x |
+      - |
+        sn | xx. xx. xx. xx. |
+        bd | ..x ..x ..x ..x |
+      - title: Threes across two bars
+        tab: |
+          sn | x.. ... ... x.. | ... ... x.. ... |
+          bd | ... ..x ... ... | ..x ... ... ..x |
+    variations:
+      - name: Swap snare and bass drum
+        do: swap sn and bd
+      - name: Ghosted snare
+        do: ghost sn
+      - name: Each one twice
+        do: repeat 2
+
+  - id: waltz
+    title: Jazz waltz
+    level: 3
+    tempo: 130
+    tags: [jazz, swing, 3/4]
+    part: waltz-time
+    variations:
+      - name: Bass drum on 1
+        do: add bd on 1
+      - name: Snare on the last skip note
+        do: add sn on 3let
+      - name: Two against three
+        description: The bass drum splits the bar in half.
+        do: add bd on every dotted quarter
+      - name: Hi-hat foot on 2 and 3
+        do: add hf on 3

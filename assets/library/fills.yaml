@@ -1,7 +1,7 @@
 collection: Fills
 category: Fills and phrasing
 order: 50
-description: Four-bar phrases with a fill in the last bar. Parts from other files are used as collection/part.
+description: Fills of one beat to a whole bar, and phrases that lead in and out of them.
 
 parts:
   fill-16ths: |
@@ -20,6 +20,46 @@ parts:
     hh | x.x. x.x. .... .... |
     sn | .... X... xxxx xxxx |
     bd | x... .... .... .... |
+
+  fill-twos: |
+    sn | xx.. .... xx.. .... |
+    t1 | ..xx .... ..xx .... |
+    t2 | .... xx.. .... xx.. |
+    ft | .... ..xx .... ..xx |
+
+  fill-quads: |
+    sn | xx.. .... .... .... |
+    t1 | .... xx.. .... .... |
+    t2 | .... .... xx.. .... |
+    ft | .... .... .... xx.. |
+    bd | ..xx ..xx ..xx ..xx |
+
+  fill-threes: |
+    sn | X..X ..X. .X.. X... |
+    ft | .x.. x..x ..x. .x.. |
+    bd | ..x. .x.. x..x ..xx |
+
+  fill-six-stroke: |
+    sn | .xxxx. .xxxx. .xxxx. .xxxx. |
+    t1 | .....X .....X .....X .....X |
+    ft | X..... X..... X..... X..... |
+    st | RLLRRL RLLRRL RLLRRL RLLRRL |
+
+  fill-herta: |
+    sn | xxx.x. ...... xxx.x. ...... |
+    t1 | ...... xxx.x. ...... ...... |
+    ft | ...... ...... ...... xxx.x. |
+    st | RLR.L. RLR.L. RLR.L. RLR.L. |
+
+  fill-flams: |
+    sn | f... .... ..f. .... |
+    t1 | .... f... .... .... |
+    ft | .... .... .... f.f. |
+    bd | ..xx ..xx xx.x .x.x |
+
+  fill-build: |
+    sn | g.g. g.g. gggg xxXX |
+    bd | x... x... x... x... |
 
   crash-one: |
     cr | x... .... .... .... |
@@ -62,3 +102,62 @@ exercises:
         do: add bd on beats
       - name: Lead left
         do: lead left
+
+  - id: one-beat-fills
+    title: One-beat fills
+    level: 2
+    tempo: 90
+    tags: [fills, rock, 16ths]
+    description: The groove runs until beat 4. Short fills are the ones you play most, so make them clean.
+    items:
+      - |
+        hh | x.x. x.x. x.x. .... |
+        sn | .... x... .... xxxx |
+        bd | x... .... x.x. .... |
+      - |
+        hh | x.x. x.x. x.x. .... |
+        sn | .... x... .... xx.. |
+        t1 | .... .... .... ..xx |
+        bd | x... .... x.x. .... |
+      - |
+        hh | x.x. x.x. x.x. .... |
+        sn | .... x... .... x.xx |
+        bd | x... .... x.x. .x.. |
+      - |
+        hh | x.x. x.x. x.x. .... |
+        sn | .... x... .... f... |
+        ft | .... .... .... ..xx |
+        bd | x... .... x.x. .... |
+      - |
+        hh | x.x. x.x. x.x. ..o. |
+        sn | .... x... .... xx.. |
+        bd | x... .... x.x. ..x. |
+    variations:
+      - name: Each one twice
+        do: repeat 2
+      - name: Accent the start of the fill
+        do: accent on 4
+
+  - id: one-bar-fills
+    title: One-bar fills
+    level: 3
+    tempo: 85
+    tags: [fills, phrasing, linear, toms]
+    description: Three bars of time and a bar of fill. Come back to 1 on time, even when the fill falls apart.
+    items:
+      - {title: Down the toms in twos, part: grooves/rock-8ths x3 then fill-twos}
+      - {title: Hands and feet in fours, part: grooves/rock-8ths x3 then fill-quads}
+      - {title: Threes across the bar, part: grooves/rock-8ths x3 then fill-threes}
+      - {title: Six-stroke rolls, part: grooves/rock-8ths x3 then fill-six-stroke}
+      - {title: Hertas, part: grooves/rock-8ths x3 then fill-herta}
+      - {title: Flams with space, part: grooves/rock-8ths x3 then fill-flams}
+      - {title: Building up, part: grooves/rock-8ths x3 then fill-build}
+    variations:
+      - name: Just the fill
+        do: bars 4
+      - name: Two bars instead of four
+        do: bars 3-4
+      - name: Crash after the fill
+        do: add crash with bd on 1 in bar 1
+      - name: Get louder through the fill
+        do: crescendo from mp to ff in bar 4
