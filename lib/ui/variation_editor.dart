@@ -11,8 +11,11 @@ import 'variation_highlight.dart';
 /// that work but change nothing ([hints]).
 typedef VariationCheck = ({VariationProblem? problem, List<VariationProblem> hints});
 
-/// Edits variation text with live checking and a reference of every change. Pops with the
-/// text when applied.
+/// What the editor pops with: the text, and the name when a saved variation was edited.
+typedef EditedVariation = ({String text, String? name});
+
+/// Edits variation text with live checking and a reference of every change. Pops with an
+/// [EditedVariation] when applied.
 class VariationEditor extends StatefulWidget {
   final String initial;
 
@@ -22,12 +25,20 @@ class VariationEditor extends StatefulWidget {
   final Set<String> playing;
   final List<String> parts;
 
+  /// The name of the saved variation being edited; null for changes without one.
+  final String? name;
+
+  /// Names of other variations, which [name] can't be changed to.
+  final Iterable<String> takenNames;
+
   const VariationEditor({
     super.key,
     required this.initial,
     required this.check,
     this.playing = const {},
     this.parts = const [],
+    this.name,
+    this.takenNames = const [],
   });
 
   @override
@@ -36,6 +47,7 @@ class VariationEditor extends StatefulWidget {
 
 class _VariationEditorState extends State<VariationEditor> {
   late final _text = VariationTextController(text: widget.initial, scheme: () => Theme.of(context).colorScheme);
+  late final _name = TextEditingController(text: widget.name);
   VariationCheck _result = (problem: null, hints: const []);
   List<Completion> _completions = const [];
   String? _checked;
@@ -45,6 +57,7 @@ class _VariationEditorState extends State<VariationEditor> {
     super.initState();
     _recheck();
     _text.addListener(() => setState(_recheck));
+    _name.addListener(() => setState(() {}));
   }
 
   void _recheck() {
@@ -100,8 +113,22 @@ class _VariationEditorState extends State<VariationEditor> {
   @override
   void dispose() {
     _text.dispose();
+    _name.dispose();
     super.dispose();
   }
+
+  String? get _nameError {
+    if (widget.name == null) return null;
+    final name = _name.text.trim().toLowerCase();
+    if (name.isEmpty) return 'Give it a name';
+    return widget.takenNames.any((n) => n.toLowerCase() == name) ? 'Another variation has this name' : null;
+  }
+
+  bool get _canApply =>
+      _result.problem == null && _nameError == null && (widget.name == null || _text.text.trim().isNotEmpty);
+
+  void _apply() =>
+      Navigator.pop<EditedVariation>(context, (text: _text.text, name: widget.name == null ? null : _name.text.trim()));
 
   void _insert(String line) {
     final current = _text.text.trimRight();
@@ -126,10 +153,21 @@ class _VariationEditorState extends State<VariationEditor> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Your changes', style: theme.textTheme.titleLarge),
+                Text(widget.name == null ? 'Your changes' : 'Edit variation', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 4),
                 Text('One change per line, applied after the selected variations.', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 12),
+                if (widget.name != null) ...[
+                  TextField(
+                    controller: _name,
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      border: const OutlineInputBorder(),
+                      errorText: _nameError,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Focus(
                   canRequestFocus: false,
                   skipTraversal: true,
@@ -165,8 +203,8 @@ class _VariationEditorState extends State<VariationEditor> {
                     TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                     const SizedBox(width: 8),
                     FilledButton(
-                      onPressed: problem == null ? () => Navigator.pop(context, _text.text) : null,
-                      child: const Text('Apply'),
+                      onPressed: _canApply ? _apply : null,
+                      child: Text(widget.name == null ? 'Apply' : 'Save'),
                     ),
                   ],
                 ),

@@ -6,15 +6,18 @@ import '../app_settings.dart';
 import '../library/library.dart';
 import '../library/library_source.dart';
 import '../library/pattern.dart';
+import '../library/user_library.dart';
 import '../audio/metronome.dart';
 import '../audio/practice_sounds.dart';
 import '../practice_log.dart';
 import '../practice_panel.dart';
 import '../tap_tempo.dart';
 import 'common.dart';
+import 'exercise_editor.dart';
 import 'help_page.dart';
 import 'image_export.dart';
 import 'item_picker.dart';
+import 'my_exercises.dart';
 import 'note_info.dart';
 import 'practice_history.dart';
 import 'shortcuts.dart';
@@ -139,12 +142,13 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 
   /// After the library files change, shows the new version of this exercise with the same
   /// variations picked.
-  void _followReload() {
-    final library = LibraryScope.of(context)?.library;
+  void _followReload() => _follow(LibraryScope.of(context)?.library, [for (final v in _applied) v.name]);
+
+  /// Switches to [library]'s version of the exercise, with the variations called [names].
+  void _follow(Library? library, List<String> names) {
     if (library == null || identical(library, _exercise.collection.library)) return;
     final fresh = library.exercise(_exercise.fullId);
     if (fresh == null) return;
-    final names = [for (final v in _applied) v.name];
     _exercise = fresh;
     _applied
       ..clear()
@@ -229,33 +233,170 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     });
   }
 
+  /// Opens the editor on [text], checked on top of the variations in [applied].
+  Future<EditedVariation?> _edit(String text, {required List<VariationDef> applied, String? name}) =>
+      showModalBottomSheet<EditedVariation>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => VariationEditor(
+          initial: text,
+          name: name,
+          takenNames: [
+            for (final v in _exercise.variations)
+              if (v.name != name) v.name,
+          ],
+          playing: {for (final (id, _) in instrumentsIn(_score)) id},
+          parts: _exercise.collection.partNames,
+          check: (text) {
+            final (:error, :idle) = _exercise.checkCustom(text, applied: applied, item: _item);
+            return (
+              problem: error == null
+                  ? null
+                  : (line: error.line ?? 1, message: error.message, column: error.column, length: error.length),
+              hints: [
+                for (final i in idle)
+                  (line: i.line, message: 'changes nothing: ${i.reason}', column: null, length: null),
+              ],
+            );
+          },
+        ),
+      );
+
   Future<void> _editCustom() async {
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => VariationEditor(
-        initial: _custom,
-        playing: {for (final (id, _) in instrumentsIn(_score)) id},
-        parts: _exercise.collection.partNames,
-        check: (text) {
-          final (:error, :idle) = _exercise.checkCustom(text, applied: _applied, item: _item);
-          return (
-            problem: error == null
-                ? null
-                : (line: error.line ?? 1, message: error.message, column: error.column, length: error.length),
-            hints: [
-              for (final i in idle) (line: i.line, message: 'changes nothing: ${i.reason}', column: null, length: null),
-            ],
-          );
-        },
-      ),
-    );
-    if (result == null) return;
+    final result = await _edit(_custom, applied: _applied);
+    if (result == null || !mounted) return;
     setState(() {
-      _custom = result;
+      _custom = result.text;
       _rebuild();
     });
+  }
+
+  /// Where exercises and variations are saved, if anywhere.
+  UserLibrary? get _user => LibraryScope.read(context)?.user;
+
+  /// This exercise as it was saved, when it was written in the app.
+  SavedExercise? get _saved =>
+      _exercise.collection.id == UserLibrary.collectionId ? _user?.exercise(_exercise.id) : null;
+
+  bool get _hasCustom => _custom.trim().isNotEmpty;
+
+  /// Saves the current changes, as a variation or as an exercise of their own.
+  Future<void> _saveChanges() async {
+    final user = _user;
+    if (user == null) return;
+    final choice = await showDialog<({String name, SaveAs saveAs})>(
+      context: context,
+      builder: (_) => SaveChangesDialog(
+        canBeVariation: _hasCustom,
+        exerciseTitle: _exercise.title,
+        taken: [for (final v in _exercise.variations) v.name],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    switch (choice.saveAs) {
+      case SaveAs.variation:
+        final names = [for (final v in _applied) v.name, choice.name];
+        user.saveVariation(_exercise.fullId, (name: choice.name, source: _custom));
+        setState(() {
+          // The saved variation takes the place of the text.
+          _custom = '';
+          _follow(LibraryScope.read(context)?.library, names);
+        });
+      case SaveAs.exercise:
+        final id = user.newId(choice.name);
+        user.saveExercise(
+          SavedExercise(
+            id: id,
+            title: choice.name,
+            from: _exercise.fullId,
+            item: _item == null ? null : _item! + 1,
+            changes: [for (final v in _applied) v.source.trim(), if (_hasCustom) _custom.trim()].join('\n'),
+          ),
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved "${choice.name}" to My exercises'),
+            action: SnackBarAction(label: 'Open', onPressed: () => _openSaved(id)),
+          ),
+        );
+    }
+  }
+
+  void _openSaved(String id) {
+    if (!mounted) return;
+    final exercise = LibraryScope.read(context)?.library?.exercise('${UserLibrary.collectionId}/$id');
+    if (exercise == null) return;
+    _player.pause();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExercisePage(exercise: exercise, clickSound: widget.clickSound),
+      ),
+    );
+  }
+
+  /// Offers to edit or delete a variation saved in the app.
+  Future<void> _manageVariation(VariationDef v) async {
+    final delete = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(v.name, style: Theme.of(context).textTheme.titleMedium)),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit variation'),
+              onTap: () => Navigator.pop(context, false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete variation'),
+              onTap: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    final user = _user;
+    if (delete == null || user == null || !mounted) return;
+    var names = [for (final a in _applied) a.name];
+    if (delete) {
+      if (!await confirmDelete(context, '"${v.name}"') || !mounted) return;
+      user.deleteVariation(_exercise.fullId, v.name);
+    } else {
+      // Checked on top of what comes before it.
+      final at = _applied.indexOf(v);
+      final edited = await _edit(
+        v.source.trimRight(),
+        applied: at < 0 ? const [] : _applied.sublist(0, at),
+        name: v.name,
+      );
+      if (edited == null || !mounted) return;
+      final name = edited.name ?? v.name;
+      names = [for (final n in names) n == v.name ? name : n];
+      user.saveVariation(_exercise.fullId, (name: name, source: edited.text), replacing: v.name);
+    }
+    setState(() => _follow(LibraryScope.read(context)?.library, names));
+  }
+
+  void _editExercise(SavedExercise saved) {
+    _player.pause();
+    Navigator.of(context).push(ExerciseEditor.route(user: _user!, initial: saved, base: _exercise.base));
+  }
+
+  Future<void> _deleteExercise(SavedExercise saved) async {
+    final user = _user!;
+    final others = [
+      for (final e in user.exercises)
+        if (e.from == _exercise.fullId) '"${e.title}"',
+    ];
+    final note = others.isEmpty ? null : 'Made from it, and will stop working: ${others.join(', ')}.';
+    if (!await confirmDelete(context, '"${saved.title}"', note: note) || !mounted) return;
+    Navigator.of(context).pop();
+    user.deleteExercise(saved.id);
+    _log?.clear(_exercise.fullId);
   }
 
   PracticeTempo get _tempo => PracticeTempo(_score.tempo?.bpm ?? 120);
@@ -449,6 +590,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         ),
       ],
     );
+    final saved = _saved;
     final panel = VariationPanel(
       exercise: _exercise,
       note: widget.note,
@@ -465,6 +607,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       onToggle: _toggleVariation,
       onEditCustom: _exercise.supportsVariations ? _editCustom : null,
       onClear: _applied.isEmpty && _custom.isEmpty ? null : _clearVariations,
+      onSave: _user != null && (_applied.isNotEmpty || _hasCustom) && _error == null ? _saveChanges : null,
+      onManage: _user == null ? null : _manageVariation,
+      onEditExercise: saved == null ? null : () => _editExercise(saved),
+      onDeleteExercise: saved == null ? null : () => _deleteExercise(saved),
     );
     final picker = _exercise.hasItems
         ? ItemPicker(items: _exercise.items, selected: _item, onSelect: _selectItem)

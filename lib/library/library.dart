@@ -94,6 +94,9 @@ class BarLayout {
   const BarLayout({this.even = false, this.perLine = 0, this.proportional = false, this.staff});
 }
 
+/// The exercise another one is made from (`from:`), and which of its numbered items (1-based).
+typedef BaseRef = ({String id, int? item, int line});
+
 class Exercise {
   final Collection collection;
   final String id;
@@ -101,11 +104,23 @@ class Exercise {
   final String? description;
 
   /// 1 (beginner) to 5 (advanced).
-  final int? level;
-  final double? tempo;
+  int? get level => _level ?? base?.level;
+  final int? _level;
+
+  double? get tempo => _tempo ?? base?.tempo;
+  final double? _tempo;
   final List<String> tags;
+
+  /// Its own, or when it has none those of its [base].
   final List<VariationDef> variations;
   final int line;
+
+  /// What it is made from; [part] and the like are unused then.
+  final BaseRef? from;
+
+  /// The exercise [from] names, or why there is none. Set once every file is read.
+  Exercise? base;
+  LibraryIssue? _baseIssue;
 
   /// A part expression like `groove`, `a + b`, `a then b` or `cells-3*`.
   final String? part;
@@ -113,7 +128,8 @@ class Exercise {
 
   /// Numbered exercises (a book page). When set, [part] is unused; each item is played
   /// over [over] if given, and variations apply to every item.
-  final List<ExerciseItem> items;
+  List<ExerciseItem> get items => from != null && from!.item == null ? base?.items ?? const [] : _items;
+  final List<ExerciseItem> _items;
 
   /// A part every item is layered with (the hands, when the items are bass drum lines).
   final String? over;
@@ -123,10 +139,12 @@ class Exercise {
   final Score Function()? score;
 
   /// The author's suggested bar layout, if any.
-  final BarLayout? layout;
+  BarLayout? get layout => _layout ?? base?.layout;
+  final BarLayout? _layout;
 
   /// Practice pad homework (`kit: pad`) rather than the full drum set.
-  final bool pad;
+  bool get pad => _pad || (base?.pad ?? false);
+  final bool _pad;
 
   /// Changes (`do:`) applied to the part before any variations, like giving a part to one hand.
   final VariationDef? prepare;
@@ -136,19 +154,20 @@ class Exercise {
     required this.id,
     required this.title,
     this.description,
-    this.level,
-    this.tempo,
+    this._level,
+    this._tempo,
     this.tags = const [],
     this.variations = const [],
     this.line = 1,
+    this.from,
     this.part,
     this.partLine = 1,
-    this.items = const [],
+    this._items = const [],
     this.over,
     this.overLine = 1,
     this.score,
-    this.layout,
-    this.pad = false,
+    this._layout,
+    this._pad = false,
     this.prepare,
   });
 
@@ -164,7 +183,11 @@ class Exercise {
   Pattern pattern({int item = 0}) {
     final lib = collection.library;
     Pattern p;
-    if (hasItems) {
+    if (from case final ref?) {
+      final source = base;
+      if (source == null) throw _baseIssue ?? LibraryIssue(file, ref.line, 'no exercise "${ref.id}"', where: title);
+      p = source.pattern(item: ref.item == null ? item : ref.item! - 1);
+    } else if (hasItems) {
       final it = items[item];
       final where = '$title › ${it.label}';
       p = lib.resolvePart(it.part, collection, file: file, line: it.line, where: where);
@@ -177,7 +200,8 @@ class Exercise {
     }
     final changes = prepare;
     if (changes != null) p = _vary(p, [changes]);
-    if (tempo != null) p = p.copyWith(tempo: () => tempo);
+    // A base already has its tempo, which the changes may have adjusted.
+    if (_tempo != null) p = p.copyWith(tempo: () => _tempo);
     return p.copyWith(tempo: () => p.tempo ?? 100);
   }
 
@@ -253,11 +277,16 @@ class Exercise {
 
   static String? _subtitle(List<String> parts) => parts.isEmpty ? null : parts.join(' · ');
 
+  /// The parts changes can name: this file's, and those of the exercise it's made from.
+  late final VariationContext _context = switch (base) {
+    null => collection.library.contextFor(collection),
+    final b => VariationContext(parts: {...b._context.parts, ...collection.library.contextFor(collection).parts}),
+  };
+
   Pattern _vary(Pattern p, List<VariationDef> changes, {void Function(IdleChange)? onIdle}) {
-    final context = collection.library.contextFor(collection);
     for (final v in changes) {
       try {
-        p = applyVariation(p, v.source, context, onIdle);
+        p = applyVariation(p, v.source, _context, onIdle);
       } on SourceError catch (e) {
         throw LibraryIssue(
           v.file ?? file,
@@ -318,8 +347,8 @@ class Collection {
     this.author,
   });
 
-  /// Shown on the home screen: everything but sources with nothing to open.
-  bool get visible => !isSource || exercises.isNotEmpty;
+  /// Shown on the home screen: everything with something to open.
+  bool get visible => exercises.isNotEmpty;
 
   /// "Page 37" or "Page 37: Eighth-note rests".
   String pageTitle(int n) => pages[n] == null ? 'Page $n' : 'Page $n: ${pages[n]}';
@@ -427,6 +456,7 @@ class Library {
     final lib = Library._();
     final names = files.keys.toList()..sort();
     final pendingHomework = <(String, YamlList)>[];
+    final pendingVariations = <(String, YamlNode)>[];
     for (final name in names) {
       try {
         final doc = loadYamlNode(files[name]!, sourceUrl: Uri.file(name));
@@ -436,6 +466,7 @@ class Library {
           if (list is! YamlList) throw LibraryIssue(name, _line(doc), '"homework" must be a list');
           pendingHomework.add((name, list));
         }
+        if (doc.nodes['variations-for'] case final node?) pendingVariations.add((name, node));
         if (doc['collection'] != null && doc['source'] != null) {
           throw LibraryIssue(name, _line(doc), 'a file is a "collection" or a "source", not both');
         }
@@ -448,12 +479,96 @@ class Library {
     }
     lib._resolveSets();
     if (showcase) lib._addShowcase();
+    for (final (name, node) in pendingVariations) {
+      lib._addVariations(name, node);
+    }
+    lib._resolveBases();
     lib.collections.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.title.compareTo(b.title));
     for (final (name, list) in pendingHomework) {
       lib._parseHomework(name, list);
     }
     lib.homework.sort((a, b) => (b.date ?? DateTime(0)).compareTo(a.date ?? DateTime(0)));
     return lib;
+  }
+
+  /// `variations-for`: variations added to exercises of other files, by their full ids.
+  void _addVariations(String file, YamlNode node) {
+    if (node is! YamlMap) {
+      issues.add(LibraryIssue(file, _line(node), '"variations-for" must be a map of collection/exercise: variations'));
+      return;
+    }
+    for (final MapEntry(:key, :value) in node.nodes.entries) {
+      final id = (key as YamlNode).value.toString();
+      try {
+        final target = exercise(id);
+        if (target == null) throw LibraryIssue(file, _line(key), _noExercise(id));
+        if (!target.supportsVariations) throw LibraryIssue(file, _line(key), '"$id" is a fixed score; it cannot vary');
+        for (final v in _variations(target.collection, value, file, sets: false)) {
+          // The same variations may be both saved in the app and exported to the library folder.
+          if (target.variations.any((o) => o.name == v.name && o.source.trim() == v.source.trim())) continue;
+          target.variations.add(v.inFile(file));
+        }
+      } on LibraryIssue catch (e) {
+        issues.add(e);
+      }
+    }
+  }
+
+  /// Connects the exercises made `from` others, now that all are known.
+  void _resolveBases() {
+    final derived = [
+      for (final e in exercises)
+        if (e.from != null) e,
+    ];
+    void fail(Exercise e, String message) {
+      e.base = null;
+      issues.add(e._baseIssue = LibraryIssue(e.file, e.from!.line, message, where: e.title));
+    }
+
+    for (final e in derived) {
+      final base = exercise(e.from!.id);
+      if (base == null) {
+        fail(e, _noExercise(e.from!.id));
+      } else if (!base.supportsVariations) {
+        fail(e, '"${base.fullId}" is a fixed score; nothing can be made from it');
+      } else {
+        e.base = base;
+      }
+    }
+    for (final e in derived) {
+      final seen = {e};
+      for (var b = e.base; b != null; b = b.base) {
+        if (seen.add(b)) continue;
+        fail(e, 'this exercise is made from itself');
+        break;
+      }
+    }
+    for (final e in derived) {
+      final base = e.base;
+      if (base == null) continue;
+      final item = e.from!.item;
+      if (item != null && (item < 1 || item > base.items.length)) {
+        fail(
+          e,
+          base.hasItems
+              ? '"item" must be a number from 1 to ${base.items.length}'
+              : '"${base.fullId}" has no numbered items',
+        );
+      }
+    }
+    for (final e in derived) {
+      // Through bases that have none of their own either.
+      var b = e.base;
+      while (b != null && b.variations.isEmpty) {
+        b = b.base;
+      }
+      if (b != null && e.variations.isEmpty) e.variations.addAll([for (final v in b.variations) v.inFile(b.file)]);
+    }
+  }
+
+  String _noExercise(String id) {
+    final hint = suggest(id, exercises.map((e) => e.fullId));
+    return 'no exercise "$id"${hint == null ? '' : ' (did you mean "$hint"?)'}; use collection/exercise ids';
   }
 
   void _addShowcase() {
@@ -667,6 +782,17 @@ class Library {
       part = inline;
       partLine = _contentLine(tab);
     }
+    BaseRef? from;
+    if (node.nodes['from'] case final fromNode?) {
+      final clash =
+          const ['items', 'over'].where((k) => node[k] != null).firstOrNull ?? (part == null ? null : 'part or tab');
+      if (clash != null) {
+        throw LibraryIssue(file, _line(fromNode), 'exercise "$id" has both "from" and "$clash"; use one');
+      }
+      final item = node['item'];
+      if (item is! int?) throw LibraryIssue(file, _line(node.nodes['item']!), '"item" must be a number');
+      from = (id: fromNode.value.toString(), item: item, line: _line(fromNode));
+    }
     final items = <ExerciseItem>[];
     final itemNodes = node.nodes['items'];
     if (itemNodes != null) {
@@ -699,6 +825,7 @@ class Library {
       tags: tags is List ? [for (final t in tags) t.toString()] : (tags == null ? const [] : [tags.toString()]),
       variations: variations,
       line: line,
+      from: from,
       part: part,
       partLine: partLine,
       items: items,
@@ -725,7 +852,7 @@ class Library {
         // A bare line is its own name.
         variations.add(VariationDef(name: v.value.toString(), source: v.value.toString(), line: _line(v)));
       } else if (v is YamlMap && v['set'] != null) {
-        if (!sets) throw LibraryIssue(file, _line(v), 'a variation set cannot include another set');
+        if (!sets) throw LibraryIssue(file, _line(v), 'a set cannot be used here');
         _setRefs.add(_SetRef(c, variations, variations.length, v['set'].toString(), file, _line(v)));
       } else if (v is YamlMap) {
         final source = v.nodes['do'];
@@ -930,14 +1057,7 @@ class Library {
           }
           final exercise = this.exercise(id);
           if (exercise == null) {
-            final hint = suggest(id, exercises.map((e) => e.fullId));
-            issues.add(
-              LibraryIssue(
-                file,
-                _line(item),
-                'no exercise "$id"${hint == null ? '' : ' (did you mean "$hint"?)'}; use collection/exercise ids',
-              ),
-            );
+            issues.add(LibraryIssue(file, _line(item), _noExercise(id)));
           }
           if (number != null &&
               (number is! int || exercise != null && (number < 1 || number > exercise.items.length))) {
@@ -985,9 +1105,11 @@ class Library {
     }
   }
 
+  final Map<Collection, VariationContext> _contexts = {};
+
   /// Variation context for exercises of [c]: its own parts by name, every part as
-  /// `collection/part`.
-  VariationContext contextFor(Collection c) => VariationContext(
+  /// `collection/part`. Only for a library that is fully read.
+  VariationContext contextFor(Collection c) => _contexts[c] ??= VariationContext(
     parts: {
       for (final other in collections)
         for (final p in other.parts.values) '${other.id}/${p.name}': p.build,
@@ -1120,34 +1242,59 @@ class Library {
   /// Builds every exercise and every variation, collecting problems.
   List<LibraryIssue> validate() {
     final out = [...issues];
+    for (final check in _checks(out)) {
+      check();
+    }
+    return _distinct(out);
+  }
+
+  /// [validate], a little at a time so the app stays responsive. Stops when [keepGoing] is
+  /// false, returning null.
+  Future<List<LibraryIssue>?> validateGradually(bool Function() keepGoing) async {
+    const slice = Duration(milliseconds: 4);
+    final out = [...issues];
+    final watch = Stopwatch()..start();
+    for (final check in _checks(out)) {
+      if (watch.elapsed >= slice) {
+        await Future<void>.delayed(Duration.zero);
+        if (!keepGoing()) return null;
+        watch.reset();
+      }
+      check();
+    }
+    return _distinct(out);
+  }
+
+  /// One check per part, exercise and variation, each adding its problems to [out].
+  Iterable<void Function()> _checks(List<LibraryIssue> out) sync* {
+    void attempt(Exercise? e, void Function() build) {
+      try {
+        build();
+      } on LibraryIssue catch (issue) {
+        out.add(issue);
+      } catch (error) {
+        if (e == null) rethrow;
+        out.add(LibraryIssue(e.file, e.line, 'could not build: $error', where: e.title));
+      }
+    }
+
     for (final c in collections) {
       for (final p in c.parts.values) {
-        try {
-          p.build().toScore();
-        } on LibraryIssue catch (e) {
-          out.add(e);
-        }
+        yield () => attempt(null, () => p.build().toScore());
       }
       for (final e in c.exercises) {
-        try {
-          e.build();
-          for (final v in e.variations) {
-            try {
-              e.build(applied: [v]);
-            } on LibraryIssue catch (issue) {
-              out.add(issue);
-            }
-          }
-        } on LibraryIssue catch (issue) {
-          out.add(issue);
-        } catch (error) {
-          out.add(LibraryIssue(e.file, e.line, 'could not build: $error', where: e.title));
+        yield () => attempt(e, e.build);
+        for (final v in e.variations) {
+          yield () => attempt(e, () => e.build(applied: [v]));
         }
       }
     }
+  }
+
+  static List<LibraryIssue> _distinct(List<LibraryIssue> issues) {
     final seen = <String>{};
     return [
-      for (final i in out)
+      for (final i in issues)
         if (seen.add(i.toString())) i,
     ];
   }

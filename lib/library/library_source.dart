@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'library.dart';
+import 'user_library.dart';
 
 /// Keeps a folder readable between runs. On macOS the app is sandboxed, so a picked folder is
 /// remembered as a security-scoped bookmark; elsewhere the path itself is enough.
@@ -41,7 +42,12 @@ class LibrarySource extends ChangeNotifier {
   final FolderAccess access;
   final bool showcase;
 
+  /// The exercises and variations written in the app; null when nothing can be saved.
+  final UserLibrary? user;
+
   Map<String, String> _bundled = const {};
+  Map<String, String> _fromFolder = const {};
+  List<LibraryIssue> _folderIssues = const [];
   Library? _library;
   String? _folder;
   String? _folderError;
@@ -49,18 +55,26 @@ class LibrarySource extends ChangeNotifier {
   Timer? _debounce;
   SharedPreferences? _prefs;
 
-  LibrarySource(AssetBundle bundle, {FolderAccess access = const FolderAccess(), bool showcase = true})
-    : this.withFiles(() => _assetFiles(bundle), access: access, showcase: showcase);
+  LibrarySource(
+    AssetBundle bundle, {
+    FolderAccess access = const FolderAccess(),
+    bool showcase = true,
+    UserLibrary? user,
+  }) : this.withFiles(() => _assetFiles(bundle), access: access, showcase: showcase, user: user);
 
   /// Bundled files from [load] instead of the app's assets (tests).
   LibrarySource.withFiles(
     Future<Map<String, String>> Function() load, {
     this.access = const FolderAccess(),
     this.showcase = true,
+    this.user,
   }) : _loadBundled = load;
 
   /// A source that never changes (tests).
-  LibrarySource.fixed(Library library, {this.showcase = true}) : _loadBundled = null, access = const FolderAccess() {
+  LibrarySource.fixed(Library library, {this.showcase = true})
+    : _loadBundled = null,
+      access = const FolderAccess(),
+      user = null {
     _library = library;
   }
 
@@ -91,6 +105,8 @@ class LibrarySource extends ChangeNotifier {
     final loadBundled = _loadBundled;
     if (loadBundled == null) return;
     _bundled = await loadBundled();
+    await user?.load();
+    user?.addListener(_parse);
     try {
       final p = _prefs = await SharedPreferences.getInstance();
       final saved = p.getString('libraryFolder');
@@ -140,7 +156,7 @@ class LibrarySource extends ChangeNotifier {
   Future<void> reload() => _reload();
 
   Future<void> _reload() async {
-    final files = {..._bundled};
+    final files = <String, String>{};
     folderFiles.clear();
     final folder = _folder;
     final issues = <LibraryIssue>[];
@@ -161,7 +177,26 @@ class LibrarySource extends ChangeNotifier {
         _folderError = 'Could not read the library folder: ${e.message}';
       }
     }
-    _library = Library.parse(files, showcase: showcase)..issues.addAll(issues);
+    _fromFolder = files;
+    _folderIssues = issues;
+    _parse();
+  }
+
+  /// Builds the library from the files already read and what was saved in the app.
+  void _parse() {
+    final mine = user;
+    final saved = mine != null && !mine.isEmpty;
+    _library =
+        Library.parse({..._bundled, ..._fromFolder, if (saved) UserLibrary.fileName: mine.toYaml()}, showcase: showcase)
+          ..issues.addAll([
+            ..._folderIssues,
+            if (saved && _fromFolder.containsKey(UserLibrary.fileName))
+              const LibraryIssue(
+                UserLibrary.fileName,
+                1,
+                'the exercises saved in the app use this file name; rename the file in the library folder to see both',
+              ),
+          ]);
     notifyListeners();
   }
 
@@ -185,6 +220,7 @@ class LibrarySource extends ChangeNotifier {
 
   @override
   void dispose() {
+    user?.removeListener(_parse);
     _watch?.cancel();
     _debounce?.cancel();
     super.dispose();
@@ -194,6 +230,8 @@ class LibrarySource extends ChangeNotifier {
 /// Makes the [LibrarySource] available below it; [of] rebuilds when the library reloads.
 class LibraryScope extends InheritedNotifier<LibrarySource> {
   const LibraryScope({super.key, required LibrarySource source, required super.child}) : super(notifier: source);
+
+  static LibrarySource? read(BuildContext context) => context.getInheritedWidgetOfExactType<LibraryScope>()?.notifier;
 
   static LibrarySource? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LibraryScope>()?.notifier;

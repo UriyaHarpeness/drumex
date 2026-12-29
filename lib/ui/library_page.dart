@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/library.dart';
 import '../library/library_source.dart';
+import '../library/user_library.dart';
 import '../audio/metronome.dart';
 import '../practice_log.dart';
 import 'common.dart';
 import 'exercise_page.dart';
 import 'help_page.dart';
+import 'my_exercises.dart';
 import 'shortcuts.dart';
 
 void openExercise(
@@ -59,7 +61,7 @@ class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   bool _searching = false;
-  late final List<LibraryIssue> _issues = widget.library.validate();
+  List<LibraryIssue> _issues = const [];
 
   Library get _lib => widget.library;
 
@@ -67,6 +69,7 @@ class _LibraryPageState extends State<LibraryPage> {
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
+    _check();
     final open = widget.openAtLaunch == null ? null : _lib.exercise(widget.openAtLaunch!);
     if (open != null) {
       final names = widget.variationsAtLaunch.map((n) => n.toLowerCase()).toList();
@@ -87,6 +90,11 @@ class _LibraryPageState extends State<LibraryPage> {
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _check() async {
+    final issues = await _lib.validateGradually(() => mounted);
+    if (issues != null && issues.isNotEmpty && mounted) setState(() => _issues = issues);
   }
 
   List<Exercise> _results(String query) {
@@ -156,6 +164,7 @@ class _LibraryPageState extends State<LibraryPage> {
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProblemsPage(issues: _issues))),
             ),
+          if (LibraryScope.of(context)?.user case final user?) MyExercisesButton(user: user),
           if (LibraryScope.of(context) case final source? when source.canPickFolder)
             LibraryFolderButton(source: source),
           const ThemeButton(),
@@ -376,7 +385,10 @@ class _CollectionPageState extends State<CollectionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.collection;
+    // The current version of it, after the library was read again.
+    final source = LibraryScope.of(context);
+    final c = source?.library?.collections.where((c) => c.id == widget.collection.id).firstOrNull ?? widget.collection;
+    final user = c.id == UserLibrary.collectionId ? source?.user : null;
     final theme = Theme.of(context);
     final levels = {for (final e in c.exercises) ?e.level}.toList()..sort();
     final tags = c.tags.toList()..sort();
@@ -386,7 +398,14 @@ class _CollectionPageState extends State<CollectionPage> {
     ];
     return GoBackOnEscape(
       child: Scaffold(
-        appBar: AppBar(title: Text(c.title), actions: const [ThemeButton(), HelpButton()]),
+        appBar: AppBar(
+          title: Text(c.title),
+          actions: [
+            if (user != null) MyExercisesButton(user: user),
+            const ThemeButton(),
+            const HelpButton(),
+          ],
+        ),
         body: ListView(
           children: [
             if (c.description != null)

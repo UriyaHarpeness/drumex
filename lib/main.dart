@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'app_settings.dart';
+import 'library/library.dart';
 import 'library/library_source.dart';
+import 'library/user_library.dart';
 import 'audio/metronome.dart';
 import 'practice_log.dart';
 import 'startup.dart';
@@ -20,7 +22,7 @@ const _variationsAtLaunch = String.fromEnvironment('DRUMEX_VARIATIONS');
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettings();
-  final source = LibrarySource(rootBundle);
+  final source = LibrarySource(rootBundle, user: UserLibrary());
   final sound = SoloudClickSound();
   final log = PracticeLog();
   runApp(
@@ -68,6 +70,9 @@ class _DrumexAppState extends State<DrumexApp> {
   late final PracticeLog _log = widget.log ?? PracticeLog();
   late final Future<void> _loading = widget.startup?.done ?? Future.value();
   final _navigator = GlobalKey<NavigatorState>();
+
+  /// The library first shown; [_openAtLaunch] applies only to it, not after every reload.
+  Library? _launched;
 
   void _help(HelpTab tab) {
     final navigator = _navigator.currentState;
@@ -166,6 +171,7 @@ class _DrumexAppState extends State<DrumexApp> {
                     return Scaffold(body: Center(child: Text('Could not load the library: ${snapshot.error}')));
                   }
                   final library = LibraryScope.of(context)?.library;
+                  _launched ??= library;
                   final ready = snapshot.connectionState == ConnectionState.done && library != null;
                   return AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
@@ -177,7 +183,7 @@ class _DrumexAppState extends State<DrumexApp> {
                               key: ObjectKey(library),
                               library: library,
                               clickSound: widget.clickSound,
-                              openAtLaunch: _openAtLaunch.isEmpty ? null : _openAtLaunch,
+                              openAtLaunch: _openAtLaunch.isEmpty || library != _launched ? null : _openAtLaunch,
                               variationsAtLaunch: [
                                 for (final v in _variationsAtLaunch.split(';'))
                                   if (v.trim().isNotEmpty) v.trim(),

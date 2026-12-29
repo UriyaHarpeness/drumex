@@ -135,7 +135,9 @@ class Pattern {
   Pattern labelled(String label) => copyWith(labels: {...labels, 0: label});
 
   /// Start times of the bars (fitted patterns) or of [time]-sized bars (streams).
-  List<Fraction> get barStarts {
+  late final List<Fraction> barStarts = List.unmodifiable(_barStarts());
+
+  List<Fraction> _barStarts() {
     final result = <Fraction>[];
     var t = Fraction.zero;
     if (bars.isNotEmpty) {
@@ -239,10 +241,12 @@ class Pattern {
     final a = cover(this, to);
     final b = cover(other, to);
     final base = a.isFitted ? a : (b.isFitted ? b.copyWith(hits: a.hits) : a);
-    final merged = <Hit>[...a.hits];
-    for (final h in b.hits) {
-      if (!merged.any((m) => m.time == h.time && m.instrument == h.instrument)) merged.add(h);
-    }
+    final taken = {for (final h in a.hits) (h.time, h.instrument)};
+    final merged = [
+      ...a.hits,
+      for (final h in b.hits)
+        if (taken.add((h.time, h.instrument))) h,
+    ];
     return base.copyWith(
       hits: merged,
       tempo: () => tempo ?? other.tempo,

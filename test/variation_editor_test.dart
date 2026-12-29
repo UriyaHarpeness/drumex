@@ -30,13 +30,13 @@ void main() {
   });
 
   testWidgets('suggests what comes next, and warns about lines that change nothing', (tester) async {
-    String? applied;
+    EditedVariation? applied;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () async => applied = await showModalBottomSheet<String>(
+              onPressed: () async => applied = await showModalBottomSheet<EditedVariation>(
                 context: context,
                 isScrollControlled: true,
                 builder: (_) => VariationEditor(
@@ -74,6 +74,6 @@ void main() {
     // A warning doesn't stop it from being used.
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
-    expect(applied, 'accent ride ');
+    expect(applied, (text: 'accent ride ', name: null));
   });
 }

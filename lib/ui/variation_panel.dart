@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../library/library.dart';
+import '../library/user_library.dart';
 import 'common.dart';
 import 'variation_highlight.dart';
 
@@ -20,6 +21,16 @@ class VariationPanel extends StatelessWidget {
   final VoidCallback? onEditCustom;
   final VoidCallback? onClear;
 
+  /// Saves the changes as they are now; null when there are none, or nowhere to save them.
+  final VoidCallback? onSave;
+
+  /// Edits or deletes a variation saved in the app; null when nothing can be saved.
+  final ValueChanged<VariationDef>? onManage;
+
+  /// For an exercise written in the app.
+  final VoidCallback? onEditExercise;
+  final VoidCallback? onDeleteExercise;
+
   const VariationPanel({
     super.key,
     required this.exercise,
@@ -32,6 +43,10 @@ class VariationPanel extends StatelessWidget {
     required this.onToggle,
     required this.onEditCustom,
     required this.onClear,
+    this.onSave,
+    this.onManage,
+    this.onEditExercise,
+    this.onDeleteExercise,
   });
 
   @override
@@ -65,6 +80,21 @@ class VariationPanel extends StatelessWidget {
           padding: const EdgeInsets.only(top: 6),
           child: Text(exercise.description!, style: theme.textTheme.bodyMedium),
         ),
+      if (onEditExercise != null)
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: onEditExercise,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Edit'),
+            ),
+            TextButton.icon(
+              onPressed: onDeleteExercise,
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Delete'),
+            ),
+          ],
+        ),
       ?history,
       if (error != null)
         Container(
@@ -82,6 +112,7 @@ class VariationPanel extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text('Variations', style: theme.textTheme.titleSmall)),
+          if (onSave != null) TextButton(onPressed: onSave, child: const Text('Save…')),
           if (onClear != null) TextButton(onPressed: onClear, child: const Text('Clear')),
         ],
       ),
@@ -142,6 +173,9 @@ class VariationPanel extends StatelessWidget {
                         label: Text(v.name),
                         selected: applied.contains(v),
                         onSelected: (_) => onToggle(v),
+                        onDeleted: _canManage(v) ? () => onManage!(v) : null,
+                        deleteIcon: const Icon(Icons.more_vert, size: 18),
+                        deleteButtonTooltipMessage: _manageTooltip(v),
                       ),
                     ),
                   customChip,
@@ -153,6 +187,10 @@ class VariationPanel extends StatelessWidget {
       ),
     );
   }
+
+  bool _canManage(VariationDef v) => onManage != null && v.file == UserLibrary.fileName;
+
+  static String _manageTooltip(VariationDef v) => 'Edit or delete "${v.name}"';
 
   Widget _orderBadge(BuildContext context, int n) => CircleAvatar(
     radius: 9,
@@ -191,6 +229,13 @@ class VariationPanel extends StatelessWidget {
                 children: [
                   if (selected) ...[_orderBadge(context, applied.indexOf(v) + 1), const SizedBox(width: 8)],
                   Expanded(child: Text(v.name, style: Theme.of(context).textTheme.titleSmall)),
+                  if (_canManage(v))
+                    IconButton(
+                      tooltip: _manageTooltip(v),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.more_vert, size: 18),
+                      onPressed: () => onManage!(v),
+                    ),
                 ],
               ),
               if (v.description != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(v.description!)),
