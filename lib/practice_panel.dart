@@ -393,6 +393,7 @@ class _PracticeSheetState extends State<PracticeSheet> {
                 ),
               ),
             SegmentedButton<int>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 1, label: Text('Beats')),
                 ButtonSegment(value: 2, label: Text('8ths')),
