@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../library/version.dart';
 import '../practice_log.dart';
 import 'common.dart';
 
@@ -24,27 +25,17 @@ String _duration(double seconds) {
 /// The last and fastest tempo of one version of an exercise, with a way back to the last one.
 /// Takes no room before anything was practiced.
 class PracticeSummary extends StatelessWidget {
-  final String exerciseId;
-  final String exerciseTitle;
-
-  /// Which version, as named in the log; empty for the plain exercise.
-  final String version;
+  final ExerciseVersion version;
   final ValueChanged<int> onUseTempo;
 
-  const PracticeSummary({
-    super.key,
-    required this.exerciseId,
-    required this.exerciseTitle,
-    required this.version,
-    required this.onUseTempo,
-  });
+  const PracticeSummary({super.key, required this.version, required this.onUseTempo});
 
   @override
   Widget build(BuildContext context) {
     final log = PracticeScope.of(context);
-    if (log == null || log.versions(exerciseId).isEmpty) return const SizedBox.shrink();
-    final last = log.last(exerciseId, version);
-    final fastest = log.fastest(exerciseId, version);
+    if (log == null || log.versions(version.exercise.fullId).isEmpty) return const SizedBox.shrink();
+    final last = log.last(version);
+    final fastest = log.fastest(version);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Wrap(
@@ -74,8 +65,7 @@ class PracticeSummary extends StatelessWidget {
               context: context,
               isScrollControlled: true,
               showDragHandle: true,
-              builder: (_) =>
-                  PracticeHistorySheet(log: log, exerciseId: exerciseId, title: exerciseTitle, version: version),
+              builder: (_) => PracticeHistorySheet(log: log, version: version),
             ),
             child: const Text('History'),
           ),
@@ -88,32 +78,29 @@ class PracticeSummary extends StatelessWidget {
 /// Tempo over time and the practice of each day, for any version of one exercise.
 class PracticeHistorySheet extends StatefulWidget {
   final PracticeLog log;
-  final String exerciseId;
-  final String title;
-  final String version;
 
-  const PracticeHistorySheet({
-    super.key,
-    required this.log,
-    required this.exerciseId,
-    required this.title,
-    required this.version,
-  });
+  /// The version to show first.
+  final ExerciseVersion version;
+
+  const PracticeHistorySheet({super.key, required this.log, required this.version});
 
   @override
   State<PracticeHistorySheet> createState() => _PracticeHistorySheetState();
 }
 
 class _PracticeHistorySheetState extends State<PracticeHistorySheet> {
-  late final List<String> _versions = widget.log.versions(widget.exerciseId).toList()..sort();
-  late String _version = _versions.contains(widget.version) ? widget.version : _versions.first;
+  late final _history = widget.log.history(widget.version.exercise, current: widget.version);
+  late final List<String> _versions = _history.keys.toList()..sort();
+  late String _version = _versions.contains(widget.version.name) ? widget.version.name : _versions.first;
+
+  String get _title => widget.version.exercise.title;
 
   Future<void> _clear() async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear the history?'),
-        content: Text('This forgets all practice of "${widget.title}", with any variations.'),
+        content: Text('This forgets all practice of "$_title", with any variations.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear')),
@@ -121,14 +108,14 @@ class _PracticeHistorySheetState extends State<PracticeHistorySheet> {
       ),
     );
     if (sure != true || !mounted) return;
-    widget.log.clear(widget.exerciseId);
+    widget.log.clear(widget.version.exercise.fullId);
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final entries = widget.log.entries(widget.exerciseId, _version);
+    final entries = _history[_version]!;
     final days = <DateTime, List<PracticeEntry>>{};
     for (final e in entries) {
       (days[e.day] ??= []).add(e);
@@ -151,7 +138,7 @@ class _PracticeHistorySheetState extends State<PracticeHistorySheet> {
               ],
             ),
             Text(
-              '${widget.title} · ${_duration(total)} on ${days.length} ${days.length == 1 ? 'day' : 'days'}',
+              '$_title · ${_duration(total)} on ${days.length} ${days.length == 1 ? 'day' : 'days'}',
               style: theme.textTheme.bodySmall,
             ),
             if (_versions.length > 1)

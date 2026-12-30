@@ -75,6 +75,18 @@ void main() {
     expect(colors(quotes)['drag'], scheme.tertiary);
   });
 
+  test('a suggestion is colored as it would be once picked', () {
+    Color? color(String before, String text) => colors(highlightContinuation(before, text, scheme)).values.single;
+    expect(color('', 'remove'), accents.removal);
+    expect(color('accent ', 'hh'), scheme.tertiary);
+    expect(color('repeat ', '3'), accents.value);
+    expect(color('accent hh on ', '3'), accents.position);
+    expect(color('accent, ', 'ghost'), scheme.primary);
+    // The second half of an instrument's name.
+    expect(color('add hi-hat ', 'foot'), scheme.tertiary);
+    expect(highlightOnOneLine('swing\n  accent hh ', scheme).toPlainText(), 'swing; accent hh');
+  });
+
   test('every word of the reference has a color', () {
     void check(TextSpan span) {
       for (final MapEntry(key: word, value: color) in colors(span).entries) {

@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/completion.dart';
 import '../library/instruments.dart';
+import '../library/library.dart';
+import '../library/simplify.dart';
 import '../library/variation.dart';
+import '../library/version.dart';
 import 'help_page.dart';
 import 'variation_highlight.dart';
 
@@ -14,12 +17,76 @@ typedef VariationCheck = ({VariationProblem? problem, List<VariationProblem> hin
 /// What the editor pops with: the text, and the name when a saved variation was edited.
 typedef EditedVariation = ({String text, String? name});
 
+/// Opens the editor on changes to [exercise], checked on top of the variations in [applied].
+Future<EditedVariation?> editVariation(
+  BuildContext context,
+  Exercise exercise, {
+  required String text,
+  List<VariationDef> applied = const [],
+  int? item,
+  String? name,
+  String? title,
+  String? subtitle,
+}) {
+  ExerciseVersion version(String text) => ExerciseVersion(exercise, item: item, applied: applied, custom: text);
+  Set<String> playing(String text) => {
+    for (final p in exercise.patterns(applied: applied, custom: text, item: item))
+      for (final h in p.hits) h.instrument,
+  };
+  Set<String> instruments;
+  try {
+    instruments = playing(text);
+  } on LibraryIssue {
+    try {
+      instruments = playing('');
+    } on LibraryIssue {
+      instruments = const {};
+    }
+  }
+  return showModalBottomSheet<EditedVariation>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => VariationEditor(
+      initial: text,
+      name: name,
+      title: title,
+      subtitle: subtitle,
+      takenNames: [
+        for (final v in exercise.variations)
+          if (v.name != name) v.name,
+      ],
+      playing: instruments,
+      parts: exercise.collection.partNames,
+      isSame: (a, b) => version(a).music == version(b).music,
+      check: (text) {
+        final (:error, :idle) = exercise.checkCustom(text, applied: applied, item: item);
+        return (
+          problem: error == null
+              ? null
+              : (line: error.line ?? 1, message: error.message, column: error.column, length: error.length),
+          hints: [
+            for (final i in idle) (line: i.line, message: 'changes nothing: ${i.reason}', column: null, length: null),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 /// Edits variation text with live checking and a reference of every change. Pops with an
 /// [EditedVariation] when applied.
 class VariationEditor extends StatefulWidget {
   final String initial;
 
   final VariationCheck Function(String text) check;
+
+  /// Whether two texts give the same notes; without it, no simpler wording is offered.
+  final bool Function(String a, String b)? isSame;
+
+  /// What is being edited; by default the changes to the open exercise.
+  final String? title;
+  final String? subtitle;
 
   /// The instruments in the exercise, suggested first, and the parts `layer` can add.
   final Set<String> playing;
@@ -35,6 +102,9 @@ class VariationEditor extends StatefulWidget {
     super.key,
     required this.initial,
     required this.check,
+    this.isSame,
+    this.title,
+    this.subtitle,
     this.playing = const {},
     this.parts = const [],
     this.name,
@@ -51,6 +121,9 @@ class _VariationEditorState extends State<VariationEditor> {
   VariationCheck _result = (problem: null, hints: const []);
   List<Completion> _completions = const [];
   String? _checked;
+
+  /// Another way to write some of the lines, with the text it would make.
+  ({SimplerLines lines, String text})? _simpler;
 
   @override
   void initState() {
@@ -69,6 +142,16 @@ class _VariationEditorState extends State<VariationEditor> {
     _result = text.trim().isEmpty ? (problem: null, hints: const []) : widget.check(text);
     _text.problem = _result.problem;
     _text.hints = _result.hints;
+    _simpler = _result.problem == null ? _findSimpler(text) : null;
+  }
+
+  ({SimplerLines lines, String text})? _findSimpler(String text) {
+    final isSame = widget.isSame;
+    final found = isSame == null ? null : simplify(text);
+    if (found == null) return null;
+    final lines = text.split('\n')..replaceRange(found.line - 1, found.line - 1 + found.count, [found.text]);
+    final result = lines.join('\n');
+    return isSame!(text, result) ? (lines: found, text: result) : null;
   }
 
   List<Completion> _completionsAtCursor() {
@@ -83,6 +166,8 @@ class _VariationEditorState extends State<VariationEditor> {
     if (at < text.length && !RegExp(r'[\s,]').hasMatch(text[at])) return const [];
     return completionsFor(_lineBefore(at), playing: widget.playing, parts: widget.parts);
   }
+
+  String get _lineAtCursor => _text.selection.isValid ? _lineBefore(_text.selection.extentOffset) : '';
 
   String _lineBefore(int at) => _text.text.substring(_lineStart(at), at);
 
@@ -153,9 +238,15 @@ class _VariationEditorState extends State<VariationEditor> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(widget.name == null ? 'Your changes' : 'Edit variation', style: theme.textTheme.titleLarge),
+                Text(
+                  widget.title ?? (widget.name == null ? 'Your changes' : 'Edit variation'),
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 4),
-                Text('One change per line, applied after the selected variations.', style: theme.textTheme.bodySmall),
+                Text(
+                  widget.subtitle ?? 'One change per line, applied after the selected variations.',
+                  style: theme.textTheme.bodySmall,
+                ),
                 const SizedBox(height: 12),
                 if (widget.name != null) ...[
                   TextField(
@@ -194,7 +285,15 @@ class _VariationEditorState extends State<VariationEditor> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _CompletionRow(completions: _completions, onPick: _complete),
+                _CompletionRow(completions: _completions, line: _lineAtCursor, onPick: _complete),
+                if (_simpler case final simpler?)
+                  _SimplerWording(
+                    lines: simpler.lines,
+                    onUse: () => _text.value = TextEditingValue(
+                      text: simpler.text,
+                      selection: TextSelection.collapsed(offset: simpler.text.length),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -266,9 +365,12 @@ String _describe(VariationProblem p) => 'Line ${p.line}: ${p.message}';
 /// What can come next, as chips in one row that scrolls (so typing doesn't move the page).
 class _CompletionRow extends StatelessWidget {
   final List<Completion> completions;
+
+  /// The line up to the cursor, which tells what each word would mean.
+  final String line;
   final ValueChanged<Completion> onPick;
 
-  const _CompletionRow({required this.completions, required this.onPick});
+  const _CompletionRow({required this.completions, required this.line, required this.onPick});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -278,11 +380,58 @@ class _CompletionRow extends StatelessWidget {
       itemCount: completions.length,
       separatorBuilder: (_, _) => const SizedBox(width: 6),
       itemBuilder: (_, i) => ActionChip(
-        label: Text(completions[i].text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+        label: Text.rich(
+          highlightContinuation(
+            line.substring(0, completions[i].start),
+            completions[i].text,
+            Theme.of(context).colorScheme,
+          ),
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+        ),
         tooltip: completions[i].hint,
         visualDensity: VisualDensity.compact,
         onPressed: () => onPick(completions[i]),
       ),
     ),
   );
+}
+
+/// Offers a shorter way to write some of the lines.
+class _SimplerWording extends StatelessWidget {
+  final SimplerLines lines;
+  final VoidCallback onUse;
+
+  const _SimplerWording({required this.lines, required this.onUse});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final last = lines.line + lines.count - 1;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Lines ${lines.line}–$last in one, with the same notes:', style: theme.textTheme.bodySmall),
+                const SizedBox(height: 2),
+                Text.rich(
+                  highlightVariation(lines.text, theme.colorScheme),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onUse, child: const Text('Use it')),
+        ],
+      ),
+    );
+  }
 }

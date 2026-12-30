@@ -236,26 +236,41 @@ class Exercise {
   }) {
     final fixed = score;
     if (fixed != null) return (score: fixed(), handsOnly: false);
-    final changes = [
-      ...applied,
-      if (custom != null && custom.trim().isNotEmpty) VariationDef(name: 'Custom', source: custom),
-    ];
-    final names = [for (final v in changes) v.name];
-    ({Score score, bool handsOnly}) done(Pattern p, String? subtitle, [Map<int, String> labels = const {}]) => (
-      score: p.withHandsView(hands).toScore(title: title, subtitle: subtitle, labels: labels, staff: staff),
-      handsOnly: p.isHandsOnly,
-    );
-    if (!hasItems) return done(_vary(pattern(), changes), _subtitle(names));
-    if (item != null) return done(_vary(pattern(item: item), changes), _subtitle([items[item].label, ...names]));
-    Pattern? all;
+    final built = patterns(applied: applied, custom: custom, item: item);
     final labels = <int, String>{};
-    for (var i = 0; i < items.length; i++) {
-      final p = _vary(pattern(item: i), changes).fitted();
-      labels[all?.barCount ?? 0] = '${items[i].number}';
-      all = all == null ? p : all.then(p);
+    var all = built.first;
+    if (hasItems && item == null) {
+      all = all.fitted();
+      labels[0] = '${items.first.number}';
+      for (var i = 1; i < built.length; i++) {
+        labels[all.barCount] = '${items[i].number}';
+        all = all.then(built[i]);
+      }
     }
-    return done(all!, _subtitle(names), labels);
+    final subtitle = _subtitle([
+      if (hasItems && item != null) items[item].label,
+      for (final v in _changes(applied, custom)) v.name,
+    ]);
+    return (
+      score: all.withHandsView(hands).toScore(title: title, subtitle: subtitle, labels: labels, staff: staff),
+      handsOnly: all.isHandsOnly,
+    );
   }
+
+  /// The part with [applied] variations and any [custom] text on top; for a page of [items], the
+  /// one at index [item], or each of them when [item] is null.
+  List<Pattern> patterns({List<VariationDef> applied = const [], String? custom, int? item}) {
+    final changes = _changes(applied, custom);
+    return [
+      for (final i in !hasItems || item != null ? [item ?? 0] : Iterable<int>.generate(items.length))
+        _vary(pattern(item: i), changes),
+    ];
+  }
+
+  static List<VariationDef> _changes(List<VariationDef> applied, String? custom) => [
+    ...applied,
+    if (custom != null && custom.trim().isNotEmpty) VariationDef(name: 'Custom', source: custom),
+  ];
 
   /// Checks [custom] text on top of [applied] without building a score: the first error, or
   /// the lines that change nothing. On a page of items, only lines that change none of them.

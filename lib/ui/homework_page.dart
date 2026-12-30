@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/metronome.dart';
 import '../library/library.dart';
+import '../library/version.dart';
 import '../practice_log.dart';
 import 'common.dart';
 import 'library_page.dart';
@@ -73,6 +74,9 @@ class _EntryView extends StatelessWidget {
     final exercise = first.exercise;
     final page = exercise?.collection.pages[exercise.page];
     final number = first.item == null ? null : 'No. ${first.item}';
+    // One tempo for the entry, or each version with its own.
+    final tempos = {for (final v in versions) v.practiceTempo};
+    final tempo = tempos.length == 1 ? tempos.single : null;
     final heading = named
         ? [exercise?.titleWithBook ?? '${first.exerciseId} (missing)', ?number].join(', ')
         : [?page, ?number].join(', ');
@@ -93,7 +97,7 @@ class _EntryView extends StatelessWidget {
                     Expanded(
                       child: Text(heading, style: named ? theme.textTheme.titleSmall : theme.textTheme.bodySmall),
                     ),
-                    if (first.tempo case final tempo?) TempoBadge(tempo),
+                    if (tempo != null) TempoBadge(tempo),
                     if (named && exercise?.pad == true) const PadBadge(),
                   ],
                 ),
@@ -111,14 +115,28 @@ class _EntryView extends StatelessWidget {
             ),
           ),
           for (final (i, version) in versions.indexed)
-            if (!version.handsSwapped) _version(context, version, versions.elementAtOrNull(i + 1), log),
+            if (!version.handsSwapped)
+              _version(
+                context,
+                version,
+                versions.elementAtOrNull(i + 1),
+                log,
+                tempo: tempos.length == 1 ? null : version.practiceTempo,
+              ),
         ],
       ),
     );
   }
 
-  /// One version to play; [next] is the same with the hands swapped, if it is that.
-  Widget _version(BuildContext context, AssignmentItem item, AssignmentItem? next, PracticeLog? log) {
+  /// One version to play; [next] is the same with the hands swapped, if it is that. [tempo] is its own,
+  /// when it isn't that of the whole entry.
+  Widget _version(
+    BuildContext context,
+    AssignmentItem item,
+    AssignmentItem? next,
+    PracticeLog? log, {
+    required double? tempo,
+  }) {
     final swapped = next?.handsSwapped == true ? next : null;
     final last = _last(item, log);
     final lastSwapped = swapped == null ? null : _last(swapped, log);
@@ -128,7 +146,16 @@ class _EntryView extends StatelessWidget {
       leading: const Icon(Icons.play_circle_outline),
       enabled: item.exercise != null,
       title: _versionTitle(context, item),
-      subtitle: last == null ? null : Text('Last: $last bpm'),
+      subtitle: last == null && tempo == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [if (tempo != null) TempoBadge(tempo), if (last != null) Text('Last: $last bpm')],
+              ),
+            ),
       trailing: swapped == null
           ? null
           : TextButton.icon(
@@ -157,16 +184,10 @@ class _EntryView extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
   }
 
-  int? _last(AssignmentItem item, PracticeLog? log) =>
-      item.exercise == null ? null : log?.last(item.exercise!.fullId, _versionKey(item))?.bpm;
-
-  String _versionKey(AssignmentItem item) => [
-    if (item.item != null && item.exercise != null && item.item! <= item.exercise!.items.length)
-      item.exercise!.items[item.item! - 1].label,
-    for (final v in item.variationDefs) v.name,
-    if (item.custom != null && item.custom!.trim().isNotEmpty)
-      item.custom!.trim().replaceAll(RegExp(r'\s*\n\s*'), '; '),
-  ].join(' · ');
+  int? _last(AssignmentItem item, PracticeLog? log) => switch (item.version) {
+    null => null,
+    final version => log?.last(version)?.bpm,
+  };
 
   void _open(BuildContext context, AssignmentItem item) => openExercise(
     context,
@@ -382,6 +403,22 @@ class _HomeworkPageState extends State<HomeworkPage> {
     return lines.isEmpty ? null : lines.join('\n');
   }
 
+  /// The first version of each entry on one line, without repeating what several start with.
+  static TextSpan _changesOf(List<_Entry> entries, ColorScheme scheme) {
+    final firsts = {for (final e in entries) e.versions.first.summary.join('; '): e.versions.first}..remove('');
+    return TextSpan(
+      children: [
+        for (final (i, item) in firsts.values.indexed) ...[
+          if (i > 0) const TextSpan(text: ' · '),
+          for (final (j, span) in [
+            if (item.variations.isNotEmpty) TextSpan(text: item.variations.join(' + ')),
+            for (final c in item.changes) c.isWritten ? highlightOnOneLine(c.source, scheme) : TextSpan(text: c.name),
+          ].indexed) ...[if (j > 0) const TextSpan(text: '; '), span],
+        ],
+      ],
+    );
+  }
+
   Widget _lesson(BuildContext context, List<_Entry> entries) {
     final theme = Theme.of(context);
     final _Entry(:lesson, :number) = entries.first;
@@ -406,11 +443,10 @@ class _HomeworkPageState extends State<HomeworkPage> {
         ),
       ),
       title: Text(lesson.title, maxLines: 3, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        _about(lesson) ?? {for (final e in entries) e.versions.first.summary.join('; ')}.join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      subtitle: switch (_about(lesson)) {
+        final about? => Text(about, maxLines: 1, overflow: TextOverflow.ellipsis),
+        null => Text.rich(_changesOf(entries, theme.colorScheme), maxLines: 1, overflow: TextOverflow.ellipsis),
+      },
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [for (final e in entries) _EntryView(e.versions, clickSound: widget.clickSound)],
     );

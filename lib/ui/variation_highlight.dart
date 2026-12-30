@@ -121,6 +121,33 @@ TextSpan highlightVariation(
   return TextSpan(style: style, children: children);
 }
 
+/// [text] colored as it would be after [before], the start of the same line.
+TextSpan highlightContinuation(String before, String text, ColorScheme scheme) {
+  final colors = _styles(scheme);
+  final children = <InlineSpan>[];
+  var offset = 0;
+  for (final (token, kind) in _classify('$before$text')) {
+    final end = offset + token.length;
+    if (end > before.length) {
+      children.add(
+        TextSpan(text: token.substring((before.length - offset).clamp(0, token.length)), style: colors[kind]),
+      );
+    }
+    offset = end;
+  }
+  return TextSpan(children: children);
+}
+
+/// Changes on one line, each colored, with `; ` between them.
+TextSpan highlightOnOneLine(String text, ColorScheme scheme) => TextSpan(
+  children: [
+    for (final (i, line) in text.trim().split('\n').indexed) ...[
+      if (i > 0) const TextSpan(text: '; '),
+      highlightVariation(line.trim(), scheme),
+    ],
+  ],
+);
+
 /// What the placeholders in the syntax of a change stand for.
 const _placeholders = {
   'change': _Kind.edit,

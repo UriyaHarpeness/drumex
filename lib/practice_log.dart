@@ -1,8 +1,12 @@
 import 'dart:convert';
 
 import 'package:drum_notation/drum_notation.dart';
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'library/library.dart';
+import 'library/version.dart';
 
 /// One time through the bars being practiced, from the first to the last.
 typedef PracticePass = ({double tempoScale, double seconds, bool whole});
@@ -91,15 +95,23 @@ class PracticeEntry {
 /// The practice history: for every exercise, and every version of it (the variations picked),
 /// the tempos it was played through at. Saved between runs, one preference per exercise.
 ///
+/// A version is logged under its name, which is how its changes are written. [entriesOf] also finds
+/// what was logged under other words for the same notes, so rewriting changes keeps the history.
+///
 /// The app can't hear the drummer, so this is what was played along to, not how well.
 class PracticeLog extends ChangeNotifier {
   static const _prefix = 'practice/';
+  static const _musicPrefix = 'practice-music/';
 
   /// Entries kept per version of an exercise.
   static const _maxEntries = 300;
 
   final DateTime Function() _now;
   final Map<String, Map<String, List<PracticeEntry>>> _byExercise = {};
+
+  /// By exercise and version, the [ExerciseVersion.music] it had when it was last practiced: for names
+  /// that no longer mean anything, like that of a variation that was renamed.
+  final Map<String, Map<String, String>> _music = {};
   SharedPreferences? _prefs;
 
   PracticeLog({this._now = DateTime.now});
@@ -109,7 +121,10 @@ class PracticeLog extends ChangeNotifier {
       final p = _prefs = await SharedPreferences.getInstance();
       for (final key in p.getKeys().where((k) => k.startsWith(_prefix))) {
         final versions = _decode(p.getString(key));
-        if (versions.isNotEmpty) _byExercise[key.substring(_prefix.length)] = versions;
+        if (versions.isEmpty) continue;
+        final exercise = key.substring(_prefix.length);
+        _byExercise[exercise] = versions;
+        _music[exercise] = _decodeMusic(p.getString('$_musicPrefix$exercise'));
       }
       notifyListeners();
     } catch (e) {
@@ -129,13 +144,74 @@ class PracticeLog extends ChangeNotifier {
     }
   }
 
-  /// Entries for [version] of [exercise], oldest first.
+  static Map<String, String> _decodeMusic(String? text) {
+    try {
+      return (jsonDecode(text ?? '{}') as Map<String, Object?>).cast<String, String>();
+    } catch (e) {
+      debugPrint('Unreadable practice history names skipped: $e');
+      return {};
+    }
+  }
+
+  /// Entries for [version] and every other wording of the same notes, oldest first.
+  List<PracticeEntry> entriesOf(ExerciseVersion version) {
+    final id = version.exercise.fullId;
+    final own = entries(id, version.name);
+    // Most exercises have no history, and then nothing has to be worked out.
+    final others = versions(id).where((name) => name != version.name);
+    if (others.isEmpty) return own;
+    final music = version.music;
+    if (music == null) return own;
+    return _join([
+      for (final name in others)
+        if (_musicOf(version.exercise, name) == music) entries(id, name),
+      own,
+    ]);
+  }
+
+  /// Everything practiced of [exercise], by version: those with the same notes together, under the
+  /// name practiced last (or that of [current], when it is one of them).
+  Map<String, List<PracticeEntry>> history(Exercise exercise, {ExerciseVersion? current}) {
+    final byMusic = <String, List<String>>{};
+    for (final name in versions(exercise.fullId)) {
+      (byMusic[_musicOf(exercise, name) ?? 'name:$name'] ??= []).add(name);
+    }
+    final out = <String, List<PracticeEntry>>{};
+    for (final MapEntry(key: music, value: names) in byMusic.entries) {
+      final entries = {for (final n in names) n: this.entries(exercise.fullId, n)};
+      final isCurrent = current != null && (names.contains(current.name) || music == current.music);
+      final name = isCurrent
+          ? current.name
+          : names.reduce((a, b) => entries[b]!.last.day.isBefore(entries[a]!.last.day) ? a : b);
+      out[name] = _join(entries.values);
+    }
+    return out;
+  }
+
+  /// What a logged [name] plays now, or did when it was practiced.
+  String? _musicOf(Exercise exercise, String name) =>
+      ExerciseVersion.named(exercise, name)?.music ?? _music[exercise.fullId]?[name];
+
+  /// [lists] by day, with the same tempo on the same day as one entry.
+  static List<PracticeEntry> _join(Iterable<List<PracticeEntry>> lists) {
+    final all = lists.where((l) => l.isNotEmpty).toList();
+    if (all.length < 2) return all.firstOrNull ?? const [];
+    final out = <PracticeEntry>[];
+    for (final e in all.expand((l) => l)) {
+      final same = out.indexWhere(e._sameSession);
+      out.add(same < 0 ? e : out.removeAt(same)._plus(e));
+    }
+    mergeSort(out, compare: (a, b) => a.day.compareTo(b.day));
+    return out;
+  }
+
+  /// Entries logged as [version] of [exercise], oldest first.
   List<PracticeEntry> entries(String exercise, String version) => _byExercise[exercise]?[version] ?? const [];
 
   /// The versions of [exercise] that were practiced.
   Iterable<String> versions(String exercise) => _byExercise[exercise]?.keys ?? const [];
 
-  PracticeEntry? last(String exercise, String version) => entries(exercise, version).lastOrNull;
+  PracticeEntry? last(ExerciseVersion version) => entriesOf(version).lastOrNull;
 
   /// The latest entry of any version of [exercise].
   PracticeEntry? latest(String exercise) {
@@ -148,7 +224,7 @@ class PracticeLog extends ChangeNotifier {
   }
 
   /// The highest tempo the whole piece was played at.
-  PracticeEntry? fastest(String exercise, String version) => _fastest(entries(exercise, version));
+  PracticeEntry? fastest(ExerciseVersion version) => _fastest(entriesOf(version));
 
   static PracticeEntry? _fastest(List<PracticeEntry> entries) {
     PracticeEntry? best;
@@ -159,7 +235,9 @@ class PracticeLog extends ChangeNotifier {
   }
 
   /// Adds one pass, joining it to the same tempo played earlier today.
-  void record(String exercise, String version, {required int bpm, required double seconds, required bool whole}) {
+  void record(ExerciseVersion version, {required int bpm, required double seconds, required bool whole}) {
+    final exercise = version.exercise.fullId;
+    final name = version.name;
     final now = _now();
     final entry = PracticeEntry(
       day: DateTime(now.year, now.month, now.day),
@@ -168,7 +246,7 @@ class PracticeLog extends ChangeNotifier {
       seconds: seconds,
       whole: whole,
     );
-    final list = [...entries(exercise, version)];
+    final list = [...entries(exercise, name)];
     final same = list.lastIndexWhere(entry._sameSession);
     // The last entry is the tempo played last, so a tempo returned to moves to the end.
     list.add(same < 0 ? entry : list.removeAt(same)._plus(entry));
@@ -176,7 +254,8 @@ class PracticeLog extends ChangeNotifier {
       final best = _fastest(list);
       list.remove(list.firstWhere((e) => !identical(e, best)));
     }
-    (_byExercise[exercise] ??= {})[version] = list;
+    (_byExercise[exercise] ??= {})[name] = list;
+    if (version.music case final music?) (_music[exercise] ??= {})[name] = music;
     _save(exercise);
     notifyListeners();
   }
@@ -184,6 +263,7 @@ class PracticeLog extends ChangeNotifier {
   /// Forgets everything about [exercise].
   void clear(String exercise) {
     if (_byExercise.remove(exercise) == null) return;
+    _music.remove(exercise);
     _save(exercise);
     notifyListeners();
   }
@@ -192,7 +272,11 @@ class PracticeLog extends ChangeNotifier {
     final versions = _byExercise[exercise];
     if (versions == null) {
       _prefs?.remove('$_prefix$exercise');
+      _prefs?.remove('$_musicPrefix$exercise');
       return;
+    }
+    if (_music[exercise] case final music? when music.isNotEmpty) {
+      _prefs?.setString('$_musicPrefix$exercise', jsonEncode(music));
     }
     _prefs?.setString(
       '$_prefix$exercise',

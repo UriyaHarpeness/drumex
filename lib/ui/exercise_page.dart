@@ -7,6 +7,7 @@ import '../library/library.dart';
 import '../library/library_source.dart';
 import '../library/pattern.dart';
 import '../library/user_library.dart';
+import '../library/version.dart';
 import '../audio/metronome.dart';
 import '../audio/practice_sounds.dart';
 import '../practice_log.dart';
@@ -126,20 +127,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   /// beat of the count-in and every loop.
   void _onPlayerChanged() => _tracker.update(_player.plan, _player.state);
 
-  void _logPass(PracticePass pass) => _log?.record(
-    _exercise.fullId,
-    _version,
-    bpm: _tempo.bpm(pass.tempoScale),
-    seconds: pass.seconds,
-    whole: pass.whole,
-  );
+  void _logPass(PracticePass pass) =>
+      _log?.record(_version, bpm: _tempo.bpm(pass.tempoScale), seconds: pass.seconds, whole: pass.whole);
 
-  /// Names what is being practiced (the item and the changes to it) in the practice history.
-  String get _version => [
-    if (_item != null) _exercise.items[_item!].label,
-    for (final v in _applied) v.name,
-    if (_custom.trim().isNotEmpty) _custom.trim().replaceAll(RegExp(r'\s*\n\s*'), '; '),
-  ].join(' · ');
+  /// What is being practiced, for the practice history.
+  ExerciseVersion get _version => ExerciseVersion(_exercise, item: _item, applied: [..._applied], custom: _custom);
 
   /// After the library files change, shows the new version of this exercise with the same
   /// variations picked.
@@ -236,33 +228,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 
   /// Opens the editor on [text], checked on top of the variations in [applied].
   Future<EditedVariation?> _edit(String text, {required List<VariationDef> applied, String? name}) =>
-      showModalBottomSheet<EditedVariation>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => VariationEditor(
-          initial: text,
-          name: name,
-          takenNames: [
-            for (final v in _exercise.variations)
-              if (v.name != name) v.name,
-          ],
-          playing: {for (final (id, _) in instrumentsIn(_score)) id},
-          parts: _exercise.collection.partNames,
-          check: (text) {
-            final (:error, :idle) = _exercise.checkCustom(text, applied: applied, item: _item);
-            return (
-              problem: error == null
-                  ? null
-                  : (line: error.line ?? 1, message: error.message, column: error.column, length: error.length),
-              hints: [
-                for (final i in idle)
-                  (line: i.line, message: 'changes nothing: ${i.reason}', column: null, length: null),
-              ],
-            );
-          },
-        ),
-      );
+      editVariation(context, _exercise, text: text, applied: applied, item: _item, name: name);
 
   Future<void> _editCustom() async {
     final result = await _edit(_custom, applied: _applied);
@@ -602,12 +568,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       history: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PracticeSummary(
-            exerciseId: _exercise.fullId,
-            exerciseTitle: _exercise.title,
-            version: _version,
-            onUseTempo: _useTempo,
-          ),
+          PracticeSummary(version: _version, onUseTempo: _useTempo),
           HomeworkLink(exercise: _exercise, clickSound: widget.clickSound),
         ],
       ),

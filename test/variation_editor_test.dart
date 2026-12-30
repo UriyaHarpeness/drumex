@@ -76,4 +76,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(applied, (text: 'accent ride ', name: null));
   });
+
+  testWidgets('offers a simpler wording, only when the notes stay the same', (tester) async {
+    var same = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VariationEditor(
+            initial: 'swing\nadd hh on 1 of every 2/16\nadd hf on 2 of every 2/16',
+            check: (_) => (problem: null, hints: const []),
+            isSame: (_, _) => same,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Lines 2–3 in one, with the same notes:'), findsOneWidget);
+    await tester.tap(find.text('Use it'));
+    await tester.pumpAndSettle();
+    final text = tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(text.text, 'swing\nadd hh, hf in turn on every 1/16');
+    expect(find.text('Use it'), findsNothing);
+    same = false;
+    text.text = 'add hh on 1 of every 2/16\nadd hf on 2 of every 2/16';
+    await tester.pumpAndSettle();
+    expect(find.text('Use it'), findsNothing);
+  });
 }
