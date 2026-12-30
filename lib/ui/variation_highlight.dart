@@ -3,12 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/instruments.dart';
 import '../library/variation.dart';
+import 'accents.dart';
 
 /// A problem in variation text: 1-based [line], and the 1-based [column] and [length] of
 /// the words it's about when known (otherwise the whole line).
 typedef VariationProblem = ({int line, String message, int? column, int? length});
 
-enum _Kind { verb, instrument, position, value, word, comment, other }
+/// Changes that take notes away.
+const _removals = {'remove', 'mute', 'drop', 'delete', 'keep'};
+
+/// Changes to the whole piece rather than to some notes; their numbers are amounts, not beats.
+const _wholePiece = {
+  'time', 'meter', 'tempo', 'bpm', 'swing', 'straight', 'repeat', 'bars', 'bar', 'take', 'lead', 'play', //
+  'half', 'layer', 'then', 'use',
+};
+
+enum _Kind { edit, removal, whole, instrument, position, value, word, comment, other }
 
 const _words = {
   'on', 'at', 'with', 'without', 'except', 'but', 'not', 'in', 'bar', 'bars', 'by', 'as', 'and', 'of', //
@@ -24,10 +34,39 @@ const _positionWords = {
 final _beatLabel = RegExp(r'^\d+(e|&|\+|and|a|trip|let)?$');
 final _ordinal = RegExp(r'^\d+(st|nd|rd|th)$');
 final _fraction = RegExp(r'^\d+/\d+s?$');
-final _value = RegExp(r'^([+-]?\d+%?|\(.*\)|\d+-\d+|[RLBrlb]+)$');
+final _range = RegExp(r'^\d+-\d+$');
+final _value = RegExp(r'^([+-]?\d+(\.\d+)?%?|\(.*\)|[RLBrlb]+)$');
 final _dynamics = {for (final d in Dynamic.values) d.name};
 
-/// Colors variation text: the change, instruments, positions and values. The words a
+Map<_Kind, TextStyle> _styles(ColorScheme scheme) {
+  final accents = Accents.of(scheme);
+  return {
+    _Kind.edit: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
+    _Kind.removal: TextStyle(color: accents.removal, fontWeight: FontWeight.w600),
+    _Kind.whole: TextStyle(color: accents.value, fontWeight: FontWeight.w600),
+    _Kind.instrument: TextStyle(color: scheme.tertiary),
+    _Kind.position: TextStyle(color: accents.position),
+    _Kind.value: TextStyle(color: accents.value),
+    _Kind.word: TextStyle(color: scheme.onSurfaceVariant),
+    _Kind.comment: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
+    _Kind.other: const TextStyle(),
+  };
+}
+
+/// What each color of [highlightVariation] stands for.
+List<(String, TextStyle)> variationLegend(ColorScheme scheme) {
+  final styles = _styles(scheme);
+  return [
+    ('changes notes', styles[_Kind.edit]!),
+    ('takes notes away', styles[_Kind.removal]!),
+    ('changes the whole piece', styles[_Kind.whole]!),
+    ('instruments', styles[_Kind.instrument]!),
+    ('where', styles[_Kind.position]!),
+    ('amounts', styles[_Kind.value]!),
+  ];
+}
+
+/// Colors variation text: the change by what it does, instruments, positions and values. The words a
 /// [problem] is about (or its whole line) get a wavy underline in the error color; the lines of
 /// [hints] get a dotted one.
 TextSpan highlightVariation(
@@ -37,15 +76,7 @@ TextSpan highlightVariation(
   VariationProblem? problem,
   List<VariationProblem> hints = const [],
 }) {
-  final colors = {
-    _Kind.verb: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
-    _Kind.instrument: TextStyle(color: scheme.tertiary),
-    _Kind.position: TextStyle(color: scheme.secondary),
-    _Kind.value: TextStyle(color: scheme.secondary),
-    _Kind.word: TextStyle(color: scheme.onSurfaceVariant),
-    _Kind.comment: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
-    _Kind.other: const TextStyle(),
-  };
+  final colors = _styles(scheme);
   final error = TextStyle(
     color: scheme.error,
     decoration: TextDecoration.underline,
@@ -96,6 +127,9 @@ List<(String, _Kind?)> _classify(String line) {
   final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(code)) m[0]!];
   final out = <(String, _Kind?)>[];
   String? verb;
+  // "half time" and "double time" are changes of two words.
+  final scalesTime = RegExp(r'^\s*(half|double)\s+time\b', caseSensitive: false).hasMatch(code);
+  var whole = false;
   // Until something else comes, words after a comma are more changes ("accent, ghost sn in turn").
   var changes = true;
   for (var i = 0; i < tokens.length; i++) {
@@ -108,13 +142,24 @@ List<(String, _Kind?)> _classify(String line) {
     if (verb == null) {
       verb = word;
       if (variationVerbs.contains(word)) {
-        out.add((token, _Kind.verb));
+        whole = scalesTime || _wholePiece.contains(word);
+        out.add((
+          token,
+          whole
+              ? _Kind.whole
+              : _removals.contains(word)
+              ? _Kind.removal
+              : _Kind.edit,
+        ));
         continue;
       }
+    } else if (scalesTime && word == 'time') {
+      out.add((token, _Kind.whole));
+      continue;
     }
     if (changes && i > 0 && noteTechniques.contains(verb)) {
       if (noteTechniques.contains(word) && tokens.sublist(0, i).lastWhere((t) => t.trim().isNotEmpty) == ',') {
-        out.add((token, _Kind.verb));
+        out.add((token, _Kind.edit));
         continue;
       }
       changes = word == '-' || word == 'and';
@@ -127,14 +172,19 @@ List<(String, _Kind?)> _classify(String line) {
       continue;
     }
     final meter = verb == 'time' || verb == 'meter';
+    final sticking = verb == 'sticking' || verb == 'stick';
     final _Kind kind;
     if (_fraction.hasMatch(word)) {
       // A meter in "time 6/8"; a duration or grid anywhere else.
       kind = meter ? _Kind.value : _Kind.position;
+    } else if (whole && (_value.hasMatch(token) || _range.hasMatch(word))) {
+      kind = _Kind.value;
     } else if (parseGrid(word) != null ||
         _positionWords.contains(word) ||
         _beatLabel.hasMatch(word) ||
-        _ordinal.hasMatch(word)) {
+        _ordinal.hasMatch(word) ||
+        word == 'a' && !_isArticle(tokens, i) ||
+        _range.hasMatch(word)) {
       kind = _Kind.position;
     } else if (noteKindWords.contains(word) && i > 0) {
       kind = _Kind.instrument;
@@ -143,12 +193,19 @@ List<(String, _Kind?)> _classify(String line) {
     } else if (_words.contains(word)) {
       kind = _Kind.word;
     } else {
-      kind = _Kind.other;
+      // The name of a sticking, like "paradiddle".
+      kind = sticking ? _Kind.value : _Kind.other;
     }
     out.add((token, kind));
   }
   if (hash >= 0) out.add((line.substring(hash), _Kind.comment));
   return out;
+}
+
+/// Whether the "a" at [i] is that of "a 16th", rather than the last 16th of a beat.
+bool _isArticle(List<String> tokens, int i) {
+  final next = tokens.skip(i + 1).where((t) => t.trim().isNotEmpty).firstOrNull?.toLowerCase();
+  return next != null && (next == 'beat' || parseGrid(next) != null);
 }
 
 /// How many tokens (including the spaces between words) starting at [i] name an instrument.

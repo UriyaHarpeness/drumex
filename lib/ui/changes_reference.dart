@@ -67,6 +67,14 @@ class ChangesReference extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _CodeBlock(child: Text.rich(highlightVariation(_example, scheme, style: mono))),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 12,
+          children: [
+            const Text('Colors:'),
+            for (final (meaning, style) in variationLegend(scheme)) Text(meaning, style: style),
+          ],
+        ),
         const SizedBox(height: 10),
         Text(
           'This accents the written snare notes, fills every other 16th with plain snare notes, sticks them '

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
 import '../library/library.dart';
+import 'accents.dart';
 import '../library/pattern.dart';
 
 const _themeNames = {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'};
@@ -249,6 +250,26 @@ class _BarsPerLineEntryState extends State<_BarsPerLineEntry> {
   );
 }
 
+/// A short label in a tinted box.
+class _Badge extends StatelessWidget {
+  final String label;
+  final String tooltip;
+  final Color background;
+  final Color foreground;
+
+  const _Badge(this.label, {required this.tooltip, required this.background, required this.foreground});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(6)),
+      child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: foreground)),
+    ),
+  );
+}
+
 /// A small "Pad" label for practice pad exercises.
 class PadBadge extends StatelessWidget {
   const PadBadge({super.key});
@@ -256,13 +277,48 @@ class PadBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: 'Practice pad',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(6)),
-        child: Text('Pad', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onTertiaryContainer)),
-      ),
+    return _Badge(
+      'Pad',
+      tooltip: 'Practice pad',
+      background: scheme.tertiaryContainer,
+      foreground: scheme.onTertiaryContainer,
+    );
+  }
+}
+
+/// A small "75 bpm" label, in the color of tempos in variation text.
+class TempoBadge extends StatelessWidget {
+  final double bpm;
+
+  const TempoBadge(this.bpm, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = Accents.of(scheme).value;
+    return _Badge(
+      '${bpm.round()} bpm',
+      tooltip: 'Tempo to practice at',
+      background: Color.alphaBlend(color.withValues(alpha: 0.12), scheme.surface),
+      foreground: color,
+    );
+  }
+}
+
+/// A dot in the color of a book; nothing for a collection that isn't one.
+class BookDot extends StatelessWidget {
+  final Collection? collection;
+
+  const BookDot(this.collection, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final index = collection?.library.books.indexOf(collection!) ?? -1;
+    if (index < 0) return const SizedBox.shrink();
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(color: Accents.book(index), shape: BoxShape.circle),
     );
   }
 }
@@ -278,16 +334,11 @@ class LevelBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: 'Level $level of 5',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          levelNames[level] ?? 'Level $level',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSecondaryContainer),
-        ),
-      ),
+    return _Badge(
+      levelNames[level] ?? 'Level $level',
+      tooltip: 'Level $level of 5',
+      background: scheme.secondaryContainer,
+      foreground: scheme.onSecondaryContainer,
     );
   }
 }

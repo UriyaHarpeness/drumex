@@ -71,10 +71,11 @@ class _EntryView extends StatelessWidget {
     final log = PracticeScope.of(context);
     final first = versions.first;
     final exercise = first.exercise;
-    final details = [
-      ?exercise?.collection.pages[exercise.page],
-      if (first.tempo != null) '${first.tempo!.round()} bpm',
-    ].join(' · ');
+    final page = exercise?.collection.pages[exercise.page];
+    final number = first.item == null ? null : 'No. ${first.item}';
+    final heading = named
+        ? [exercise?.titleWithBook ?? '${first.exerciseId} (missing)', ?number].join(', ')
+        : [?page, ?number].join(', ');
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Column(
@@ -85,22 +86,18 @@ class _EntryView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (named)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          [
-                            exercise?.titleWithBook ?? '${first.exerciseId} (missing)',
-                            if (first.item != null) 'No. ${first.item}',
-                          ].join(', '),
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      if (exercise?.pad == true) const PadBadge(),
-                    ],
-                  ),
-                if (details.isNotEmpty) Text(details, style: theme.textTheme.bodySmall),
+                Row(
+                  spacing: 8,
+                  children: [
+                    if (named && exercise?.collection.isSource == true) BookDot(exercise!.collection),
+                    Expanded(
+                      child: Text(heading, style: named ? theme.textTheme.titleSmall : theme.textTheme.bodySmall),
+                    ),
+                    if (first.tempo case final tempo?) TempoBadge(tempo),
+                    if (named && exercise?.pad == true) const PadBadge(),
+                  ],
+                ),
+                if (named && page != null) Text(page, style: theme.textTheme.bodySmall),
                 if (first.note != null) Text(first.note!, style: theme.textTheme.bodySmall),
                 if (first.start case final start?)
                   Padding(
@@ -260,7 +257,7 @@ class HomeworkPage extends StatefulWidget {
 
 class _HomeworkPageState extends State<HomeworkPage> {
   final _search = TextEditingController();
-  String? _book;
+  Collection? _book;
   bool _byPage = false;
 
   late final List<_Entry> _all = [
@@ -270,7 +267,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
           _Entry(lesson, widget.homework.length - i, versions),
   ];
 
-  late final Set<String> _books = {for (final e in _all) ?e.exercise?.collection.title};
+  late final Set<Collection> _books = {for (final e in _all) ?e.exercise?.collection};
 
   @override
   void initState() {
@@ -289,7 +286,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
     final query = _Query(_search.text);
     final found = [
       for (final e in _all)
-        if ((_book == null || e.exercise?.collection.title == _book) && query.matches(e)) e,
+        if ((_book == null || e.exercise?.collection == _book) && query.matches(e)) e,
     ];
     final exercise = widget.exercise;
     return GoBackOnEscape(
@@ -354,7 +351,8 @@ class _HomeworkPageState extends State<HomeworkPage> {
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: FilterChip(
-              label: Text(book ?? 'All'),
+              avatar: book?.isSource == true ? BookDot(book) : null,
+              label: Text(book?.title ?? 'All'),
               selected: _book == book,
               onSelected: (_) => setState(() => _book = _book == book ? null : book),
             ),
@@ -391,7 +389,21 @@ class _HomeworkPageState extends State<HomeworkPage> {
       key: PageStorageKey(number),
       leading: SizedBox(
         width: 36,
-        child: Text('$number', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text('$number', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+            Wrap(
+              spacing: 3,
+              runSpacing: 3,
+              children: [
+                for (final book in {for (final e in entries) ?e.exercise?.collection}) BookDot(book),
+              ],
+            ),
+          ],
+        ),
       ),
       title: Text(lesson.title, maxLines: 3, overflow: TextOverflow.ellipsis),
       subtitle: Text(
@@ -425,16 +437,22 @@ class _HomeworkPageState extends State<HomeworkPage> {
 
   /// The pages in [found], book by book, each opening everything that was given on it.
   Widget _pageList(List<_Entry> found) {
-    final books = <String, Map<String, List<_Entry>>>{};
+    final books = <Collection?, Map<String, List<_Entry>>>{};
     for (final e in found) {
-      final book = books[e.exercise?.collection.title ?? 'Missing'] ??= {};
+      final book = books[e.exercise?.collection] ??= {};
       (book[e.versions.first.exerciseId] ??= []).add(e);
     }
     final rows = <Widget Function(BuildContext)>[
       for (final MapEntry(key: book, value: pages) in books.entries) ...[
         (context) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(book, style: Theme.of(context).textTheme.titleMedium),
+          child: Row(
+            spacing: 8,
+            children: [
+              if (book?.isSource == true) BookDot(book),
+              Expanded(child: Text(book?.title ?? 'Missing', style: Theme.of(context).textTheme.titleMedium)),
+            ],
+          ),
         ),
         for (final entries in pages.values.toList()..sort(_byPageNumber)) (_) => _page(entries),
       ],

@@ -477,6 +477,12 @@ class Library {
     return null;
   }
 
+  /// The collections that are books, in the order of the library.
+  late final List<Collection> books = [
+    for (final c in collections)
+      if (c.isSource) c,
+  ];
+
   List<String> get categories {
     final seen = <String>[];
     for (final c in collections) {
