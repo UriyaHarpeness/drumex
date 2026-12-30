@@ -171,6 +171,10 @@ const positionReference = <ReferenceRow>[
   (example: 'every other 8th, every 3rd 32nd', meaning: 'Every nth slot, counted across barlines.'),
   (example: 'every 3rd note', meaning: 'Every nth note that is there.'),
   (example: 'every sn, every other bd', meaning: 'Where an instrument plays (all, or every nth of its notes).'),
+  (
+    example: '2 of every 2 lh, 1st and 3rd of every 4 notes',
+    meaning: 'Specific hits in every group of notes (numbers, 1st/2nd, or first/second).',
+  ),
   (example: 'every accented sn', meaning: 'Where it plays notes of a kind (see note kinds).'),
   (example: '1/16 after every bd, an 8th before 3', meaning: 'Any position moved later or earlier.'),
   (

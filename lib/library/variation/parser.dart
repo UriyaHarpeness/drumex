@@ -115,7 +115,20 @@ class _Parser {
     return out.isEmpty ? null : out;
   }
 
-  static const _ordinals = {'other': 2, 'second': 2, 'third': 3, 'fourth': 4, 'fifth': 5, 'sixth': 6, 'seventh': 7};
+  static const _wordOrdinals = {
+    'first': 1,
+    'second': 2,
+    'third': 3,
+    'fourth': 4,
+    'fifth': 5,
+    'sixth': 6,
+    'seventh': 7,
+    'eighth': 8,
+    'ninth': 9,
+    'tenth': 10,
+  };
+
+  static const _ordinals = {'other': 2, ..._wordOrdinals};
 
   int? ordinal() {
     final w = peek;
@@ -393,34 +406,67 @@ class _Parser {
   static final _fraction = RegExp(r'^(\d+)/(\d+)$');
   static final _count = RegExp(r'^(\d+)(?:st|nd|rd|th)?$');
 
-  /// "1, 3 and 4 of every 5/16": the 1st, 3rd and 4th 16th of each group of five 16ths. The
-  /// slots are the group's own note value: 16ths in 5/16, 8ths in 7/8, 16ths in "dotted 8th".
+  /// "1, 3 and 4 of every 5/16" (time slots) or "2 of every 2 lh" / "the second of every 3 notes"
+  /// (note slots). Accepts numbers, 1st/2nd, and first/second.
   _Pos? _ofGroup() {
     var j = i;
     final numbers = <int>[];
     while (j < t.length) {
-      final m = _count.firstMatch(t[j]);
-      if (m == null) break;
-      numbers.add(int.parse(m[1]!));
+      final n = _wordOrdinals[t[j]] ?? int.tryParse(_count.firstMatch(t[j])?[1] ?? '');
+      if (n == null) break;
+      numbers.add(n);
       j++;
       if (j < t.length && (t[j] == 'and' || t[j] == '&&')) j++;
     }
-    if (numbers.isEmpty || j + 1 >= t.length || t[j] != 'of' || t[j + 1] != 'every') return null;
+    if (numbers.isEmpty) return null;
+    if (j < t.length && _noteWords.contains(t[j])) j++;
+    if (j + 1 >= t.length || t[j] != 'of' || t[j + 1] != 'every') return null;
     final from = i;
     i = j + 2;
+
+    // "2 of every 2 lh", "1st and 3rd of every 4 notes", "2 of every 2 plain lh".
+    final groupCount = int.tryParse(peek ?? '');
+    if (groupCount != null && groupCount > 0 && i + 1 < t.length) {
+      final save = i++;
+      if (accept('note') ||
+          accept('notes') ||
+          accept('hit') ||
+          accept('hits') ||
+          accept('stroke') ||
+          accept('strokes')) {
+        _checkSlots(numbers, groupCount, '$groupCount notes', from, j);
+        return _EveryNth(groupCount, null, numbers);
+      }
+      final kind = this.kind();
+      final instruments = this.instruments();
+      if (instruments != null || kind != null) {
+        _notesWord();
+        _checkSlots(numbers, groupCount, '$groupCount', from, j);
+        return _InstPos(instruments, groupCount, kind, numbers);
+      }
+      i = save;
+    }
+
     final raw = _fraction.firstMatch(peek ?? '');
     final group =
-        grid() ?? fail('expected a group length like 5/16 or "dotted 8th" after "of every"', from: i, to: i + 1);
+        grid() ??
+        fail(
+          'expected a group length like 5/16 or notes like "2 lh" or "3 notes" after "of every"',
+          from: i,
+          to: i + 1,
+        );
     final slot = raw != null ? Fraction(1, int.parse(raw[2]!)) : Fraction(1, group.denominator);
     final size = (group / slot).numerator;
-    final offsets = <Fraction>[];
+    _checkSlots(numbers, size, '$group', from, j);
+    return _InGroup(group, [for (final k in numbers) slot.scale(k - 1)]);
+  }
+
+  void _checkSlots(List<int> numbers, int size, String label, int from, int to) {
     for (final k in numbers) {
       if (k < 1 || k > size) {
-        fail('a group of $group has $size slots; $k is out of range', from: from, to: j);
+        fail('a group of $label has $size slots; $k is out of range', from: from, to: to);
       }
-      offsets.add(slot.scale(k - 1));
     }
-    return _InGroup(group, offsets);
   }
 
   /// "at 1/16, 3/16 and 4/16" after "every 5/16": the 1st, 3rd and 4th 16th of each group.

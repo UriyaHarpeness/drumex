@@ -22,6 +22,7 @@ void main() {
         ('add hh on 4& with splash', 'only where spl already plays'),
         ('replace hh with splash on 4& with splash', 'only where spl already plays'),
         ('replace ride with crash', 'there is no rd here'),
+        ('add cr on every ride', 'there is no rd here'),
         ('add sn on 2 and 4', 'already there'),
         ('accent hh in bar 3', 'only 1 bar'),
         ('accent sn on 1', 'no notes are played there'),
@@ -68,6 +69,33 @@ void main() {
     for (final line in ['double sn on every 1/8', 'double sn by 1/32 on every 8th', 'double sn in every 2nd bar']) {
       expect(() => Variation.parse(line), returnsNormally, reason: line);
     }
+  });
+
+  test('note-group slots pick specific hits, with numbers or ordinals', () {
+    final p = applyVariation(_rock, 'add lh on 1 of every 3/32');
+    List<bool> lhAccents(String change) => [
+      for (final h in applyVariation(p, change).hits.where((h) => h.instrument == Drums.leftHand))
+        h.articulations.contains(Articulation.accent),
+    ];
+    final first = lhAccents('accent lh on 1 of every 2 lh');
+    final second = lhAccents('accent lh on 2 of every 2 lh');
+    expect(first.length, greaterThan(4));
+    for (var i = 0; i < first.length; i++) {
+      expect(first[i], i.isEven);
+      expect(second[i], i.isOdd);
+    }
+    expect(lhAccents('accent lh on the second of every 2 lh'), second);
+    expect(lhAccents('accent lh on 2nd hit of every 2 lh'), second);
+    expect(lhAccents('accent lh on 1st and 3rd of every 4 lh').take(4), [true, false, true, false]);
+    expect(
+      applyVariation(
+        p,
+        'ghost lh on first of every 2 lh',
+      ).hits.where((h) => h.instrument == Drums.leftHand).take(4).map((h) => h.modifiers.contains(NoteModifier.ghost)),
+      [true, false, true, false],
+    );
+    expect(() => Variation.parse('accent on 2 of every 3 notes'), returnsNormally);
+    expect(() => Variation.parse('accent lh on 3 of every 2 lh'), throwsA(isA<SourceError>()));
   });
 
   group('completions', () {

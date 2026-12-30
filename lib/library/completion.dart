@@ -97,6 +97,8 @@ List<Completion> completionsFor(String line, {Set<String> playing = const {}, It
     words(_positions);
   } else if (last == 'in') {
     words(_bars);
+  } else if (last == 'of') {
+    words(before.contains('last') ? const ['beat', 'beats', 'every'] : const ['every']);
   } else if (last == 'every') {
     if (clause == 'in') {
       words(const ['other bar', '2nd bar', '4th bar']);

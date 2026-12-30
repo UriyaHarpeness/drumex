@@ -49,9 +49,15 @@ String _whyIdle(_Op op, Pattern p) {
   if (s.between case (final start, _) when !p.hits.any(start.test)) return 'nothing plays where "between" starts';
   final r = _Resolver(p, s);
   if (op.adds != null) {
-    return r.points(grid: op.grid).isEmpty
-        ? 'no position fits all of these conditions'
-        : 'those notes are already there';
+    if (r.points(grid: op.grid).isEmpty) {
+      for (final pos in s.on) {
+        if (pos is _InstPos && pos.instruments != null && !p.hits.any(pos.test)) {
+          return 'there is no ${pos.instruments!.map(shortName).join(' or ')} here';
+        }
+      }
+      return 'no position fits all of these conditions';
+    }
+    return 'those notes are already there';
   }
   final instruments = s.instruments;
   if (instruments != null && !p.hits.any((h) => instruments.contains(h.instrument))) {

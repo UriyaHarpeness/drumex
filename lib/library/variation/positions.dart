@@ -5,12 +5,14 @@ sealed class _Pos {
   (int, int)? span;
 }
 
-/// Where [instruments] (any, when null) play notes of [kind]; every [n]th of those notes.
+/// Where [instruments] (any, when null) play notes of [kind]; [slots] (1-based) of every [n] of
+/// those notes.
 class _InstPos extends _Pos {
   final Set<String>? instruments;
   final int n;
   final _Kind? kind;
-  _InstPos(this.instruments, [this.n = 1, this.kind]);
+  final List<int> slots;
+  _InstPos(this.instruments, [this.n = 1, this.kind, this.slots = const [1]]);
 
   bool test(Hit h) => (instruments?.contains(h.instrument) ?? true) && (kind?.test(h) ?? true);
 }
@@ -79,12 +81,13 @@ class _GridPos extends _Pos {
   _GridPos(this.label, this.points);
 }
 
-/// Every [n]th note (when [unit] is null) or every [n]th slot of [unit], counted from the
-/// start of the pattern, across barlines.
+/// [slots] (1-based) of every [n] notes (when [unit] is null) or every [n]th slot of [unit],
+/// counted from the start of the pattern, across barlines.
 class _EveryNth extends _Pos {
   final int n;
   final Fraction? unit;
-  _EveryNth(this.n, this.unit);
+  final List<int> slots;
+  _EveryNth(this.n, this.unit, [this.slots = const [1]]);
 }
 
 String _meterName(TimeSignature ts) => '${ts.beats}/${ts.beatValue}';

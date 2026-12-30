@@ -95,7 +95,10 @@ class _Resolver {
       for (final h in p.hits)
         if (_picks(h) && _context(h.time)) h.time,
     }.toList()..sort();
-    return {for (var i = 0; i < times.length; i += pos.n) times[i]};
+    return {
+      for (var i = 0; i < times.length; i++)
+        if (pos.slots.contains(i % pos.n + 1)) times[i],
+    };
   });
 
   final Map<_InstPos, Set<Fraction>> _inst = {};
@@ -105,7 +108,10 @@ class _Resolver {
       for (final h in p.hits)
         if (pos.test(h)) h.time,
     }.toList()..sort();
-    return {for (var i = 0; i < times.length; i += pos.n) times[i]};
+    return {
+      for (var i = 0; i < times.length; i++)
+        if (pos.slots.contains(i % pos.n + 1)) times[i],
+    };
   });
 
   Fraction _wrap(Fraction t) {
@@ -191,8 +197,8 @@ extension on _Resolver {
         }
       case _EveryNth():
         final times = {for (final h in p.hits) h.time}.toList()..sort();
-        for (var i = 0; i < times.length; i += pos.n) {
-          yield times[i];
+        for (var i = 0; i < times.length; i++) {
+          if (pos.slots.contains(i % pos.n + 1)) yield times[i];
         }
       case _InstPos():
         yield* _instTimes(pos);

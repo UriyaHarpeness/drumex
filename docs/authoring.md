@@ -399,7 +399,9 @@ as `add hh on 4let with splash` where no splash plays there; the library tests f
 and third 8th.
 
 Positions can also follow another instrument: `add bd on every sn`, `accent every other hh`,
-`add crash on sn in bar 1`. Any position can be moved by a duration: `add sn 1/16 after every bd`,
+`add crash on sn in bar 1`. To pick specific hits in a group of notes, name the slots:
+`accent lh on 2 of every 2 lh`, `ghost lh on the first of every 2 lh`,
+`accent on 1st and 3rd of every 4 notes`. Any position can be moved by a duration: `add sn 1/16 after every bd`,
 `add hf an 8th before 3`. A position moved past the end of
 the pattern wraps around to its start.
 
