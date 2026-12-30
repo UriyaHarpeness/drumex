@@ -3,7 +3,7 @@
 A drum practice app: a library of exercises shown in proper drum notation, with variations
 you stack on top ("in 6/8", "ride instead of hi-hat", "accent every 3rd note"), a click, a
 playback cursor and practice tools (looping any bars, count-in, tempo ramps, a gap click, a mixer and
-a practice history). Exercises and variations can also be written, saved and exported in the app.
+a practice history). Exercises, variations and homework can also be written, saved and exported in the app.
 
 The previous C++/ImGui version lives on the `legacy-cpp` branch.
 

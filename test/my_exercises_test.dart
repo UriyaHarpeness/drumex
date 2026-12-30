@@ -148,7 +148,7 @@ void main() {
     expect(find.text('My exercises'), findsWidgets);
 
     await _tap(tester, find.byTooltip('My exercises'));
-    await _tap(tester, find.text('Export my exercises and variations…'));
+    await _tap(tester, find.text('Export my exercises and homework…'));
     await _tap(tester, find.text('Copy'));
     expect(copied, source.user!.toYaml());
     expect(tester.takeException(), isNull);

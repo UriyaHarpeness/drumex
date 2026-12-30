@@ -101,6 +101,8 @@ const _guide = [
       'Homework from your teacher comes first, with the tempo and variations to use; “All homework” has every '
           'lesson, and every page with the lessons it was in. Below it are the collections, grouped by what they work on. Search finds exercises '
           'by title, tag or level.',
+      'To add homework, press + next to it: pick the book and pages, the tempo, and the changes to play. The menu of a '
+          'lesson you added edits, moves or deletes it.',
     ],
   ),
   (
@@ -130,6 +132,7 @@ const _guide = [
           'exercise shows the last and the fastest one; tap either to practice at that tempo again. History '
           'has the days and a chart. Only passes from the first bar to the last of what you picked count, '
           'and the app can\'t hear you: it knows what you played along to, not how it went.',
+      'It goes by the notes: writing the same changes in other words keeps the history.',
     ],
   ),
   (

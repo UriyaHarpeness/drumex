@@ -165,7 +165,8 @@ class _LibraryPageState extends State<LibraryPage> {
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProblemsPage(issues: _issues))),
             ),
-          if (LibraryScope.of(context)?.user case final user?) MyExercisesButton(user: user),
+          if (LibraryScope.of(context)?.user case final user?)
+            MyExercisesButton(user: user, clickSound: widget.clickSound),
           if (LibraryScope.of(context) case final source? when source.canPickFolder)
             LibraryFolderButton(source: source),
           const ThemeButton(),
@@ -210,11 +211,10 @@ class _LibraryPageState extends State<LibraryPage> {
                 Expanded(child: Text('Homework', style: theme.textTheme.titleMedium)),
                 if (homework.length > 1)
                   TextButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .push(HomeworkPage.route(homework: homework, clickSound: widget.clickSound)),
+                    onPressed: () => Navigator.of(context).push(HomeworkPage.route(clickSound: widget.clickSound)),
                     child: Text('All homework (${homework.length})'),
                   ),
+                AddHomeworkButton(clickSound: widget.clickSound),
               ],
             ),
           ),
@@ -339,7 +339,7 @@ class _CollectionPageState extends State<CollectionPage> {
         appBar: AppBar(
           title: Text(c.title),
           actions: [
-            if (user != null) MyExercisesButton(user: user),
+            if (user != null) MyExercisesButton(user: user, clickSound: widget.clickSound),
             const ThemeButton(),
             const HelpButton(),
           ],

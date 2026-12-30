@@ -1,5 +1,6 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:drum_notation/samples.dart';
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 
@@ -448,6 +449,11 @@ class AssignmentItem {
 
 /// One homework assignment (a lesson's worth of exercises).
 class Assignment {
+  /// Set on lessons written in the app; the same id in a later file replaces the lesson.
+  final String? id;
+
+  /// The file it was read from.
+  final String file;
   final String title;
 
   /// Whether the title was written, rather than made from the exercises.
@@ -457,7 +463,20 @@ class Assignment {
   final String? notes;
   final List<AssignmentItem> items;
 
-  const Assignment({required this.title, this.isTitled = true, this.date, this.due, this.notes, this.items = const []});
+  /// Undated, and from before the lessons of the other files (`older: true`).
+  final bool older;
+
+  const Assignment({
+    required this.title,
+    this.id,
+    this.file = '',
+    this.isTitled = true,
+    this.date,
+    this.due,
+    this.notes,
+    this.items = const [],
+    this.older = false,
+  });
 }
 
 /// A `set:` entry waiting for every file's variation sets.
@@ -522,7 +541,7 @@ class Library {
   factory Library.parse(Map<String, String> files, {bool showcase = true}) {
     final lib = Library._();
     final names = files.keys.toList()..sort();
-    final pendingHomework = <(String, YamlList)>[];
+    final pendingHomework = <(String, YamlList, num)>[];
     final pendingVariations = <(String, YamlNode)>[];
     for (final name in names) {
       try {
@@ -531,7 +550,8 @@ class Library {
         if (doc['homework'] != null) {
           final list = doc.nodes['homework'];
           if (list is! YamlList) throw LibraryIssue(name, _line(doc), '"homework" must be a list');
-          pendingHomework.add((name, list));
+          final order = doc['order'];
+          pendingHomework.add((name, list, order is num ? order : 100));
         }
         if (doc.nodes['variations-for'] case final node?) pendingVariations.add((name, node));
         if (doc['collection'] != null && doc['source'] != null) {
@@ -551,18 +571,21 @@ class Library {
     }
     lib._resolveBases();
     lib.collections.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.title.compareTo(b.title));
-    for (final (name, list) in pendingHomework) {
-      lib._parseHomework(name, list);
+    mergeSort(pendingHomework, compare: (a, b) => a.$3.compareTo(b.$3));
+    for (final (name, list, _) in pendingHomework) {
+      for (final lesson in lib._parseHomework(name, list)) {
+        final same = lesson.id == null ? -1 : lib.homework.indexWhere((a) => a.id == lesson.id);
+        same < 0 ? lib.homework.add(lesson) : lib.homework[same] = lesson;
+      }
     }
-    // Dated lessons come first (newest first); undated lessons keep their file order.
-    final indexed = lib.homework.indexed.toList()
-      ..sort((a, b) {
-        final byDate = (b.$2.date ?? DateTime(0)).compareTo(a.$2.date ?? DateTime(0));
-        return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
-      });
-    lib.homework
-      ..clear()
-      ..addAll(indexed.map((e) => e.$2));
+    // Dated lessons come first (newest first); undated lessons keep the order of the files.
+    mergeSort(
+      lib.homework,
+      compare: (a, b) {
+        final byDate = (b.date ?? DateTime(0)).compareTo(a.date ?? DateTime(0));
+        return byDate != 0 || a.older == b.older ? byDate : (a.older ? 1 : -1);
+      },
+    );
     return lib;
   }
 
@@ -1113,7 +1136,16 @@ class Library {
     return (inlineName, _contentLine(node));
   }
 
-  void _parseHomework(String file, YamlList list) {
+  /// Reads homework (a library file with only that) against this library, without adding it.
+  ({List<AssignmentItem> items, List<LibraryIssue> issues}) readHomework(String yaml, {String file = ''}) {
+    final before = issues.length;
+    final lessons = _parseHomework(file, (loadYamlNode(yaml) as YamlMap).nodes['homework']! as YamlList).toList();
+    final found = issues.sublist(before);
+    issues.length = before;
+    return (items: [for (final l in lessons) ...l.items], issues: found);
+  }
+
+  Iterable<Assignment> _parseHomework(String file, YamlList list) sync* {
     for (final node in list.nodes) {
       try {
         if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each assignment must be a map');
@@ -1123,15 +1155,16 @@ class Library {
           for (final item in itemsNode is YamlList ? itemsNode.nodes : const <YamlNode>[])
             ..._homeworkItems(item, file),
         ];
-        homework.add(
-          Assignment(
-            title: _string(node, 'title', file) ?? _assignmentTitle(items),
-            isTitled: node['title'] != null,
-            date: _date(node, 'date', file),
-            due: _date(node, 'due', file),
-            notes: _string(node, 'notes', file)?.trim(),
-            items: items,
-          ),
+        yield Assignment(
+          id: _string(node, 'id', file),
+          file: file,
+          title: _string(node, 'title', file) ?? _assignmentTitle(items),
+          isTitled: node['title'] != null,
+          date: _date(node, 'date', file),
+          due: _date(node, 'due', file),
+          notes: _string(node, 'notes', file)?.trim(),
+          items: items,
+          older: node['older'] == true,
         );
       } on LibraryIssue catch (e) {
         issues.add(e);
@@ -1155,7 +1188,7 @@ class Library {
         .join(' · ');
   }
 
-  static const _lessonKeys = {'title', 'date', 'due', 'notes', 'items'};
+  static const _lessonKeys = {'id', 'older', 'title', 'date', 'due', 'notes', 'items'};
   static const _homeworkKeys = {'exercise', 'item', 'variations', 'start', 'do', 'tempo', 'note', 'swap-hands'};
 
   /// Reports keys of [map] that mean nothing, which are otherwise easy to miss.

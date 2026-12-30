@@ -348,3 +348,18 @@ String shortDate(DateTime d, {bool withYear = false}) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${months[d.month - 1]} ${d.day}${withYear ? ', ${d.year}' : ''}';
 }
+
+/// Asks whether to leave a page with something unsaved on it, and leaves.
+Future<void> confirmLeaving(BuildContext context) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Leave without saving?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
+      ],
+    ),
+  );
+  if (leave == true && context.mounted) Navigator.pop(context);
+}

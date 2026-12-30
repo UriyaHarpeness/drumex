@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'saved_homework.dart';
+
+export 'saved_homework.dart';
+
 /// An exercise written in the app: a [tab], or [changes] to another exercise ([from]).
 @immutable
 class SavedExercise {
@@ -61,7 +65,7 @@ class SavedExercise {
 /// A variation added to an exercise in the app.
 typedef SavedVariation = ({String name, String source});
 
-/// The exercises and variations written in the app. They join the library as one more file
+/// The exercises, variations and homework written in the app. They join the library as one more file
 /// ([toYaml]), which can also be exported to use anywhere the library files can.
 class UserLibrary extends ChangeNotifier {
   static const collectionId = 'my-exercises';
@@ -72,13 +76,20 @@ class UserLibrary extends ChangeNotifier {
 
   /// By the full id of the exercise they belong to.
   final Map<String, List<SavedVariation>> _variations = {};
+
+  /// Newest first.
+  final List<SavedLesson> _lessons = [];
   SharedPreferences? _prefs;
 
   List<SavedExercise> get exercises => List.unmodifiable(_exercises);
 
-  bool get isEmpty => _exercises.isEmpty && _variations.isEmpty;
+  List<SavedLesson> get lessons => List.unmodifiable(_lessons);
+
+  bool get isEmpty => _exercises.isEmpty && _variations.isEmpty && _lessons.isEmpty;
 
   SavedExercise? exercise(String id) => _exercises.where((e) => e.id == id).firstOrNull;
+
+  SavedLesson? lesson(String? id) => _lessons.where((l) => l.id == id).firstOrNull;
 
   Future<void> load() async {
     try {
@@ -96,6 +107,9 @@ class UserLibrary extends ChangeNotifier {
               (name: v['name']! as String, source: v['source']! as String),
           ];
         }
+        _lessons.addAll([
+          for (final l in json['lessons'] as List? ?? const []) SavedLesson.fromJson(l as Map<String, Object?>),
+        ]);
       } catch (e) {
         // Keep what can't be read, rather than writing over it with the next save.
         debugPrint('Saved exercises not readable, kept in $_key.unreadable: $e');
@@ -118,6 +132,7 @@ class UserLibrary extends ChangeNotifier {
               for (final v in value) {'name': v.name, 'source': v.source},
             ],
         },
+        if (_lessons.isNotEmpty) 'lessons': [for (final l in _lessons) l.toJson()],
       }),
     );
     notifyListeners();
@@ -172,6 +187,53 @@ class UserLibrary extends ChangeNotifier {
     _changed();
   }
 
+  /// An unused id for a new lesson.
+  String newLessonId() {
+    final taken = {for (final l in _lessons) l.id};
+    var n = taken.length + 1;
+    while (taken.contains('lesson-$n')) {
+      n++;
+    }
+    return 'lesson-$n';
+  }
+
+  /// Replaces the lesson with the id of [lesson], or adds it: as the newest, or when it is
+  /// [SavedLesson.older] as the oldest.
+  void saveLesson(SavedLesson lesson) {
+    final at = _lessons.indexWhere((l) => l.id == lesson.id);
+    if (at >= 0) {
+      _lessons[at] = lesson;
+    } else {
+      _lessons.insert(lesson.older ? _lessons.length : 0, lesson);
+    }
+    _changed();
+  }
+
+  void deleteLesson(String id) {
+    _lessons.removeWhere((l) => l.id == id);
+    _changed();
+  }
+
+  /// Moves a lesson past [other], its neighbor in the list; past those of library files when null.
+  void moveLesson(String id, {String? other}) {
+    final from = _lessons.indexWhere((l) => l.id == id);
+    if (from < 0) return;
+    if (other == null) {
+      final lesson = _lessons.removeAt(from);
+      // Next to the files' lessons: the last of the newer ones, or the first of the older ones.
+      final firstOlder = _lessons.indexWhere((l) => l.older);
+      _lessons.insert(firstOlder < 0 ? _lessons.length : firstOlder, lesson.withOlder(!lesson.older));
+    } else {
+      final to = _lessons.indexWhere((l) => l.id == other);
+      if (to < 0) return;
+      final lesson = _lessons[from];
+      // Each takes the other's place, on its side of the files' lessons.
+      _lessons[from] = _lessons[to].withOlder(lesson.older);
+      _lessons[to] = lesson.withOlder(_lessons[to].older);
+    }
+    _changed();
+  }
+
   /// Everything as a library file. See `docs/authoring.md` for the format.
   String toYaml() {
     final out = StringBuffer()
@@ -203,6 +265,46 @@ class UserLibrary extends ChangeNotifier {
         }
       }
     }
+    if (_lessons.isNotEmpty) out.write('\n${homeworkYaml(_lessons)}');
+    return out.toString();
+  }
+
+  /// [lessons] as the `homework:` of a library file.
+  static String homeworkYaml(Iterable<SavedLesson> lessons) {
+    final out = StringBuffer('homework:\n');
+    for (final l in lessons) {
+      out.writeln('  - id: ${_quoted(l.id)}');
+      if (l.title case final title?) out.writeln('    title: ${_quoted(title)}');
+      if (l.date case final date?) out.writeln('    date: ${SavedLesson.dayOf(date)}');
+      if (l.older) out.writeln('    older: true');
+      if (l.notes case final notes?) _block(out, '    ', 'notes', notes);
+      if (l.entries.isEmpty) continue;
+      out.writeln('    items:');
+      for (final e in l.entries) {
+        const indent = '        ';
+        out.writeln('      - exercise: ${_quoted(e.exercise)}');
+        if (e.item case final item?) out.writeln('${indent}item: $item');
+        if (e.swapHands) out.writeln('${indent}swap-hands: true');
+        if (e.tempo case final tempo?) out.writeln('${indent}tempo: ${tempo.round()}');
+        if (e.note case final note?) _block(out, indent, 'note', note);
+        if (e.start case final start?) _block(out, indent, 'start', start);
+        if (e.versions.isEmpty) continue;
+        out.writeln('${indent}variations:');
+        for (final v in e.versions) {
+          if (v.changes.trim().isEmpty) {
+            out.writeln('$indent  -');
+            continue;
+          }
+          // Always with its own "do", since bare text could also be the name of a variation.
+          if (v.name case final name?) {
+            out.writeln('$indent  - name: ${_quoted(name)}');
+            _block(out, '$indent    ', 'do', v.changes);
+          } else {
+            _block(out, '$indent    ', 'do', v.changes, first: '$indent  - ');
+          }
+        }
+      }
+    }
     return out.toString();
   }
 
@@ -210,13 +312,14 @@ class UserLibrary extends ChangeNotifier {
   static String _quoted(String text) => jsonEncode(text);
 
   /// `key: |` with the lines of [text] below it. The indentation is spelled out, since the
-  /// first line may start with spaces of its own.
-  static void _block(StringBuffer out, String indent, String key, String text) {
+  /// first line may start with spaces of its own. [first] goes before the key instead of [indent],
+  /// to start a list item.
+  static void _block(StringBuffer out, String indent, String key, String text, {String? first}) {
     final lines = text.replaceAll('\r\n', '\n').replaceAll('\t', '    ').trimRight().split('\n');
     while (lines.length > 1 && lines.first.trim().isEmpty) {
       lines.removeAt(0);
     }
-    out.writeln('$indent$key: |2');
+    out.writeln('${first ?? indent}$key: |2');
     for (final line in lines) {
       out.writeln('$indent  $line'.trimRight());
     }

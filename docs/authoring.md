@@ -168,8 +168,8 @@ variations-for:
       do: accent hh on beats
 ```
 
-What is written and saved in the app uses these two. "Export my exercises and variations" on the
-home screen gives them as a library file, ready to put in a library folder or in `assets/library`.
+What is written and saved in the app uses these two (and `homework:`, below). "Export my exercises and
+homework" on the home screen gives it all as a library file, ready to put in a library folder or in `assets/library`.
 Don't call it `my-exercises.yaml`, the name the app uses for what it keeps itself.
 
 ## Pages of short exercises
@@ -465,7 +465,8 @@ run through every beat across barlines instead; it repeats until it lines up wit
 
 ## Homework
 
-Any file can have a `homework:` list (the bundled one is `homework.yaml`):
+Homework can be written in the app: the + next to "Homework" on the home screen. Or in a file; any file
+can have a `homework:` list (the bundled one is `homework.yaml`):
 
 ```yaml
 homework:
@@ -521,10 +522,21 @@ empty `-` is the version with nothing added). Add `swap-hands: true` to also gen
           - double rh by 1/32
 ```
 
-`title:` and `date:` are optional. Undated lessons keep their order in the file (newest at the top)
-and get a label from their exercises. The newest lesson is shown on the home screen; "All homework"
-opens the full list, by lesson or by page, with a search. Lessons are numbered from the oldest (the last
-one in the file), so a new lesson at the top doesn't change the numbers of the others. A key the app doesn't know (`swap-hand:`) is reported as a problem.
+The tempo can also be one of the changes (`tempo 65`), when versions differ in it.
+
+`title:` and `date:` are optional. Lessons with a date come first, newest at the top. Undated lessons
+keep their order in the file (newest at the top) and get a label from their exercises. With several
+files, those of the file with the lowest `order:` come first; lessons with `older: true` come after
+all the others. A lesson can have an `id:`; the same id in a later file replaces it. The app uses
+these for the lessons written in it.
+
+The newest lesson is shown on the home screen; "All homework" opens the full list, by lesson or by
+page, with a search. Lessons are numbered from the oldest (the last one in the list), so a new lesson
+at the top doesn't change the numbers of the others. A key the app doesn't know (`swap-hand:`) is
+reported as a problem.
+
+The practice history goes by the notes: changes written in other words, or a renamed variation, keep
+what was practiced. A different tempo is still the same version.
 
 ## Formatting
 

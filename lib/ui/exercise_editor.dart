@@ -6,6 +6,7 @@ import '../library/library.dart';
 import '../library/tab.dart';
 import '../library/user_library.dart';
 import '../practice_panel.dart';
+import 'common.dart';
 import 'variation_highlight.dart';
 
 const _meters = ['4/4', '3/4', '2/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
@@ -157,20 +158,6 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
     Navigator.pop(context, saved);
   }
 
-  Future<void> _confirmLeaving() async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Leave without saving?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
-        ],
-      ),
-    );
-    if (leave == true && mounted) Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     final settings = AppScope.of(context);
@@ -190,7 +177,7 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
     return PopScope(
       canPop: !_changed,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeaving();
+        if (!didPop) confirmLeaving(context);
       },
       child: Scaffold(
         appBar: AppBar(

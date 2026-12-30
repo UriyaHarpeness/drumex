@@ -2,15 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/metronome.dart';
 import '../library/library.dart';
+import '../library/library_source.dart';
 import '../library/version.dart';
 import '../practice_log.dart';
 import 'common.dart';
+import 'homework_editor.dart';
 import 'library_page.dart';
 import 'shortcuts.dart';
 import 'variation_highlight.dart';
 
 /// The versions of every entry of a lesson, page by page.
-Iterable<List<AssignmentItem>> _entries(List<AssignmentItem> items) {
+Iterable<List<AssignmentItem>> entriesOf(List<AssignmentItem> items) {
   final entries = <(int, String, int?), List<AssignmentItem>>{};
   for (final item in items) {
     (entries[(item.entry, item.exerciseId, item.item)] ??= []).add(item);
@@ -44,11 +46,12 @@ class AssignmentCard extends StatelessWidget {
           children: [
             ListTile(
               title: Text(a.title, style: theme.textTheme.titleMedium),
+              trailing: LessonMenu.of(context, a, clickSound),
               subtitle: dates.isEmpty && a.notes == null
                   ? null
                   : Text([if (dates.isNotEmpty) dates, ?a.notes].join('\n')),
             ),
-            for (final versions in _entries(a.items)) _EntryView(versions, clickSound: clickSound),
+            for (final versions in entriesOf(a.items)) EntryView(versions, clickSound: clickSound),
           ],
         ),
       ),
@@ -57,14 +60,14 @@ class AssignmentCard extends StatelessWidget {
 }
 
 /// One entry of a lesson: the exercise and its setup, then each version to play.
-class _EntryView extends StatelessWidget {
+class EntryView extends StatelessWidget {
   final List<AssignmentItem> versions;
   final ClickSound clickSound;
 
   /// Off where everything is about the same exercise.
   final bool named;
 
-  const _EntryView(this.versions, {required this.clickSound, this.named = true});
+  const EntryView(this.versions, {super.key, required this.clickSound, this.named = true});
 
   @override
   Widget build(BuildContext context) {
@@ -261,16 +264,14 @@ class _Query {
 /// Made for years of lessons: a lesson is a line until it is opened, and a search shows only what
 /// it found. With [exercise], shows only what was given on it.
 class HomeworkPage extends StatefulWidget {
-  final List<Assignment> homework;
   final ClickSound clickSound;
   final Exercise? exercise;
 
-  const HomeworkPage({super.key, required this.homework, required this.clickSound, this.exercise});
+  const HomeworkPage({super.key, required this.clickSound, this.exercise});
 
-  static Route<void> route({required List<Assignment> homework, required ClickSound clickSound, Exercise? exercise}) =>
-      MaterialPageRoute(
-        builder: (_) => HomeworkPage(homework: homework, clickSound: clickSound, exercise: exercise),
-      );
+  static Route<void> route({required ClickSound clickSound, Exercise? exercise}) => MaterialPageRoute(
+    builder: (_) => HomeworkPage(clickSound: clickSound, exercise: exercise),
+  );
 
   @override
   State<HomeworkPage> createState() => _HomeworkPageState();
@@ -281,14 +282,27 @@ class _HomeworkPageState extends State<HomeworkPage> {
   Collection? _book;
   bool _byPage = false;
 
-  late final List<_Entry> _all = [
-    for (final (i, lesson) in widget.homework.indexed)
-      for (final versions in _entries(lesson.items))
-        if (widget.exercise == null || versions.first.exerciseId == widget.exercise!.fullId)
-          _Entry(lesson, widget.homework.length - i, versions),
-  ];
+  Library? _library;
+  List<_Entry> _all = const [];
+  Set<Collection> _books = const {};
 
-  late final Set<Collection> _books = {for (final e in _all) ?e.exercise?.collection};
+  /// Reads the homework again whenever the library changes, like after a lesson is edited.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final library = LibraryScope.of(context)?.library;
+    if (library == null || identical(library, _library)) return;
+    _library = library;
+    final homework = library.homework;
+    _all = [
+      for (final (i, lesson) in homework.indexed)
+        for (final versions in entriesOf(lesson.items))
+          if (widget.exercise == null || versions.first.exerciseId == widget.exercise!.fullId)
+            _Entry(lesson, homework.length - i, versions),
+    ];
+    _books = {for (final e in _all) ?e.exercise?.collection};
+    _book = _books.where((b) => b.id == _book?.id).firstOrNull;
+  }
 
   @override
   void initState() {
@@ -313,11 +327,13 @@ class _HomeworkPageState extends State<HomeworkPage> {
     return GoBackOnEscape(
       child: Scaffold(
         appBar: AppBar(
+          // Room for the title next to the switch on a phone.
+          titleSpacing: MediaQuery.sizeOf(context).width < 600 ? 0 : null,
           title: Text(exercise?.titleWithBook ?? 'Homework'),
           actions: [
             if (exercise == null)
               Padding(
-                padding: const EdgeInsets.only(right: 16),
+                padding: const EdgeInsets.only(right: 8),
                 child: SegmentedButton<bool>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -329,6 +345,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
                   onSelectionChanged: (s) => setState(() => _byPage = s.single),
                 ),
               ),
+            if (exercise == null) AddHomeworkButton(clickSound: widget.clickSound),
           ],
         ),
         body: Column(
@@ -448,7 +465,11 @@ class _HomeworkPageState extends State<HomeworkPage> {
         null => Text.rich(_changesOf(entries, theme.colorScheme), maxLines: 1, overflow: TextOverflow.ellipsis),
       },
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [for (final e in entries) _EntryView(e.versions, clickSound: widget.clickSound)],
+      children: [
+        for (final e in entries) EntryView(e.versions, clickSound: widget.clickSound),
+        if (LessonMenu.of(context, lesson, widget.clickSound) case final menu?)
+          Align(alignment: Alignment.centerRight, child: menu),
+      ],
     );
   }
 
@@ -464,8 +485,9 @@ class _HomeworkPageState extends State<HomeworkPage> {
           ListTile(
             title: Text(single ? 'Lesson $number' : 'Lesson $number · ${lesson.title}'),
             subtitle: about == null ? null : Text(about),
+            trailing: LessonMenu.of(context, lesson, widget.clickSound),
           ),
-          for (final e in entries) _EntryView(e.versions, clickSound: widget.clickSound, named: !single),
+          for (final e in entries) EntryView(e.versions, clickSound: widget.clickSound, named: !single),
         ],
       ),
     );
@@ -516,9 +538,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
       ),
       trailing: const Icon(Icons.chevron_right),
       enabled: exercise != null,
-      onTap: () =>
-          Navigator.of(context)
-              .push(HomeworkPage.route(homework: widget.homework, clickSound: widget.clickSound, exercise: exercise)),
+      onTap: () => Navigator.of(context).push(HomeworkPage.route(clickSound: widget.clickSound, exercise: exercise)),
     );
   }
 }
@@ -540,10 +560,24 @@ class HomeworkLink extends StatelessWidget {
       child: TextButton.icon(
         icon: const Icon(Icons.assignment_outlined, size: 18),
         label: Text(count == 1 ? 'In 1 homework lesson' : 'In $count homework lessons'),
-        onPressed: () =>
-            Navigator.of(context)
-                .push(HomeworkPage.route(homework: homework, clickSound: clickSound, exercise: exercise)),
+        onPressed: () => Navigator.of(context).push(HomeworkPage.route(clickSound: clickSound, exercise: exercise)),
       ),
     );
   }
+}
+
+/// Opens the form for a new lesson; nothing where it couldn't be saved.
+class AddHomeworkButton extends StatelessWidget {
+  final ClickSound clickSound;
+
+  const AddHomeworkButton({super.key, required this.clickSound});
+
+  @override
+  Widget build(BuildContext context) => LibraryScope.of(context)?.user == null
+      ? const SizedBox.shrink()
+      : IconButton(
+          tooltip: 'Add homework',
+          icon: const Icon(Icons.add),
+          onPressed: () => LessonEditor.open(context, clickSound: clickSound),
+        );
 }

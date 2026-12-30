@@ -4,15 +4,18 @@ import 'package:file_selector/file_selector.dart' show XTypeGroup;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/metronome.dart';
 import '../library/user_library.dart';
 import 'exercise_editor.dart';
+import 'homework_editor.dart';
 import 'save_file.dart';
 
-/// The home page's menu for writing exercises and exporting what was saved.
+/// The home page's menu for writing exercises and homework, and exporting what was saved.
 class MyExercisesButton extends StatelessWidget {
   final UserLibrary user;
+  final ClickSound clickSound;
 
-  const MyExercisesButton({super.key, required this.user});
+  const MyExercisesButton({super.key, required this.user, required this.clickSound});
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
@@ -24,9 +27,13 @@ class MyExercisesButton extends StatelessWidget {
         child: const Text('Write a new exercise…'),
       ),
       PopupMenuItem(
+        value: () => LessonEditor.open(context, clickSound: clickSound),
+        child: const Text('Add homework…'),
+      ),
+      PopupMenuItem(
         enabled: !user.isEmpty,
         value: () => showYamlExport(context, user),
-        child: const Text('Export my exercises and variations…'),
+        child: const Text('Export my exercises and homework…'),
       ),
     ],
     onSelected: (action) => action(),
@@ -56,7 +63,7 @@ class _YamlExportDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'A library file, with every exercise and variation saved in the app. Put it in a library folder to '
+              'A library file, with every exercise, variation and lesson saved in the app. Put it in a library folder to '
               'use it in DrumEx on another computer.',
             ),
             const SizedBox(height: 12),
