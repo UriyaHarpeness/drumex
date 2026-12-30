@@ -341,12 +341,7 @@ class _AssignmentCard extends StatelessWidget {
                   ].join(', '),
                 ),
                 subtitle: Text(
-                  [
-                    if (item.variations.isNotEmpty) item.variations.join(' + '),
-                    if (item.custom != null) item.custom!.trim().replaceAll('\n', '; '),
-                    if (item.tempo != null) '${item.tempo!.round()} bpm',
-                    ?item.note,
-                  ].join('\n'),
+                  [...item.summary, if (item.tempo != null) '${item.tempo!.round()} bpm', ?item.note].join('\n'),
                 ),
                 onTap: item.exercise == null
                     ? null

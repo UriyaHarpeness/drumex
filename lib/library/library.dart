@@ -364,8 +364,12 @@ class Collection {
 
 class AssignmentItem {
   final String exerciseId;
+
+  /// Names of the exercise's own variations, applied in order.
   final List<String> variations;
-  final String? custom;
+
+  /// Changes written in the homework itself, applied after [variations].
+  final List<VariationDef> changes;
   final double? tempo;
   final String? note;
   final Exercise? exercise;
@@ -377,11 +381,21 @@ class AssignmentItem {
     required this.exerciseId,
     this.item,
     this.variations = const [],
-    this.custom,
+    this.changes = const [],
     this.tempo,
     this.note,
     this.exercise,
   });
+
+  /// All of [changes] as one text.
+  String? get custom => changes.isEmpty ? null : changes.map((c) => c.source.trimRight()).join('\n');
+
+  /// What to play, for people: each of [changes] by its name, or as written when it has none.
+  List<String> get summary => [
+    if (variations.isNotEmpty) variations.join(' + '),
+    for (final c in changes)
+      c.name == _firstLine(c.source) ? c.source.trim().split('\n').map((l) => l.trim()).join('; ') : c.name,
+  ];
 
   List<VariationDef> get variationDefs => [
     for (final name in variations) ...?exercise?.variations.where((v) => v.name.toLowerCase() == name.toLowerCase()),
@@ -859,7 +873,7 @@ class Library {
         if (source is! YamlScalar) throw LibraryIssue(file, _line(v), 'variation needs a "do" with the changes');
         variations.add(
           VariationDef(
-            name: _string(v, 'name', file) ?? source.value.toString().split('\n').first,
+            name: _string(v, 'name', file) ?? _firstLine(source.value.toString()),
             description: _string(v, 'description', file),
             source: source.value.toString(),
             line: _contentLine(source),
@@ -1042,61 +1056,16 @@ class Library {
     for (final node in list.nodes) {
       try {
         if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each assignment must be a map');
-        final items = <AssignmentItem>[];
-        final nodes = node.nodes['items'];
-        for (final item in nodes is YamlList ? nodes.nodes : const <YamlNode>[]) {
-          if (item is! YamlMap) throw LibraryIssue(file, _line(item), 'each item needs an "exercise"');
-          var id =
-              _string(item, 'exercise', file) ?? (throw LibraryIssue(file, _line(item), 'item needs an "exercise"'));
-          Object? number = item['item'];
-          // `book/12.3`: exercise 3 on page 12.
-          final dotted = RegExp(r'^(.+)\.(\d+)$').firstMatch(id);
-          if (this.exercise(id) == null && dotted != null && this.exercise(dotted[1]!) != null) {
-            id = dotted[1]!;
-            number = int.parse(dotted[2]!);
-          }
-          final exercise = this.exercise(id);
-          if (exercise == null) {
-            issues.add(LibraryIssue(file, _line(item), _noExercise(id)));
-          }
-          if (number != null &&
-              (number is! int || exercise != null && (number < 1 || number > exercise.items.length))) {
-            issues.add(
-              LibraryIssue(
-                file,
-                _line(item.nodes['item'] ?? item),
-                exercise != null && !exercise.hasItems
-                    ? '"$id" has no numbered items'
-                    : '"item" must be a number from 1 to ${exercise?.items.length ?? '?'}',
-              ),
-            );
-          }
-          final vs = item['variations'];
-          final names = vs is List ? [for (final v in vs) v.toString()] : (vs == null ? <String>[] : [vs.toString()]);
-          for (final n in names) {
-            if (exercise != null && !exercise.variations.any((v) => v.name.toLowerCase() == n.toLowerCase())) {
-              issues.add(LibraryIssue(file, _line(item), '"$id" has no variation named "$n"'));
-            }
-          }
-          items.add(
-            AssignmentItem(
-              exerciseId: id,
-              exercise: exercise,
-              item: number is int && exercise != null && number >= 1 && number <= exercise.items.length ? number : null,
-              variations: names,
-              custom: _string(item, 'do', file),
-              tempo: (item['tempo'] as num?)?.toDouble(),
-              note: _string(item, 'note', file)?.trim(),
-            ),
-          );
-        }
+        final items = node.nodes['items'];
         homework.add(
           Assignment(
             title: _string(node, 'title', file) ?? 'Homework',
             date: _date(node, 'date', file),
             due: _date(node, 'due', file),
             notes: _string(node, 'notes', file)?.trim(),
-            items: items,
+            items: [
+              for (final item in items is YamlList ? items.nodes : const <YamlNode>[]) ..._homeworkItems(item, file),
+            ],
           ),
         );
       } on LibraryIssue catch (e) {
@@ -1104,6 +1073,119 @@ class Library {
       }
     }
   }
+
+  /// One entry of a lesson: an item for every page it names, and for every version written out
+  /// in its `variations`.
+  List<AssignmentItem> _homeworkItems(YamlNode node, String file) {
+    if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each item needs an "exercise"');
+    final named =
+        _string(node, 'exercise', file) ?? (throw LibraryIssue(file, _line(node), 'item needs an "exercise"'));
+    final out = <AssignmentItem>[];
+    for (var id in _homeworkIds(named, file, _line(node))) {
+      Object? number = node['item'];
+      // `book/12.3`: exercise 3 on page 12.
+      final dotted = RegExp(r'^(.+)\.(\d+)$').firstMatch(id);
+      if (this.exercise(id) == null && dotted != null && this.exercise(dotted[1]!) != null) {
+        id = dotted[1]!;
+        number = int.parse(dotted[2]!);
+      }
+      final exercise = this.exercise(id);
+      if (exercise == null) issues.add(LibraryIssue(file, _line(node), _noExercise(id)));
+      final count = exercise?.items.length;
+      final item = number is int && count != null && number >= 1 && number <= count ? number : null;
+      if (number != null && item == null && (number is! int || count != null)) {
+        issues.add(
+          LibraryIssue(
+            file,
+            _line(node.nodes['item'] ?? node),
+            count == 0 ? '"$id" has no numbered items' : '"item" must be a number from 1 to ${count ?? '?'}',
+          ),
+        );
+      }
+      final (:names, :versions) = _homeworkVariations(node.nodes['variations'], id, exercise, file);
+      final changes = node.nodes['do'];
+      final custom = _string(node, 'do', file);
+      final tempo = (node['tempo'] as num?)?.toDouble();
+      final note = _string(node, 'note', file)?.trim();
+      for (final version in versions.isEmpty ? const [null] : versions) {
+        out.add(
+          AssignmentItem(
+            exerciseId: id,
+            exercise: exercise,
+            item: item,
+            variations: names,
+            changes: [?version, if (custom != null) _written(custom, _contentLine(changes!), file)],
+            tempo: tempo,
+            note: note,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  /// The exercises [text] names: one, or several pages of a book (`book/13, 15-17`).
+  List<String> _homeworkIds(String text, String file, int line) {
+    final isList = text.contains(RegExp('[,-]')) && exercise(text) == null;
+    if (!isList || _pageList.firstMatch(text)?[1] == null) return [text];
+    try {
+      final (owner, numbers) = _pagesIn(text, file: file, line: line);
+      return [for (final n in numbers) '${owner.id}/$n'];
+    } on LibraryIssue catch (e) {
+      issues.add(e);
+      return const [];
+    }
+  }
+
+  /// The `variations` of a homework item: names of variations [exercise] has, which stack, and
+  /// changes written out on the spot, each a version of its own.
+  ({List<String> names, List<VariationDef> versions}) _homeworkVariations(
+    YamlNode? node,
+    String id,
+    Exercise? exercise,
+    String file,
+  ) {
+    final names = <String>[];
+    final versions = <VariationDef>[];
+    for (final v in node is YamlList ? node.nodes : [?node]) {
+      if (v is YamlMap) {
+        final source =
+            _string(v, 'do', file) ??
+            (throw LibraryIssue(file, _line(v), 'a variation written here needs a "do" with the changes'));
+        versions.add(_written(source, _contentLine(v.nodes['do']!), file, name: _string(v, 'name', file)));
+        continue;
+      }
+      if (v.value == null) continue;
+      final text = v.value.toString();
+      if (exercise?.variations.any((o) => o.name.toLowerCase() == text.toLowerCase()) ?? false) {
+        names.add(text);
+        continue;
+      }
+      // Several lines can only be changes; their problems are found when they are applied.
+      if (!text.trim().contains('\n')) {
+        try {
+          Variation.parse(text);
+        } on SourceError catch (e) {
+          names.add(text);
+          if (exercise != null) {
+            issues.add(
+              LibraryIssue(
+                file,
+                _line(v),
+                '"$id" has no variation named "${text.trim()}", and it is not a change either: ${e.message}',
+              ),
+            );
+          }
+          continue;
+        }
+      }
+      versions.add(_written(text, _contentLine(v), file));
+    }
+    return (names: names, versions: versions);
+  }
+
+  static VariationDef _written(String source, int line, String file, {String? name}) =>
+      VariationDef(name: name ?? _firstLine(source), source: source, line: line, file: file);
 
   final Map<Collection, VariationContext> _contexts = {};
 
@@ -1127,8 +1209,31 @@ class Library {
   /// a row, each starting with a boxed "p. 37" (or "12.1").
   /// A range takes the pages the source has in it, so it can skip over missing ones.
   Pattern _joinPages(String text, Collection c, {required String file, required int line, String? where}) {
+    final (owner, numbers) = _pagesIn(text, from: c, file: file, line: line, where: where);
+    Pattern? joined;
+    for (final n in numbers) {
+      final part = owner.parts[n]!.build();
+      final page = n.contains('.')
+          ? part.labelled(n)
+          : owner.pageItems.containsKey(int.parse(n))
+          ? part
+          : part.labelled('p. $n');
+      joined = joined == null ? page : joined.then(page);
+    }
+    return joined!;
+  }
+
+  /// What a page list names: the file it is in ([from] when it doesn't say), and its pages
+  /// ("37") and numbered exercises ("12.1").
+  (Collection, List<String>) _pagesIn(
+    String text, {
+    Collection? from,
+    required String file,
+    required int line,
+    String? where,
+  }) {
     final m = _pageList.firstMatch(text)!;
-    final owner = m[1] == null ? c : collections.where((o) => o.id == m[1]).firstOrNull;
+    final owner = m[1] == null ? from : collections.where((o) => o.id == m[1]).firstOrNull;
     if (owner == null) {
       final hint = suggest(m[1]!, [for (final o in collections) o.id]);
       throw LibraryIssue(
@@ -1138,7 +1243,7 @@ class Library {
         where: where,
       );
     }
-    final numbers = <Object>[];
+    final numbers = <String>[];
     for (final range in m[2]!.split(',')) {
       final dot = RegExp(r'^\s*(\d+)\.(\d+)(?:\s*-\s*(\d+))?\s*$').firstMatch(range);
       if (dot != null) {
@@ -1154,11 +1259,11 @@ class Library {
             where: where,
           );
         }
-        final from = int.parse(dot[2]!), to = int.parse(dot[3] ?? dot[2]!);
-        if (from < 1 || to > items.length || from > to) {
+        final first = int.parse(dot[2]!), last = int.parse(dot[3] ?? dot[2]!);
+        if (first < 1 || last > items.length || first > last) {
           throw LibraryIssue(file, line, 'page $page of ${owner.id} has exercises 1 to ${items.length}', where: where);
         }
-        for (var k = from; k <= to; k++) {
+        for (var k = first; k <= last; k++) {
           numbers.add('$page.$k');
         }
         continue;
@@ -1168,26 +1273,16 @@ class Library {
         if (!owner.pages.containsKey(ends.first)) {
           throw LibraryIssue(file, line, '${owner.id} has no page ${ends.first}', where: where);
         }
-        numbers.add(ends.first);
+        numbers.add('${ends.first}');
       } else {
         final inRange = (owner.pages.keys.where((k) => k >= ends.first && k <= ends.last).toList()..sort());
         if (inRange.isEmpty) {
           throw LibraryIssue(file, line, '${owner.id} has no pages ${ends.first}-${ends.last}', where: where);
         }
-        numbers.addAll(inRange);
+        numbers.addAll(inRange.map((n) => '$n'));
       }
     }
-    Pattern? joined;
-    for (final n in numbers) {
-      final part = owner.parts['$n']!.build();
-      final page = n is String
-          ? part.labelled(n)
-          : owner.pageItems.containsKey(n)
-          ? part
-          : part.labelled('p. $n');
-      joined = joined == null ? page : joined.then(page);
-    }
-    return joined!;
+    return (owner, numbers);
   }
 
   Pattern resolvePart(String expr, Collection c, {required String file, required int line, String? where}) {
@@ -1289,6 +1384,17 @@ class Library {
         }
       }
     }
+    for (final lesson in homework) {
+      for (final item in lesson.items) {
+        final e = item.exercise;
+        if (e == null || item.changes.isEmpty) continue;
+        final number = item.item;
+        yield () => attempt(
+          e,
+          () => e.build(applied: [...item.variationDefs, ...item.changes], item: number == null ? null : number - 1),
+        );
+      }
+    }
   }
 
   static List<LibraryIssue> _distinct(List<LibraryIssue> issues) {
@@ -1299,6 +1405,8 @@ class Library {
     ];
   }
 }
+
+String _firstLine(String text) => text.split('\n').first;
 
 int _line(YamlNode node) => node.span.start.line + 1;
 

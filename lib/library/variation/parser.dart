@@ -933,6 +933,7 @@ class _Parser {
 
   _Op _double() {
     const usage = 'double <inst> [by <duration>] [on ...]';
+    _refuseDoubleEvery();
     final s = selection();
     var by = Fraction(1, 16);
     if (accept('by') || accept('after')) by = duration(usage);
@@ -955,6 +956,24 @@ class _Parser {
         ],
       );
     }, selection: s);
+  }
+
+  /// "double sn every 1/32" reads like a distance, but would pick notes and double them by the usual
+  /// 1/16; asks which one is meant.
+  void _refuseDoubleEvery() {
+    final every = t.indexOf('every');
+    if (every < 1 || t.contains('by') || const {'on', 'in', 'and', 'except'}.contains(t[every - 1])) return;
+    final start = i;
+    i = every + 1;
+    final isDuration = grid() != null && done;
+    i = start;
+    if (!isDuration) return;
+    final length = t.sublist(every + 1).join(' ');
+    fail(
+      'write "by $length" for a second stroke $length later, or "on every $length" to pick the notes to double',
+      from: every,
+      to: t.length,
+    );
   }
 
   _Op _shift() {

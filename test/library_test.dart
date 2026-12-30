@@ -433,6 +433,76 @@ homework:
     });
   });
 
+  group('homework', () {
+    Library parse(String items) => Library.parse({
+      'book.yaml': '''
+source: Book
+pages:
+  1: "sn | x...x... |"
+  2: "sn | x.x.x.x. |"
+  4:
+    items:
+      - sn | x....... |
+      - sn | ....x... |
+variations:
+  - name: Loud
+    do: accent sn
+''',
+      'homework.yaml': 'homework:\n  - title: Week 1\n    items:\n$items',
+    }, showcase: false);
+
+    test('written changes are versions of their own, over the named variations', () {
+      final lib = parse('''
+      - exercise: book/1
+        variations:
+          - loud
+          - |
+            replace sn with rh
+            tempo 75
+          - name: Doubled
+            do: double sn by 1/32
+          - flam sn
+        do: repeat 2
+''');
+      expect(lib.validate(), isEmpty);
+      final items = lib.homework.single.items;
+      expect(
+        [for (final i in items) i.summary],
+        [
+          ['loud', 'replace sn with rh; tempo 75', 'repeat 2'],
+          ['loud', 'Doubled', 'repeat 2'],
+          ['loud', 'flam sn', 'repeat 2'],
+        ],
+      );
+      expect(items.first.custom, 'replace sn with rh\ntempo 75\nrepeat 2');
+      expect(items.first.variationDefs.single.name, 'Loud');
+    });
+
+    test('page lists give an item for each page', () {
+      final lib = parse('      - exercise: book/1, 2-4\n      - exercise: book/4.1-2\n        tempo: 80\n');
+      expect(lib.validate(), isEmpty);
+      expect(
+        [for (final i in lib.homework.single.items) (i.exerciseId, i.item, i.tempo)],
+        [('book/1', null, null), ('book/2', null, null), ('book/4', null, null), ('book/4', 1, 80), ('book/4', 2, 80)],
+      );
+    });
+
+    test('problems are reported on their lines', () {
+      List<(int?, String)> problems(String items) => [for (final i in parse(items).validate()) (i.line, i.message)];
+      expect(problems('      - exercise: book/1, 3\n').single, (4, 'book has no page 3'));
+      final (line, message) = problems(
+        '      - exercise: book/1\n        variations:\n          - |\n            accent sn\n            acent sn\n',
+      ).single;
+      expect(line, 8);
+      expect(message, contains('did you mean "accent"'));
+      expect(
+        problems('      - exercise: book/1\n        variations: [Lowd]\n').single.$2,
+        contains('no variation named "Lowd"'),
+      );
+      expect(problems('      - exercise: book/1\n        do: acent sn\n').single.$1, 5);
+    });
+  });
+
   test('every library file builds, with every variation', () {
     final dir = Directory('assets/library');
     final files = {

@@ -479,4 +479,25 @@ homework:
         item: 5                                         # a numbered item of a page
 ```
 
+`exercise` can name several pages of a book, as in a part: `mini-monster/13, 15` or
+`mini-monster/13-15` gives an item for each page.
+
+`variations` takes names of variations the exercise has, which stack in order. It also takes
+changes written on the spot, and each of those is a version of its own, listed separately:
+
+```yaml
+      - exercise: the-new-breed/16
+        variations:
+          - |                                           # shown as written
+            replace sn with rh
+            tempo 75
+          - name: Doubled                               # shown by its name
+            do: |
+              replace sn with rh
+              double rh by 1/32
+              tempo 75
+```
+
+Names in the same list, and a `do`, apply to every version.
+
 The newest assignment is shown on the home screen; older ones are folded below it.

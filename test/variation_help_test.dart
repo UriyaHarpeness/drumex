@@ -57,6 +57,19 @@ void main() {
     });
   });
 
+  test('double asks whether "every" is the distance or the notes', () {
+    for (final (line, length) in [('double sn every 1/32', '1/32'), ('double ghost sn every 16th', '16th')]) {
+      expect(
+        () => Variation.parse(line),
+        throwsA(isA<SourceError>().having((e) => e.message, 'message', contains('"by $length"'))),
+        reason: line,
+      );
+    }
+    for (final line in ['double sn on every 1/8', 'double sn by 1/32 on every 8th', 'double sn in every 2nd bar']) {
+      expect(() => Variation.parse(line), returnsNormally, reason: line);
+    }
+  });
+
   group('completions', () {
     List<String> after(String line, {Set<String> playing = const {}}) => [
       for (final c in completionsFor(line, playing: playing, parts: ['ostinato'])) c.text,
