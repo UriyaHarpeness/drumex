@@ -150,7 +150,7 @@ void main() {
 
   testWidgets('homework opens with its variations, tempo and note', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.text('Ghost-note funk').first);
+    await tester.tap(find.textContaining('No ghosts (learn the frame first)').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Frame first'), findsOneWidget);
     expect(_shownScore(tester).subtitle, 'No ghosts (learn the frame first)');

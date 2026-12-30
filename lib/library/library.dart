@@ -501,7 +501,15 @@ class Library {
     for (final (name, list) in pendingHomework) {
       lib._parseHomework(name, list);
     }
-    lib.homework.sort((a, b) => (b.date ?? DateTime(0)).compareTo(a.date ?? DateTime(0)));
+    // Dated lessons come first (newest first); undated lessons keep their file order.
+    final indexed = lib.homework.indexed.toList()
+      ..sort((a, b) {
+        final byDate = (b.$2.date ?? DateTime(0)).compareTo(a.$2.date ?? DateTime(0));
+        return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
+      });
+    lib.homework
+      ..clear()
+      ..addAll(indexed.map((e) => e.$2));
     return lib;
   }
 
@@ -1056,22 +1064,38 @@ class Library {
     for (final node in list.nodes) {
       try {
         if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each assignment must be a map');
-        final items = node.nodes['items'];
+        final itemsNode = node.nodes['items'];
+        final items = [
+          for (final item in itemsNode is YamlList ? itemsNode.nodes : const <YamlNode>[])
+            ..._homeworkItems(item, file),
+        ];
         homework.add(
           Assignment(
-            title: _string(node, 'title', file) ?? 'Homework',
+            title: _string(node, 'title', file) ?? _assignmentTitle(items),
             date: _date(node, 'date', file),
             due: _date(node, 'due', file),
             notes: _string(node, 'notes', file)?.trim(),
-            items: [
-              for (final item in items is YamlList ? items.nodes : const <YamlNode>[]) ..._homeworkItems(item, file),
-            ],
+            items: items,
           ),
         );
       } on LibraryIssue catch (e) {
         issues.add(e);
       }
     }
+  }
+
+  /// A short label from [items] when a lesson has no title of its own.
+  static String _assignmentTitle(List<AssignmentItem> items) {
+    final labels = <String>[];
+    for (final item in items) {
+      final label = item.exercise == null
+          ? item.exerciseId
+          : item.exercise!.collection.isSource
+          ? '${item.exercise!.collection.title} p. ${item.exercise!.id}'
+          : item.exercise!.title;
+      if (!labels.contains(label)) labels.add(label);
+    }
+    return labels.isEmpty ? 'Homework' : labels.join(' · ');
   }
 
   /// One entry of a lesson: an item for every page it names, and for every version written out
@@ -1103,22 +1127,46 @@ class Library {
         );
       }
       final (:names, :versions) = _homeworkVariations(node.nodes['variations'], id, exercise, file);
+      final startNode = node.nodes['start'];
+      final start = _string(node, 'start', file);
       final changes = node.nodes['do'];
       final custom = _string(node, 'do', file);
       final tempo = (node['tempo'] as num?)?.toDouble();
       final note = _string(node, 'note', file)?.trim();
+      final swapHands = node['swap-hands'] == true;
       for (final version in versions.isEmpty ? const [null] : versions) {
+        final baseChanges = [
+          if (start != null) _written(start, _contentLine(startNode!), file),
+          if (version != null && version.source.trim().isNotEmpty) version,
+          if (custom != null) _written(custom, _contentLine(changes!), file),
+        ];
         out.add(
           AssignmentItem(
             exerciseId: id,
             exercise: exercise,
             item: item,
             variations: names,
-            changes: [?version, if (custom != null) _written(custom, _contentLine(changes!), file)],
+            changes: baseChanges,
             tempo: tempo,
             note: note,
           ),
         );
+        if (swapHands) {
+          out.add(
+            AssignmentItem(
+              exerciseId: id,
+              exercise: exercise,
+              item: item,
+              variations: names,
+              changes: [
+                ...baseChanges,
+                _written('lead left', _line(node), file, name: 'Swap hands'),
+              ],
+              tempo: tempo,
+              note: note,
+            ),
+          );
+        }
       }
     }
     return out;

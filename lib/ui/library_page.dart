@@ -8,6 +8,7 @@ import '../practice_log.dart';
 import 'common.dart';
 import 'exercise_page.dart';
 import 'help_page.dart';
+import 'homework_page.dart';
 import 'my_exercises.dart';
 import 'shortcuts.dart';
 
@@ -202,18 +203,24 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         if (homework.isNotEmpty) ...[
-          _heading(context, 'Homework'),
-          _AssignmentCard(assignment: homework.first, clickSound: widget.clickSound, expanded: true),
-          if (homework.length > 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ExpansionTile(
-                title: Text('Earlier homework (${homework.length - 1})', style: theme.textTheme.titleSmall),
-                children: [
-                  for (final a in homework.skip(1)) _AssignmentCard(assignment: a, clickSound: widget.clickSound),
-                ],
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text('Homework', style: theme.textTheme.titleMedium)),
+                if (homework.length > 1)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => HomeworkPage(homework: homework, clickSound: widget.clickSound),
+                      ),
+                    ),
+                    child: Text('All homework (${homework.length})'),
+                  ),
+              ],
             ),
+          ),
+          AssignmentCard(assignment: homework.first, clickSound: widget.clickSound, expanded: true),
         ],
         for (final category in _lib.categories) ...[
           _heading(context, category),
@@ -295,68 +302,6 @@ class _CollectionCard extends StatelessWidget {
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AssignmentCard extends StatelessWidget {
-  final Assignment assignment;
-  final ClickSound clickSound;
-  final bool expanded;
-
-  const _AssignmentCard({required this.assignment, required this.clickSound, this.expanded = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final a = assignment;
-    final dates = [
-      if (a.date != null) 'Given ${shortDate(a.date!)}',
-      if (a.due != null) 'due ${shortDate(a.due!)}',
-    ].join(', ');
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      color: expanded ? theme.colorScheme.primaryContainer : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              title: Text(a.title, style: theme.textTheme.titleMedium),
-              subtitle: Text([if (dates.isNotEmpty) dates, ?a.notes].join('\n')),
-            ),
-            for (final item in a.items)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.play_circle_outline),
-                enabled: item.exercise != null,
-                trailing: item.exercise?.pad == true ? const PadBadge() : null,
-                title: Text(
-                  [
-                    item.exercise?.title ?? '${item.exerciseId} (missing)',
-                    if (item.item != null) 'No. ${item.item}',
-                  ].join(', '),
-                ),
-                subtitle: Text(
-                  [...item.summary, if (item.tempo != null) '${item.tempo!.round()} bpm', ?item.note].join('\n'),
-                ),
-                onTap: item.exercise == null
-                    ? null
-                    : () => openExercise(
-                        context,
-                        item.exercise!,
-                        clickSound,
-                        variations: item.variationDefs,
-                        custom: item.custom,
-                        tempo: item.tempo,
-                        note: item.note,
-                        item: item.item,
-                      ),
-              ),
-          ],
         ),
       ),
     );

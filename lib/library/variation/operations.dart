@@ -75,10 +75,21 @@ String _gridName(Fraction unit) => switch ((unit.numerator, unit.denominator)) {
 String _swapHands(String s) => s.replaceAll('R', '\u0000').replaceAll('L', 'R').replaceAll('\u0000', 'L');
 
 Pattern _leadLeft(Pattern p, VariationContext c) {
+  final hasHands = p.hits.any((h) => h.instrument == Drums.rightHand || h.instrument == Drums.leftHand);
   final hasSticking = p.hits.any((h) => h.sticking != null);
-  if (hasSticking) {
+  if (hasHands || hasSticking) {
     return p.copyWith(
-      hits: [for (final h in p.hits) h.sticking == null ? h : h.copyWith(sticking: () => _swapHands(h.sticking!))],
+      hits: [
+        for (final h in p.hits)
+          h.copyWith(
+            instrument: h.instrument == Drums.rightHand
+                ? Drums.leftHand
+                : h.instrument == Drums.leftHand
+                ? Drums.rightHand
+                : h.instrument,
+            sticking: h.sticking == null ? null : () => _swapHands(h.sticking!),
+          ),
+      ],
     );
   }
   return applyVariation(p, 'sticking LR', c);

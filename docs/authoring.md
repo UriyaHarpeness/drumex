@@ -502,4 +502,23 @@ changes written on the spot, and each of those is a version of its own, listed s
 
 Names in the same list, and a `do`, apply to every version.
 
-The newest assignment is shown on the home screen; older ones are folded below it.
+When several versions share the same setup, put it in `start:` (applied before each version; use
+`""` for a version with no extra changes). Add `swap-hands: true` to also generate a hands-swapped
+(`lead left`) copy of every version — handy for pad homework:
+
+```yaml
+      - exercise: the-new-breed/16
+        swap-hands: true
+        tempo: 65
+        start: |
+          swap sn with rh
+          add lh on 1 of every 3/32
+        variations:
+          - ""
+          - double rh by 1/16
+          - double rh by 1/32
+```
+
+`title:` and `date:` are optional. Undated lessons keep their order in the file (newest at the top)
+and get a label from their exercises. The newest lesson is shown on the home screen; "All homework"
+opens the full searchable list.

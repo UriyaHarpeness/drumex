@@ -501,6 +501,45 @@ variations:
       );
       expect(problems('      - exercise: book/1\n        do: acent sn\n').single.$1, 5);
     });
+
+    test('start, swap-hands, optional title and file order', () {
+      final lib = Library.parse({
+        'book.yaml': 'source: Book\npages:\n  1: "sn | x...x... |"\n  2: "sn | x.x.x.x. |"\n',
+        'homework.yaml': '''
+homework:
+  - items:
+      - exercise: book/1
+        swap-hands: true
+        start: |
+          replace sn with rh
+          add lh on 2 and 4
+        variations:
+          - ""
+          - double rh by 1/16
+  - items:
+      - exercise: book/2
+''',
+      }, showcase: false);
+      expect(lib.validate(), isEmpty);
+      expect([for (final a in lib.homework) a.title], ['Book p. 1', 'Book p. 2']);
+      final items = lib.homework.first.items;
+      expect(items, hasLength(4));
+      expect(items[1].summary.last, 'Swap hands');
+      // lead left swaps rh and lh.
+      final normal = items[0].exercise!.build(applied: items[0].changes);
+      final swapped = items[1].exercise!.build(applied: items[1].changes);
+      expect(normal.measures.length, swapped.measures.length);
+      final p0 = applyVariation(items[0].exercise!.pattern(), items[0].custom!);
+      final p1 = applyVariation(items[1].exercise!.pattern(), items[1].custom!);
+      expect(
+        p0.hits.where((h) => h.instrument == Drums.rightHand).map((h) => h.time),
+        p1.hits.where((h) => h.instrument == Drums.leftHand).map((h) => h.time),
+      );
+      expect(
+        p0.hits.where((h) => h.instrument == Drums.leftHand).map((h) => h.time),
+        p1.hits.where((h) => h.instrument == Drums.rightHand).map((h) => h.time),
+      );
+    });
   });
 
   test('every library file builds, with every variation', () {
