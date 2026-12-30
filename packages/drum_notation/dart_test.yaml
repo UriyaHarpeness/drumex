@@ -1,0 +1,3 @@
+tags:
+  # Compares images rendered on macOS (with its Arial); other systems draw text differently.
+  golden:

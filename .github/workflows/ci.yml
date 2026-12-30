@@ -5,11 +5,15 @@ on:
     branches: [develop, main]
   pull_request:
 
+# A newer push replaces the run of an older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    # The notation goldens were rendered on macOS (with its Arial); other runners draw text differently.
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -35,13 +39,6 @@ jobs:
       - name: Test the app
         run: flutter test
 
+      # The image comparisons are in goldens.yml.
       - name: Test drum_notation
-        run: (cd packages/drum_notation && flutter test)
-
-      - name: Upload golden failures
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: golden-failures
-          path: packages/drum_notation/test/failures
-          if-no-files-found: ignore
+        run: (cd packages/drum_notation && flutter test --exclude-tags golden)

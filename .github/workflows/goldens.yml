@@ -1,0 +1,43 @@
+name: Notation images
+
+# Compares rendered notation with the images in packages/drum_notation/test/goldens. They were made
+# on macOS (with its Arial), whose machines are scarce, so this runs only when it can matter.
+on:
+  push:
+    branches: [develop, main]
+    paths: &paths
+      - packages/drum_notation/**
+      - pubspec.yaml
+      - .github/workflows/goldens.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: goldens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  goldens:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Compare images
+        working-directory: packages/drum_notation
+        run: flutter test --tags golden
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-failures
+          path: packages/drum_notation/test/failures
+          if-no-files-found: ignore

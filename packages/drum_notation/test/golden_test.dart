@@ -1,3 +1,6 @@
+@Tags(['golden'])
+library;
+
 import 'dart:convert';
 
 import 'package:drum_notation/drum_notation.dart';
