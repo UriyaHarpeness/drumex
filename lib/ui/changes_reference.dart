@@ -31,6 +31,18 @@ const _strokes = <ReferenceRow>[
   (example: 'b  k  e', meaning: 'Bell, choke and edge (cymbals).'),
 ];
 
+const _amounts = <ReferenceRow>[
+  (
+    example: '16th, 8th, quarter, half, 1/8, 1/32, dotted 8th, triplet, 16th triplet, beat, 2 16ths',
+    meaning: 'Durations.',
+  ),
+  (
+    example: '8ths, 16ths, 32nds, triplets, 16th triplets, quintuplets, septuplets',
+    meaning: 'Grids; "sextuplets" are 16th triplets.',
+  ),
+  (example: 'ppp, pp, p, mp, mf, f, ff, fff, sfz', meaning: 'Dynamics.'),
+];
+
 const _example = 'accent on sn\nadd sn on every 16th\nsticking rl\ndouble plain sn by 1/32';
 
 /// The language of custom changes: instruments with their names and where they are written,
@@ -90,18 +102,13 @@ class ChangesReference extends StatelessWidget {
         heading('Kinds of notes', 'Before an instrument, these pick only some of its notes.'),
         _Rows(rows: noteKindReference, mono: mono),
         heading('Strokes in tabs', 'The characters in a tab row, like "sn | x.g.X.g. |".'),
-        _Rows(rows: _strokes, mono: mono),
+        _Rows(rows: _strokes, mono: mono, isTab: true),
         heading('Positions', 'After "on" or "except", or straight after the instrument.'),
         _Rows(rows: positionReference, mono: mono),
         heading('Where', 'Clauses that narrow a change; they combine.'),
         _Rows(rows: whereReference, mono: mono),
         heading('Durations, grids and dynamics'),
-        Text(
-          'Durations: 16th, 8th, quarter, half, 1/8, 1/32, dotted 8th, triplet, 16th triplet, beat, 2 16ths. '
-          'Grids: 8ths, 16ths, 32nds, triplets, 16th triplets (sextuplets), quintuplets, septuplets. '
-          'Dynamics: ppp to fff, and sfz.',
-          style: theme.textTheme.bodyMedium,
-        ),
+        _Rows(rows: _amounts, mono: mono),
         heading('Every change'),
         for (final h in variationReference) _ChangeEntry(help: h, mono: mono),
       ],
@@ -131,7 +138,10 @@ class _Rows extends StatelessWidget {
   final List<ReferenceRow> rows;
   final TextStyle mono;
 
-  const _Rows({required this.rows, required this.mono});
+  /// Characters of a tab rather than parts of a change.
+  final bool isTab;
+
+  const _Rows({required this.rows, required this.mono, this.isTab = false});
 
   @override
   Widget build(BuildContext context) {
@@ -146,11 +156,18 @@ class _Rows extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 6, 16, 6),
-                child: SelectableText(r.example, style: mono),
+                child: isTab
+                    ? SelectableText(r.example, style: mono)
+                    : SelectableText.rich(
+                        highlightVariation(r.example, theme.colorScheme, style: mono, fragment: true),
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(r.meaning, style: theme.textTheme.bodyMedium),
+                child: Text.rich(
+                  highlightQuotes(r.meaning, theme.colorScheme, code: mono),
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
             ],
           ),
@@ -173,8 +190,8 @@ class _ChangeEntry extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(help.syntax, style: mono.copyWith(fontWeight: FontWeight.w600)),
-          Text(help.meaning, style: theme.textTheme.bodyMedium),
+          SelectableText.rich(highlightSyntax(help.syntax, theme.colorScheme, style: mono)),
+          Text.rich(highlightQuotes(help.meaning, theme.colorScheme, code: mono), style: theme.textTheme.bodyMedium),
           const SizedBox(height: 4),
           Text.rich(
             TextSpan(

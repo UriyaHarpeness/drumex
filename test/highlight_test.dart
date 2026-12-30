@@ -1,3 +1,4 @@
+import 'package:drumex/library/variation.dart';
 import 'package:drumex/ui/accents.dart';
 import 'package:drumex/ui/variation_highlight.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +50,44 @@ void main() {
     expect(of('double rh by 1/16', 'double'), scheme.primary);
     expect(of('accent, ghost lh in turn', 'ghost'), scheme.primary);
     expect(of('sticking paradiddle', 'paradiddle'), accents.value);
+  });
+
+  test('parts of a change, its syntax, and changes quoted in prose', () {
+    final part = colors(highlightVariation('1/16 after every bd, an 8th before 3', scheme, fragment: true));
+    expect(part['1/16'], accents.position);
+    expect(part['bd'], scheme.tertiary);
+    expect(part['8th'], accents.position);
+    expect(part['3'], accents.position);
+    // A kind of note, not the change with the same name.
+    expect(colors(highlightVariation('flam sn', scheme, fragment: true))['flam'], scheme.tertiary);
+
+    final syntax = colors(highlightSyntax('half time | remove <inst> [where] | repeat <n>', scheme));
+    expect(syntax['half'], accents.value);
+    expect(syntax['remove'], accents.removal);
+    expect(syntax['<inst>'], scheme.tertiary);
+    expect(syntax['where'], accents.position);
+    expect(syntax['<n>'], accents.value);
+
+    const prose = 'Same as "remove hh"; "drag" likewise.';
+    final quotes = highlightQuotes(prose, scheme);
+    expect(quotes.toPlainText(), prose);
+    expect(colors(quotes)['remove'], accents.removal);
+    expect(colors(quotes)['drag'], scheme.tertiary);
+  });
+
+  test('every word of the reference has a color', () {
+    void check(TextSpan span) {
+      for (final MapEntry(key: word, value: color) in colors(span).entries) {
+        if (word != ',') expect(color, isNotNull, reason: '"$word" in "${span.toPlainText()}"');
+      }
+    }
+
+    for (final row in [...noteKindReference, ...positionReference, ...whereReference]) {
+      check(highlightVariation(row.example, scheme, fragment: true));
+    }
+    for (final help in variationReference) {
+      expect(highlightSyntax(help.syntax, scheme).toPlainText(), help.syntax);
+    }
   });
 
   test('colors are readable in the light and dark theme', () {

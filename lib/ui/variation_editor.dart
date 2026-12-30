@@ -217,9 +217,17 @@ class _VariationEditorState extends State<VariationEditor> {
                     for (final h in variationReference)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text(h.syntax, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
-                        subtitle: Text(h.meaning),
-                        trailing: ActionChip(label: Text(h.example), onPressed: () => _insert(h.example)),
+                        title: Text.rich(
+                          highlightSyntax(h.syntax, scheme),
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                        ),
+                        subtitle: Text.rich(
+                          highlightQuotes(h.meaning, scheme, code: const TextStyle(fontFamily: 'monospace')),
+                        ),
+                        trailing: ActionChip(
+                          label: Text.rich(highlightVariation(h.example, scheme)),
+                          onPressed: () => _insert(h.example),
+                        ),
                       ),
                   ],
                 ),

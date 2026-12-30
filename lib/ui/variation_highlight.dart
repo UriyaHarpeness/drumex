@@ -68,13 +68,14 @@ List<(String, TextStyle)> variationLegend(ColorScheme scheme) {
 
 /// Colors variation text: the change by what it does, instruments, positions and values. The words a
 /// [problem] is about (or its whole line) get a wavy underline in the error color; the lines of
-/// [hints] get a dotted one.
+/// [hints] get a dotted one. A [fragment] is a part of a change without its first word, like "on 2 and 4".
 TextSpan highlightVariation(
   String text,
   ColorScheme scheme, {
   TextStyle? style,
   VariationProblem? problem,
   List<VariationProblem> hints = const [],
+  bool fragment = false,
 }) {
   final colors = _styles(scheme);
   final error = TextStyle(
@@ -99,7 +100,7 @@ TextSpan highlightVariation(
       bad = column == null ? (0, line.length) : (column - 1, column - 1 + (problem.length ?? 1).clamp(1, line.length));
     }
     var offset = 0;
-    for (final (token, kind) in _classify(line)) {
+    for (final (token, kind) in _classify(line, fragment: fragment)) {
       final end = offset + token.length;
       var base = kind == null ? null : colors[kind];
       if (hinted.contains(l + 1) && kind != _Kind.comment) base = (base ?? const TextStyle()).merge(hint);
@@ -120,13 +121,87 @@ TextSpan highlightVariation(
   return TextSpan(style: style, children: children);
 }
 
+/// What the placeholders in the syntax of a change stand for.
+const _placeholders = {
+  'change': _Kind.edit,
+  'inst': _Kind.instrument, 'insts': _Kind.instrument, 'kind': _Kind.instrument, //
+  'where': _Kind.position, 'positions': _Kind.position, 'position': _Kind.position, 'bars': _Kind.position,
+  'duration': _Kind.position, 'grid': _Kind.position, 'slots': _Kind.position, 'group': _Kind.position,
+};
+
+final _syntaxToken = RegExp(r'<[^>]*>|[\[\]|,]|\s+|[^\s<>\[\]|,]+');
+
+/// Colors the syntax of a change, like `add <inst> on <positions>`: placeholders get
+/// the color of what they stand for.
+TextSpan highlightSyntax(String syntax, ColorScheme scheme, {TextStyle? style}) {
+  final colors = _styles(scheme);
+  final tokens = [for (final m in _syntaxToken.allMatches(syntax)) m[0]!];
+  final children = <InlineSpan>[];
+  var depth = 0;
+  // Whether a change can start here: at the start, and at an alternative outside brackets.
+  var starts = true;
+  var previous = '';
+  for (final (i, token) in tokens.indexed) {
+    if (token.trim().isEmpty) {
+      children.add(TextSpan(text: token));
+      continue;
+    }
+    if (token == '[') depth++;
+    if (token == ']') depth--;
+    final timeFollows = tokens.elementAtOrNull(i + 2) == 'time';
+    final _Kind kind;
+    if (const {'[', ']', '|', ','}.contains(token)) {
+      kind = _Kind.word;
+    } else if (token.startsWith('<')) {
+      kind = _placeholders[token.substring(1, token.length - 1)] ?? _Kind.value;
+    } else if (starts && variationVerbs.contains(token)) {
+      kind = _verbKind(token, scalesTime: timeFollows);
+    } else if (token == 'time' && (previous == 'half' || previous == 'double')) {
+      kind = _Kind.whole;
+    } else if (depth == 0 && previous == ',' && noteTechniques.contains(token)) {
+      kind = _Kind.edit;
+    } else if (depth > 0 && _placeholders.containsKey(token)) {
+      kind = _placeholders[token]!;
+    } else {
+      kind = _classify(token, fragment: true).single.$2 ?? _Kind.other;
+    }
+    children.add(TextSpan(text: token, style: colors[kind]));
+    starts = token == '|' && depth == 0;
+    previous = token;
+  }
+  return TextSpan(style: style, children: children);
+}
+
+final _quoted = RegExp('"([^"]+)"');
+
+/// Prose with the variation text it quotes colored, in [code] style.
+TextSpan highlightQuotes(String text, ColorScheme scheme, {TextStyle? style, TextStyle? code}) {
+  final children = <InlineSpan>[];
+  var from = 0;
+  for (final m in _quoted.allMatches(text)) {
+    final quote = m[1]!;
+    children
+      ..add(TextSpan(text: text.substring(from, m.start + 1)))
+      // One word, like "drag", is about a kind of note or a position rather than a whole change.
+      ..add(highlightVariation(quote, scheme, style: code, fragment: !quote.contains(' ')));
+    from = m.end - 1;
+  }
+  children.add(TextSpan(text: text.substring(from)));
+  return TextSpan(style: style, children: children);
+}
+
+_Kind _verbKind(String verb, {required bool scalesTime}) {
+  if (scalesTime || _wholePiece.contains(verb)) return _Kind.whole;
+  return _removals.contains(verb) ? _Kind.removal : _Kind.edit;
+}
+
 /// Splits a line into tokens (keeping spaces) with their kind; null for spaces.
-List<(String, _Kind?)> _classify(String line) {
+List<(String, _Kind?)> _classify(String line, {bool fragment = false}) {
   final hash = line.indexOf('#');
   final code = hash < 0 ? line : line.substring(0, hash);
   final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(code)) m[0]!];
   final out = <(String, _Kind?)>[];
-  String? verb;
+  String? verb = fragment ? '' : null;
   // "half time" and "double time" are changes of two words.
   final scalesTime = RegExp(r'^\s*(half|double)\s+time\b', caseSensitive: false).hasMatch(code);
   var whole = false;
@@ -142,15 +217,9 @@ List<(String, _Kind?)> _classify(String line) {
     if (verb == null) {
       verb = word;
       if (variationVerbs.contains(word)) {
-        whole = scalesTime || _wholePiece.contains(word);
-        out.add((
-          token,
-          whole
-              ? _Kind.whole
-              : _removals.contains(word)
-              ? _Kind.removal
-              : _Kind.edit,
-        ));
+        final kind = _verbKind(word, scalesTime: scalesTime);
+        whole = kind == _Kind.whole;
+        out.add((token, kind));
         continue;
       }
     } else if (scalesTime && word == 'time') {
@@ -186,7 +255,7 @@ List<(String, _Kind?)> _classify(String line) {
         word == 'a' && !_isArticle(tokens, i) ||
         _range.hasMatch(word)) {
       kind = _Kind.position;
-    } else if (noteKindWords.contains(word) && i > 0) {
+    } else if (noteKindWords.contains(word) && (fragment || i > 0)) {
       kind = _Kind.instrument;
     } else if (_dynamics.contains(word) || _value.hasMatch(token)) {
       kind = _Kind.value;
