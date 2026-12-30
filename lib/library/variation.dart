@@ -94,8 +94,8 @@ class _Op {
   _Op(this.line, this.run, {this.selection, this.adds, this.grid});
 }
 
-/// Every word that names a kind of note, for highlighting.
-final Set<String> noteKindWords = _kinds.keys.toSet();
+/// Every word that names a kind or style of note, for highlighting and completion.
+final Set<String> noteKindWords = {..._kinds.keys, ..._styleWords.keys};
 
 const _verbs = [
   'time',

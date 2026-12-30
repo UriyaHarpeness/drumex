@@ -49,6 +49,7 @@ void main() {
     expect(of('double time', 'time'), accents.value);
     expect(of('double rh by 1/16', 'double'), scheme.primary);
     expect(of('accent, ghost lh in turn', 'ghost'), scheme.primary);
+    expect(of('add -, ghost rd, -, accent rd in turn on every 1/32', 'accent'), scheme.tertiary);
     expect(of('sticking paradiddle', 'paradiddle'), accents.value);
   });
 
