@@ -1030,6 +1030,45 @@ pages:
       expect(applyVariation(parseTab('R | x.x. |\nL | .x.x |'), 'remove right').hits, hasLength(2));
     });
 
+    test('changes and added notes take turns', () {
+      final sn = parseTab('sn | xxxx xxxx xxxx xxxx |\nhh | x.x. x.x. x.x. x.x. |');
+      void same(String a, String b, [Pattern? on]) {
+        List<String> notes(String source) => [
+          for (final h in applyVariation(on ?? sn, source).hits)
+            '${h.time} ${h.instrument} ${h.modifiers} ${h.articulations} ${h.grace} ${h.buzz}',
+        ]..sort();
+        expect(notes(a), notes(b), reason: a);
+      }
+
+      same('accent, ghost sn in turn', 'accent sn on the first of every 2 sn\nghost sn on the second of every 2 sn');
+      same('accent, -, and flam sn in turn', 'accent sn on 1 of every 3 sn\nflam sn on 3 of every 3 sn');
+      same('accent, ghost sn in turn on 8ths', 'accent sn on beats\nghost sn on &');
+      same('accent, ghost sn on 8ths in turn', 'accent sn on beats\nghost sn on &');
+      same('open, close in turn', 'open hh on beats\nclose hh on &');
+      same(
+        'repeat 3\nadd hh, open hh, hf in turn on every 1/32',
+        'repeat 3\nadd hh on 1 of every 3/32\nadd open hh on 2 of every 3/32\nadd hf on 3 of every 3/32',
+      );
+      same('add rd, bell rd, - in turn on every 16th', 'add rd on 1 of every 3/16\nadd bell rd on 2 of every 3/16');
+      same('replace sn with t1, - in turn', 'replace sn with t1 on 8ths');
+      // Without a comma it still picks the ghost notes.
+      same('ghost sn on &\naccent ghost sn', 'accent sn on &');
+      for (final (source, message) in [
+        ('accent, ghost sn', 'add "in turn"'),
+        ('add hh, hf on beats', 'add "in turn"'),
+        ('accent sn in turn', 'at least two steps'),
+        ('add -, - in turn on beats', 'every step is "-"'),
+        ('accent, tempo sn in turn', 'take turns'),
+        ('remove sn in turn', 'after "in"'),
+      ]) {
+        expect(
+          () => Variation.parse(source),
+          throwsA(isA<SourceError>().having((e) => e.message, 'message', contains(message))),
+          reason: source,
+        );
+      }
+    });
+
     test('replace in turn', () {
       final p = applyVariation(
         parseTab('sn | X.x.X.x.X.x.X.x. |\nbd | x.......x....... |'),

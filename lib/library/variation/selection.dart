@@ -31,12 +31,20 @@ class _Selection {
   (_InstPos, _InstPos)? between;
   String? withInst;
   String? withoutInst;
+
+  /// Whether the steps before it take turns ("accent, ghost sn in turn").
+  bool inTurn = false;
   _Kind? withKind;
   _Kind? withoutKind;
 
   bool get hasWhere =>
       on.isNotEmpty || except.isNotEmpty || bars != null || between != null || withInst != null || withoutInst != null;
 }
+
+/// Deals [steps] out over [times] in order, starting over after the last one. Turns run across barlines.
+Map<Fraction, T> _turns<T>(Iterable<Fraction> times, List<T> steps) => {
+  for (final (k, time) in times.indexed) time: steps[k % steps.length],
+};
 
 /// Resolves a selection against a pattern.
 class _Resolver {

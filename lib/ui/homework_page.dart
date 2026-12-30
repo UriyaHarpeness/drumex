@@ -33,7 +33,6 @@ class AssignmentCard extends StatelessWidget {
       if (a.date != null) 'Given ${shortDate(a.date!)}',
       if (a.due != null) 'due ${shortDate(a.due!)}',
     ].join(', ');
-    final log = PracticeScope.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       color: expanded ? theme.colorScheme.primaryContainer : null,
@@ -48,15 +47,28 @@ class AssignmentCard extends StatelessWidget {
                   ? null
                   : Text([if (dates.isNotEmpty) dates, ?a.notes].join('\n')),
             ),
-            for (final versions in _entries(a.items)) _entry(context, versions, log),
+            for (final versions in _entries(a.items)) _EntryView(versions, clickSound: clickSound),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _entry(BuildContext context, List<AssignmentItem> versions, PracticeLog? log) {
+/// One entry of a lesson: the exercise and its setup, then each version to play.
+class _EntryView extends StatelessWidget {
+  final List<AssignmentItem> versions;
+  final ClickSound clickSound;
+
+  /// Off where everything is about the same exercise.
+  final bool named;
+
+  const _EntryView(this.versions, {required this.clickSound, this.named = true});
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final log = PracticeScope.of(context);
     final first = versions.first;
     final exercise = first.exercise;
     final details = [
@@ -73,20 +85,21 @@ class AssignmentCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        [
-                          exercise?.titleWithBook ?? '${first.exerciseId} (missing)',
-                          if (first.item != null) 'No. ${first.item}',
-                        ].join(', '),
-                        style: theme.textTheme.titleSmall,
+                if (named)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            exercise?.titleWithBook ?? '${first.exerciseId} (missing)',
+                            if (first.item != null) 'No. ${first.item}',
+                          ].join(', '),
+                          style: theme.textTheme.titleSmall,
+                        ),
                       ),
-                    ),
-                    if (exercise?.pad == true) const PadBadge(),
-                  ],
-                ),
+                      if (exercise?.pad == true) const PadBadge(),
+                    ],
+                  ),
                 if (details.isNotEmpty) Text(details, style: theme.textTheme.bodySmall),
                 if (first.note != null) Text(first.note!, style: theme.textTheme.bodySmall),
                 if (first.start case final start?)
@@ -154,12 +167,76 @@ class AssignmentCard extends StatelessWidget {
   );
 }
 
-/// All homework lessons, searchable and filterable by book/collection.
+/// One entry of a lesson, with what the homework page needs to find it.
+class _Entry {
+  final Assignment lesson;
+
+  /// Counted from the oldest lesson, so that it stays the same when a new one is added.
+  final int number;
+  final List<AssignmentItem> versions;
+
+  /// Everything a search looks in, in lower case.
+  final String text;
+
+  _Entry(this.lesson, this.number, this.versions) : text = _textOf(lesson, versions);
+
+  Exercise? get exercise => versions.first.exercise;
+
+  static String _textOf(Assignment lesson, List<AssignmentItem> versions) {
+    final first = versions.first;
+    final exercise = first.exercise;
+    return [
+      if (lesson.isTitled) lesson.title,
+      ?lesson.notes,
+      first.exerciseId,
+      ?exercise?.title,
+      ?exercise?.titleWithBook,
+      ?exercise?.collection.title,
+      ?exercise?.collection.author,
+      ?first.note,
+      for (final v in versions) ...v.summary,
+    ].join(' ').toLowerCase();
+  }
+}
+
+/// What is typed in the search: words that all have to be there, and "lesson 12" or "#12".
+class _Query {
+  static final _lesson = RegExp(r'(?:\blesson\s*|#)(\d+)');
+  static final _number = RegExp(r'^\d+$');
+
+  final int? lesson;
+  final List<Pattern> _words;
+
+  _Query._(this.lesson, this._words);
+
+  factory _Query(String typed) {
+    final text = typed.toLowerCase();
+    return _Query._(int.tryParse(_lesson.firstMatch(text)?[1] ?? ''), [
+      for (final word in text.replaceAll(_lesson, ' ').split(RegExp(r'\s+')))
+        // A number is a page or a tempo: "3" isn't in "13" or "1/3".
+        if (word.isNotEmpty) _number.hasMatch(word) ? RegExp('(?<![\\d/])$word(?![\\d/])') : word,
+    ]);
+  }
+
+  bool get isEmpty => lesson == null && _words.isEmpty;
+
+  bool matches(_Entry e) => (lesson == null || e.number == lesson) && _words.every(e.text.contains);
+}
+
+/// Every homework lesson, newest first, or every page that was given with the lessons it was in.
+/// Made for years of lessons: a lesson is a line until it is opened, and a search shows only what
+/// it found. With [exercise], shows only what was given on it.
 class HomeworkPage extends StatefulWidget {
   final List<Assignment> homework;
   final ClickSound clickSound;
+  final Exercise? exercise;
 
-  const HomeworkPage({super.key, required this.homework, required this.clickSound});
+  const HomeworkPage({super.key, required this.homework, required this.clickSound, this.exercise});
+
+  static Route<void> route({required List<Assignment> homework, required ClickSound clickSound, Exercise? exercise}) =>
+      MaterialPageRoute(
+        builder: (_) => HomeworkPage(homework: homework, clickSound: clickSound, exercise: exercise),
+      );
 
   @override
   State<HomeworkPage> createState() => _HomeworkPageState();
@@ -168,6 +245,16 @@ class HomeworkPage extends StatefulWidget {
 class _HomeworkPageState extends State<HomeworkPage> {
   final _search = TextEditingController();
   String? _book;
+  bool _byPage = false;
+
+  late final List<_Entry> _all = [
+    for (final (i, lesson) in widget.homework.indexed)
+      for (final versions in _entries(lesson.items))
+        if (widget.exercise == null || versions.first.exerciseId == widget.exercise!.fullId)
+          _Entry(lesson, widget.homework.length - i, versions),
+  ];
+
+  late final Set<String> _books = {for (final e in _all) ?e.exercise?.collection.title};
 
   @override
   void initState() {
@@ -181,47 +268,35 @@ class _HomeworkPageState extends State<HomeworkPage> {
     super.dispose();
   }
 
-  List<String> get _books {
-    final seen = <String>[];
-    for (final a in widget.homework) {
-      for (final item in a.items) {
-        final title = item.exercise?.collection.title;
-        if (title != null && !seen.contains(title)) seen.add(title);
-      }
-    }
-    return seen;
-  }
-
-  bool _matches(Assignment a, List<String> words) {
-    if (_book != null && !a.items.any((i) => i.exercise?.collection.title == _book)) return false;
-    if (words.isEmpty) return true;
-    final haystack = [
-      a.title,
-      ?a.notes,
-      for (final i in a.items) ...[
-        i.exerciseId,
-        ?i.exercise?.title,
-        ?i.exercise?.titleWithBook,
-        ?i.exercise?.collection.title,
-        ?i.exercise?.collection.author,
-        ...i.summary,
-        ?i.note,
-      ],
-    ].join(' ').toLowerCase();
-    return words.every(haystack.contains);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final words = _search.text.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final books = _books;
-    final shown = [
-      for (final a in widget.homework)
-        if (_matches(a, words)) a,
+    final query = _Query(_search.text);
+    final found = [
+      for (final e in _all)
+        if ((_book == null || e.exercise?.collection.title == _book) && query.matches(e)) e,
     ];
+    final exercise = widget.exercise;
     return GoBackOnEscape(
       child: Scaffold(
-        appBar: AppBar(title: Text('Homework (${widget.homework.length})')),
+        appBar: AppBar(
+          title: Text(exercise?.titleWithBook ?? 'Homework'),
+          actions: [
+            if (exercise == null)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Lessons')),
+                    ButtonSegment(value: true, label: Text('Pages')),
+                  ],
+                  selected: {_byPage},
+                  onSelectionChanged: (s) => setState(() => _byPage = s.single),
+                ),
+              ),
+          ],
+        ),
         body: Column(
           children: [
             Padding(
@@ -230,7 +305,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
                 controller: _search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search books, authors, pages, changes',
+                  hintText: exercise == null ? 'Search books, pages, changes, lesson 12' : 'Search changes',
                   isDense: true,
                   border: const OutlineInputBorder(),
                   suffixIcon: _search.text.isEmpty
@@ -239,48 +314,165 @@ class _HomeworkPageState extends State<HomeworkPage> {
                 ),
               ),
             ),
-            if (books.length > 1)
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: const Text('All'),
-                        selected: _book == null,
-                        onSelected: (_) => setState(() => _book = null),
-                      ),
-                    ),
-                    for (final b in books)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
-                          label: Text(b),
-                          selected: _book == b,
-                          onSelected: (_) => setState(() => _book = _book == b ? null : b),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+            if (_books.length > 1) _bookFilter(),
             Expanded(
-              child: shown.isEmpty
-                  ? const Center(child: Text('No lessons match'))
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: shown.length,
-                      itemBuilder: (context, i) => AssignmentCard(
-                        assignment: shown[i],
-                        clickSound: widget.clickSound,
-                        expanded: i == 0 && words.isEmpty && _book == null,
-                      ),
-                    ),
+              child: found.isEmpty
+                  ? const Center(child: Text('No homework matches'))
+                  : _byPage
+                  ? _pageList(found)
+                  : _lessonList(found, open: !query.isEmpty || exercise != null),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _bookFilter() => SizedBox(
+    height: 44,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        for (final book in [null, ..._books])
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: FilterChip(
+              label: Text(book ?? 'All'),
+              selected: _book == book,
+              onSelected: (_) => setState(() => _book = _book == book ? null : book),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// The lessons with [found] entries: a line each, or with what was found in them when [open].
+  Widget _lessonList(List<_Entry> found, {required bool open}) {
+    final lessons = <int, List<_Entry>>{};
+    for (final e in found) {
+      (lessons[e.number] ??= []).add(e);
+    }
+    final list = lessons.values.toList();
+    return ListView.builder(
+      // A list of its own for each way to show it, so each keeps its place.
+      key: PageStorageKey(open ? 'found' : 'lessons'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: list.length,
+      itemBuilder: (context, i) => open ? _foundIn(context, list[i]) : _lesson(context, list[i]),
+    );
+  }
+
+  static String? _about(Assignment lesson) {
+    final lines = [if (lesson.date != null) 'Given ${shortDate(lesson.date!, withYear: true)}', ?lesson.notes];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
+  Widget _lesson(BuildContext context, List<_Entry> entries) {
+    final theme = Theme.of(context);
+    final _Entry(:lesson, :number) = entries.first;
+    return ExpansionTile(
+      key: PageStorageKey(number),
+      leading: SizedBox(
+        width: 36,
+        child: Text('$number', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+      ),
+      title: Text(lesson.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        _about(lesson) ?? {for (final e in entries) e.versions.first.summary.join('; ')}.join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final e in entries) _EntryView(e.versions, clickSound: widget.clickSound)],
+    );
+  }
+
+  Widget _foundIn(BuildContext context, List<_Entry> entries) {
+    final _Entry(:lesson, :number) = entries.first;
+    final about = _about(lesson);
+    final single = widget.exercise != null;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            title: Text(single ? 'Lesson $number' : 'Lesson $number · ${lesson.title}'),
+            subtitle: about == null ? null : Text(about),
+          ),
+          for (final e in entries) _EntryView(e.versions, clickSound: widget.clickSound, named: !single),
+        ],
+      ),
+    );
+  }
+
+  /// The pages in [found], book by book, each opening everything that was given on it.
+  Widget _pageList(List<_Entry> found) {
+    final books = <String, Map<String, List<_Entry>>>{};
+    for (final e in found) {
+      final book = books[e.exercise?.collection.title ?? 'Missing'] ??= {};
+      (book[e.versions.first.exerciseId] ??= []).add(e);
+    }
+    final rows = <Widget Function(BuildContext)>[
+      for (final MapEntry(key: book, value: pages) in books.entries) ...[
+        (context) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(book, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        for (final entries in pages.values.toList()..sort(_byPageNumber)) (_) => _page(entries),
+      ],
+    ];
+    return ListView.builder(
+      key: const PageStorageKey('pages'),
+      padding: const EdgeInsets.only(bottom: 8),
+      itemCount: rows.length,
+      itemBuilder: (context, i) => rows[i](context),
+    );
+  }
+
+  static int _byPageNumber(List<_Entry> a, List<_Entry> b) =>
+      (a.first.exercise?.page ?? 0).compareTo(b.first.exercise?.page ?? 0);
+
+  Widget _page(List<_Entry> entries) {
+    final exercise = entries.first.exercise;
+    final lessons = {for (final e in entries) e.number};
+    return ListTile(
+      title: Text(exercise?.title ?? entries.first.versions.first.exerciseId),
+      subtitle: Text(
+        lessons.length == 1
+            ? 'In lesson ${lessons.single}'
+            : 'In ${lessons.length} lessons, last in lesson ${lessons.first}',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      enabled: exercise != null,
+      onTap: () =>
+          Navigator.of(context)
+              .push(HomeworkPage.route(homework: widget.homework, clickSound: widget.clickSound, exercise: exercise)),
+    );
+  }
+}
+
+/// On an exercise that was given as homework: opens everything that was given on it.
+class HomeworkLink extends StatelessWidget {
+  final Exercise exercise;
+  final ClickSound clickSound;
+
+  const HomeworkLink({super.key, required this.exercise, required this.clickSound});
+
+  @override
+  Widget build(BuildContext context) {
+    final homework = exercise.collection.library.homework;
+    final count = homework.where((a) => a.items.any((i) => i.exerciseId == exercise.fullId)).length;
+    if (count == 0) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        icon: const Icon(Icons.assignment_outlined, size: 18),
+        label: Text(count == 1 ? 'In 1 homework lesson' : 'In $count homework lessons'),
+        onPressed: () =>
+            Navigator.of(context)
+                .push(HomeworkPage.route(homework: homework, clickSound: clickSound, exercise: exercise)),
       ),
     );
   }

@@ -13,14 +13,12 @@ homework:
           - double rh by 1/16
           - double rh by 1/32
       - exercise: mini-monster/13, 15
+        tempo: 65
         variations:
           - |
             repeat 3
             remove hh
-            add hh on 1 of every 3/32
-            add open hh on 2 of every 3/32
-            add hf on 3 of every 3/32
-            tempo 65
+            add hh, open hh, hf in turn on every 1/32
       - exercise: mini-monster/1
         tempo: 90
         start: |
@@ -52,23 +50,17 @@ homework:
           -
           - double rh by 1/16
           - double rh by 1/32
-          - |
-            accent lh on the first of every 2 lh
-            ghost lh on the second of every 2 lh
+          - accent, ghost lh in turn
           - |
             double rh by 1/16
-            accent lh on the first of every 2 lh
-            ghost lh on the second of every 2 lh
+            accent, ghost lh in turn
           - |
             double rh by 1/32
-            accent lh on the first of every 2 lh
-            ghost lh on the second of every 2 lh
+            accent, ghost lh in turn
       - exercise: the-new-breed/16
         start: |
           replace sn with bd
-          add hh on 1 of every 3/32
-          add open hh on 2 of every 3/32
-          add hf on 3 of every 3/32
+          add hh, open hh, hf in turn on every 1/32
           add sn on backbeat
         variations:
           - tempo 65
@@ -79,11 +71,33 @@ homework:
             double bd by 1/32
             tempo 55
       - exercise: mini-monster/6, 7
+        tempo: 65
         variations:
           - |
             repeat 3
             remove hh
-            add hh on 1 of every 3/32
-            add open hh on 2 of every 3/32
-            add hf on 3 of every 3/32
-            tempo 65
+            add hh, open hh, hf in turn on every 1/32
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        tempo: 130
+        variations:
+          - |
+            swap sn with rh
+            add lh on 1, 3, 5, and 6 of every 7/16
+      - exercise: mini-monster/1, 8, 9
+        tempo: 60
+        variations:
+          - |
+            repeat 3
+            remove hh
+            add hh, open hh, hf in turn on every 1/32
+      - exercise: the-new-breed/16
+        tempo: 60
+        variations:
+          - |
+            repeat 3
+            replace sn with bd
+            add hh, open hh, hf in turn on every 1/32
+            add sn on backbeat

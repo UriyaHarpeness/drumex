@@ -210,11 +210,9 @@ class _LibraryPageState extends State<LibraryPage> {
                 Expanded(child: Text('Homework', style: theme.textTheme.titleMedium)),
                 if (homework.length > 1)
                   TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => HomeworkPage(homework: homework, clickSound: widget.clickSound),
-                      ),
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .push(HomeworkPage.route(homework: homework, clickSound: widget.clickSound)),
                     child: Text('All homework (${homework.length})'),
                   ),
               ],

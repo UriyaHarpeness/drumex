@@ -371,6 +371,8 @@ as `add hh on 4let with splash` where no splash plays there; the library tests f
 | `swing [16ths]` / `straight` | `swing` |
 | `replace <inst> with <inst> [where]` | `replace hh with ride on beats` |
 | `replace <inst> with <inst>, <inst>... in turn` | `replace accented sn with t1, t2, ft in turn` (each note goes to the next drum, across barlines) |
+| `<change>, <change>... [inst] in turn [where]` | `accent, ghost lh in turn` (accent the first, ghost the second, and so on; `-` leaves a note as it is) |
+| `add <inst>, <inst>... in turn on <positions>` | `add hh, open hh, hf in turn on every 1/32` (one note at each position; `-` leaves it empty) |
 | `swap <inst> and <inst>` | `swap sn and bd` |
 | `add [techniques] <inst> on <positions> [in <bars>]` | `add hf on 2 and 4`, `add buzz sn on 2 and 4`, `add accented flam sn on 4`, `add crash with bd on 1 in bar 1` |
 | `remove [inst] [where]` | `remove sn except on 2 and 4` |
@@ -521,7 +523,8 @@ empty `-` is the version with nothing added). Add `swap-hands: true` to also gen
 
 `title:` and `date:` are optional. Undated lessons keep their order in the file (newest at the top)
 and get a label from their exercises. The newest lesson is shown on the home screen; "All homework"
-opens the full searchable list. A key the app doesn't know (`swap-hand:`) is reported as a problem.
+opens the full list, by lesson or by page, with a search. Lessons are numbered from the oldest (the last
+one in the file), so a new lesson at the top doesn't change the numbers of the others. A key the app doesn't know (`swap-hand:`) is reported as a problem.
 
 ## Formatting
 

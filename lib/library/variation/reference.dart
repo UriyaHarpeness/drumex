@@ -23,6 +23,18 @@ const variationReference = <VariationHelp>[
     meaning: 'Take turns: the first note goes to the first drum, the next to the second, and so on, across barlines.',
   ),
   (
+    syntax: 'accent, ghost [inst] in turn [where]',
+    example: 'accent, ghost sn in turn',
+    meaning:
+        'Take turns between changes: accent the first note, ghost the second, accent the third… Works with any '
+        'number of techniques; "-" leaves a note as it is ("accent, -, - sn in turn").',
+  ),
+  (
+    syntax: 'add <inst>, <inst>... in turn on <positions>',
+    example: 'add hh, open hh, hf in turn on every 1/32',
+    meaning: 'Take turns between added notes, one at each position; "-" leaves a position empty.',
+  ),
+  (
     syntax: 'replace left-hand <inst> with <inst>',
     example: 'replace left-hand sn with ft',
     meaning: 'Move one hand around the kit (after a sticking, or with the sticking row of a tab).',

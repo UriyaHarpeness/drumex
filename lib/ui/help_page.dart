@@ -98,8 +98,8 @@ const _guide = [
     Icons.home_outlined,
     'Find something to practice',
     [
-      'Homework from your teacher comes first, with the tempo and variations to use; “All homework” has the '
-          'earlier lessons. Below it are the collections, grouped by what they work on. Search finds exercises '
+      'Homework from your teacher comes first, with the tempo and variations to use; “All homework” has every '
+          'lesson, and every page with the lessons it was in. Below it are the collections, grouped by what they work on. Search finds exercises '
           'by title, tag or level.',
     ],
   ),

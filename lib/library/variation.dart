@@ -143,6 +143,13 @@ const _verbs = [
   'use',
 ];
 
+/// Changes to how a note is played, which can take turns: "accent, ghost sn in turn".
+final Set<String> noteTechniques = {
+  ..._techniques.keys,
+  for (final e in _verbAliases.entries)
+    if (_techniques.containsKey(e.value)) e.key,
+};
+
 /// Every word that can start a change, for highlighting.
 final Set<String> variationVerbs = {
   ..._verbs,

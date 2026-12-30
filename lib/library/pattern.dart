@@ -1,4 +1,5 @@
 import 'package:drum_notation/drum_notation.dart';
+import 'package:flutter/foundation.dart' show mergeSort;
 
 /// Ornaments written before a note.
 enum Grace { flam, drag, ruff }
@@ -104,8 +105,15 @@ class Pattern {
     this.tempo,
     this.swing = SwingFeel.none,
     this.labels = const {},
-  }) : hits = List.unmodifiable([...hits]..sort((a, b) => a.time.compareTo(b.time))),
+  }) : hits = List.unmodifiable(_byTime(hits)),
        time = time ?? (bars.isNotEmpty ? bars.first.time : TimeSignature.fourFour);
+
+  /// Notes at the same time keep their order, which List.sort doesn't promise.
+  static List<Hit> _byTime(List<Hit> hits) {
+    final out = [...hits];
+    mergeSort(out, compare: (a, b) => a.time.compareTo(b.time));
+    return out;
+  }
 
   /// An empty pattern of [count] bars.
   factory Pattern.rest(TimeSignature time, [int count = 1]) =>

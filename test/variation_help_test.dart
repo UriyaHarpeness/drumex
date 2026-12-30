@@ -124,6 +124,10 @@ void main() {
     });
 
     test('replace only the word being typed', () {
+      expect(after('accent, '), contains('ghost'));
+      expect(after('accent, ghost sn '), contains('in turn'));
+      expect(after('add hh, ', playing: {'hihat'}), contains('hh'));
+      expect(after('add hh, hf in '), contains('turn'));
       final c = completionsFor('replace hh with ri').first;
       expect('replace hh with ri'.replaceRange(c.start, null, c.text), startsWith('replace hh with ri'));
       expect(c.start, 'replace hh with '.length);

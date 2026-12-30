@@ -73,6 +73,19 @@ List<Completion> completionsFor(String line, {Set<String> playing = const {}, It
 
   final verb = before.first;
   final last = before.last;
+  // Steps that take turns: "accent, ghost sn in turn", "add hh, hf in turn on 8ths".
+  final steps = line.contains(',') && !before.contains('turn') && !before.any(const {'on', 'at', 'every'}.contains);
+  if (steps && line.substring(0, start).trimRight().endsWith(',')) {
+    if (noteTechniques.contains(verb)) {
+      words(variationVerbs.where((v) => noteTechniques.contains(v) && !before.contains(v)));
+      return out;
+    }
+    if (verb == 'add' || verb == 'replace') {
+      instruments();
+      if (verb == 'add') words(_techniques);
+      return out;
+    }
+  }
   final clause = before.lastWhere(
     const {'on', 'at', 'except', 'in', 'with', 'without', 'between'}.contains,
     orElse: () => '',
@@ -96,6 +109,7 @@ List<Completion> completionsFor(String line, {Set<String> playing = const {}, It
   } else if (const {'on', 'at', 'except'}.contains(last)) {
     words(_positions);
   } else if (last == 'in') {
+    if (steps) words(const ['turn']);
     words(_bars);
   } else if (last == 'of') {
     words(before.contains('last') ? const ['beat', 'beats', 'every'] : const ['every']);
@@ -125,6 +139,7 @@ List<Completion> completionsFor(String line, {Set<String> playing = const {}, It
     }
   } else {
     // Something complete came before: a new clause, or the rest of the change.
+    if (steps && (verb == 'add' || verb == 'replace' || noteTechniques.contains(verb))) words(const ['in turn']);
     const usual = ['on', 'in', 'with', 'without', 'except'];
     final missing = switch (verb) {
       'replace' || 'change' || 'fill' when !before.contains('with') => const ['with'],

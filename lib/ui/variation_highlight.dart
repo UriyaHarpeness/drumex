@@ -13,7 +13,7 @@ enum _Kind { verb, instrument, position, value, word, comment, other }
 const _words = {
   'on', 'at', 'with', 'without', 'except', 'but', 'not', 'in', 'bar', 'bars', 'by', 'as', 'and', 'of', //
   'the', 'to', 'for', 'last', 'first', 'odd', 'even', 'earlier', 'later', 'continuous', 'left', 'right',
-  'only', 'every', 'a', 'an', 'after', 'before', 'from', 'times', 'x', 'between', 'natural',
+  'only', 'every', 'a', 'an', 'after', 'before', 'from', 'times', 'x', 'between', 'natural', 'turn', '-',
 };
 
 const _positionWords = {
@@ -96,6 +96,8 @@ List<(String, _Kind?)> _classify(String line) {
   final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(code)) m[0]!];
   final out = <(String, _Kind?)>[];
   String? verb;
+  // Until something else comes, words after a comma are more changes ("accent, ghost sn in turn").
+  var changes = true;
   for (var i = 0; i < tokens.length; i++) {
     final token = tokens[i];
     if (token.trim().isEmpty || token == ',') {
@@ -109,6 +111,13 @@ List<(String, _Kind?)> _classify(String line) {
         out.add((token, _Kind.verb));
         continue;
       }
+    }
+    if (changes && i > 0 && noteTechniques.contains(verb)) {
+      if (noteTechniques.contains(word) && tokens.sublist(0, i).lastWhere((t) => t.trim().isNotEmpty) == ',') {
+        out.add((token, _Kind.verb));
+        continue;
+      }
+      changes = word == '-' || word == 'and';
     }
     // Instrument names can be up to three words ("hi-hat foot").
     final span = _instrumentSpan(tokens, i);
@@ -147,8 +156,8 @@ int _instrumentSpan(List<String> tokens, int i) {
   for (var words = 3; words >= 1; words--) {
     final parts = <String>[];
     var j = i;
-    while (j < tokens.length && parts.length < words) {
-      if (tokens[j].trim().isNotEmpty && tokens[j] != ',') parts.add(tokens[j].toLowerCase());
+    while (j < tokens.length && parts.length < words && tokens[j] != ',') {
+      if (tokens[j].trim().isNotEmpty) parts.add(tokens[j].toLowerCase());
       j++;
     }
     if (parts.length == words && instrumentFor(parts.join(' ')) != null) return j - i;

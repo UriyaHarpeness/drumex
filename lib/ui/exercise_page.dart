@@ -15,6 +15,7 @@ import '../tap_tempo.dart';
 import 'common.dart';
 import 'exercise_editor.dart';
 import 'help_page.dart';
+import 'homework_page.dart';
 import 'image_export.dart';
 import 'item_picker.dart';
 import 'my_exercises.dart';
@@ -598,11 +599,17 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       custom: _custom,
       error: _error,
       wide: wide,
-      history: PracticeSummary(
-        exerciseId: _exercise.fullId,
-        exerciseTitle: _exercise.title,
-        version: _version,
-        onUseTempo: _useTempo,
+      history: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PracticeSummary(
+            exerciseId: _exercise.fullId,
+            exerciseTitle: _exercise.title,
+            version: _version,
+            onUseTempo: _useTempo,
+          ),
+          HomeworkLink(exercise: _exercise, clickSound: widget.clickSound),
+        ],
       ),
       onToggle: _toggleVariation,
       onEditCustom: _exercise.supportsVariations ? _editCustom : null,

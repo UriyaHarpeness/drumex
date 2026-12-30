@@ -181,10 +181,21 @@ void main() {
     await tester.tap(find.text('All homework (2)'));
     await tester.pumpAndSettle();
     expect(find.text('The New Breed p. 16 · Mini-Monster Book of Rock Drumming p. 13, 15'), findsOneWidget);
+    // A lesson is a line until it is opened.
+    expect(find.text('The New Breed, p. 16'), findsNothing);
+    await tester.tap(find.textContaining('The New Breed p. 16 ·'));
+    await tester.pumpAndSettle();
     expect(find.text('The New Breed, p. 16'), findsOneWidget);
     expect(find.text('Mini-Monster Book of Rock Drumming, p. 13'), findsOneWidget);
     expect(find.text('Basic version'), findsOneWidget);
     expect(find.text('Swapped'), findsNWidgets(2));
+    // Only what was found: a page number isn't part of another number, or of another page's entry.
+    for (final (query, pages) in [('monster 13', 1), ('monster 3', 0), ('lesson 1 monster', 2), ('#2', 0)]) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Drumming, p.'), findsNWidgets(pages), reason: query);
+      expect(find.text('The New Breed, p. 16'), findsNothing, reason: query);
+    }
     await tester.enterText(find.byType(TextField), 'chester');
     await tester.pumpAndSettle();
     expect(find.text('Lesson 2'), findsNothing);
@@ -194,6 +205,25 @@ void main() {
       tester.widget<ExercisePage>(find.byType(ExercisePage)).initialCustom,
       'swap sn with rh\ndouble rh by 1/16\nlead left',
     );
+  });
+
+  testWidgets('the homework page lists pages, and an exercise links to its homework', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('All homework (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pages'));
+    await tester.pumpAndSettle();
+    expect(find.text('In lesson 2'), findsOneWidget);
+    expect(find.text('In lesson 1'), findsNWidgets(3));
+    await tester.tap(find.textContaining('Page 16'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lesson 1'), findsOneWidget);
+    await tester.tap(find.text('Basic version'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('In 1 homework lesson'));
+    await tester.tap(find.text('In 1 homework lesson'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lesson 1'), findsOneWidget);
   });
 
   testWidgets('practice sheet changes tempo and click timing', (tester) async {

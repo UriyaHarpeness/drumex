@@ -429,12 +429,15 @@ class AssignmentItem {
 /// One homework assignment (a lesson's worth of exercises).
 class Assignment {
   final String title;
+
+  /// Whether the title was written, rather than made from the exercises.
+  final bool isTitled;
   final DateTime? date;
   final DateTime? due;
   final String? notes;
   final List<AssignmentItem> items;
 
-  const Assignment({required this.title, this.date, this.due, this.notes, this.items = const []});
+  const Assignment({required this.title, this.isTitled = true, this.date, this.due, this.notes, this.items = const []});
 }
 
 /// A `set:` entry waiting for every file's variation sets.
@@ -1097,6 +1100,7 @@ class Library {
         homework.add(
           Assignment(
             title: _string(node, 'title', file) ?? _assignmentTitle(items),
+            isTitled: node['title'] != null,
             date: _date(node, 'date', file),
             due: _date(node, 'due', file),
             notes: _string(node, 'notes', file)?.trim(),

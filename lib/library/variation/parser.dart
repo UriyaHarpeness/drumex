@@ -33,6 +33,9 @@ class _Parser {
     throw SourceError(message, line: line, column: span?.$1, length: span?.$2);
   }
 
+  /// Whether a comma follows token [k].
+  bool _commaAfter(int k) => k + 1 < t.length && text.substring(_spans[k].$2, _spans[k + 1].$1).contains(',');
+
   String? get peek => i < t.length ? t[i] : null;
 
   bool accept(String word) {
@@ -58,7 +61,7 @@ class _Parser {
   /// The longest instrument name starting here.
   String? instrument() {
     for (var n = 3; n >= 1; n--) {
-      if (i + n > t.length) continue;
+      if (i + n > t.length || Iterable<int>.generate(n - 1, (k) => i + k).any(_commaAfter)) continue;
       final id = instrumentFor(t.sublist(i, i + n).join(' '));
       if (id != null) {
         i += n;
@@ -541,8 +544,34 @@ class _Parser {
     return _Bars(ranges);
   }
 
-  /// Instruments (optional) then where-clauses.
-  _Selection selection({bool instruments = true}) {
+  /// The steps of "a, b, - in turn", each read by [step] (null for "-", which skips a turn).
+  List<T?> _steps<T extends Object>(T Function() step, [T? first]) {
+    T? next() => accept('-') ? null : step();
+    final out = <T?>[first ?? next()];
+    while (!done && (_commaAfter(i - 1) || peek == 'and' || peek == 'then')) {
+      if (!accept('and')) accept('then');
+      out.add(next());
+    }
+    return out;
+  }
+
+  /// Fails unless several [steps] come with "in turn", and one comes without it.
+  void _checkTurns(List<Object?> steps, _Selection s, String usage) {
+    if (steps.length > 1 && !s.inTurn) {
+      fail('to alternate between these, add "in turn" — usage: $usage', from: 0, to: i);
+    }
+    if (steps.length == 1 && s.inTurn) fail('"in turn" needs at least two steps — usage: $usage', from: 0, to: i);
+    if (steps.nonNulls.isEmpty) fail('every step is "-" — usage: $usage', from: 0, to: i);
+  }
+
+  bool _acceptInTurn() {
+    if (peek != 'in' || i + 1 >= t.length || !const {'turn', 'turns', 'order'}.contains(t[i + 1])) return false;
+    i += 2;
+    return true;
+  }
+
+  /// Instruments (optional) then where-clauses, with "in turn" among them when [turns] is set.
+  _Selection selection({bool instruments = true, bool turns = false}) {
     final s = _Selection();
     if (instruments) {
       s.kind = kind();
@@ -550,7 +579,9 @@ class _Parser {
       if (s.instruments == null) _notesWord();
     }
     while (!done) {
-      if (accept('on') || accept('at')) {
+      if (turns && !s.inTurn && _acceptInTurn()) {
+        s.inTurn = true;
+      } else if (accept('on') || accept('at')) {
         s.on.addAll(positions());
       } else if (accept('except') || accept('but') || accept('not')) {
         accept('on');
@@ -774,19 +805,9 @@ class _Parser {
     final kind = this.kind();
     final from = instruments() ?? fail('missing instrument — usage: $usage');
     if (!accept('with') && !accept('by') && !accept('to')) fail('usage: $usage');
-    final to = [requireInstrument(usage)];
-    while (!done) {
-      final save = i;
-      if (!accept('and')) accept('then');
-      final next = instrument();
-      if (next == null) {
-        i = save;
-        break;
-      }
-      to.add(next);
-    }
-    if (peek == 'in' && i + 1 < t.length && const {'turn', 'turns', 'order'}.contains(t[i + 1])) i += 2;
-    final s = selection(instruments: false)
+    final to = _steps(() => requireInstrument(usage));
+    if (to.nonNulls.isEmpty) fail('every step is "-" — usage: $usage');
+    final s = selection(instruments: false, turns: true)
       ..instruments = from
       ..kind = kind;
     end(usage);
@@ -797,17 +818,24 @@ class _Parser {
         for (final h in p.hits)
           if (r.hit(h)) h.time,
       }.toList()..sort();
-      final turn = {for (final (k, t) in times.indexed) t: to[k % to.length]};
-      return _dedupe(p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? _moveTo(h, turn[h.time]!) : h]));
+      final turn = _turns(times, to);
+      return _dedupe(
+        p.copyWith(
+          hits: [
+            for (final h in p.hits)
+              if (turn[h.time] case final instrument? when r.hit(h)) _moveTo(h, instrument) else h,
+          ],
+        ),
+      );
     }, selection: s);
   }
 
   _Op _add() {
-    const usage = 'add <inst> on <positions> [in <bars>] | add <inst> with <inst>';
-    final style = _style();
-    final inst = requireInstrument(usage);
-    final s = selection(instruments: false);
+    const usage = 'add <inst>[, <inst>... in turn] on <positions> [in <bars>] | add <inst> with <inst>';
+    final steps = _steps(() => (style: _style(), inst: requireInstrument(usage)));
+    final s = selection(instruments: false, turns: true);
     end(usage);
+    _checkTurns(steps, s, usage);
     if (s.on.isEmpty && s.withInst == null) fail('say where — usage: $usage');
     return op(
       (p, c) {
@@ -816,13 +844,13 @@ class _Parser {
         return p.copyWith(
           hits: [
             ...p.hits,
-            for (final t in r.points())
-              if (!existing.contains((inst, t))) _styled(Hit(inst, t), style),
+            for (final MapEntry(key: time, value: step) in _turns(r.points(), steps).entries)
+              if (step != null && !existing.contains((step.inst, time))) _styled(Hit(step.inst, time), step.style),
           ],
         );
       },
       selection: s,
-      adds: inst,
+      adds: steps.nonNulls.first.inst,
     );
   }
 
@@ -1136,22 +1164,43 @@ class _Parser {
   }
 
   _Op _technique(String verb, Hit Function(Hit) change) {
-    final usage = '$verb [inst] [on <positions>] [in <bars>]';
-    final s = selection();
+    final usage = '$verb[, <change>... in turn] [inst] [on <positions>] [in <bars>]';
+    final verbs = _steps(() {
+      final word = peek ?? fail('missing change — usage: $usage');
+      final name = _styleWords[word] ?? _verbAliases[word] ?? word;
+      if (!_techniques.containsKey(name)) fail('"$word" is not a change that can take turns, like accent or ghost');
+      i++;
+      return name;
+    }, verb);
+    final s = selection(turns: true);
     end(usage);
-    final defaults = switch (verb) {
-      'open' || 'close' || 'half-open' => {Drums.hihat},
-      'bell' ||
-      'choke' ||
-      'edge' => {Drums.ride, Drums.crash, Drums.crash2, Drums.china, Drums.splash, Drums.hihat, Drums.stack},
-      _ => null,
-    };
-    s.instruments ??= defaults;
+    _checkTurns(verbs, s, usage);
+    final changes = [for (final v in verbs) v == verb ? change : _techniques[v]];
+    s.instruments ??= verbs.nonNulls.map(_usualInstruments).nonNulls.firstOrNull;
     return op((p, c) {
       final r = _Resolver(p, s);
-      return p.copyWith(hits: [for (final h in p.hits) r.hit(h) ? change(h) : h]);
+      final times = {
+        for (final h in p.hits)
+          if (r.hit(h)) h.time,
+      }.toList()..sort();
+      final turn = _turns(times, changes);
+      return p.copyWith(
+        hits: [
+          for (final h in p.hits)
+            if (turn[h.time] case final change? when r.hit(h)) change(h) else h,
+        ],
+      );
     }, selection: s);
   }
+
+  /// What a technique applies to when no instrument is named; null for any.
+  static Set<String>? _usualInstruments(String verb) => switch (verb) {
+    'open' || 'close' || 'half-open' => {Drums.hihat},
+    'bell' ||
+    'choke' ||
+    'edge' => {Drums.ride, Drums.crash, Drums.crash2, Drums.china, Drums.splash, Drums.hihat, Drums.stack},
+    _ => null,
+  };
 }
 
 /// Parses a grid name like "16th", "8ths" or "triplets" (null when it isn't one).
