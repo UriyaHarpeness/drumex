@@ -310,7 +310,9 @@ class _Parser {
       // "every 3rd 16th", "every other note", or "every 3 16ths".
       final count = int.tryParse(peek ?? '');
       if (count != null && count > 0 && i + 1 < t.length) i++;
-      var n = count ?? ordinal() ?? 1;
+      // "every eighth note" is the note value, like "every sixteenth note".
+      final noteValue = peek == 'eighth' && i + 1 < t.length && t[i + 1] == 'note';
+      var n = count ?? (noteValue ? null : ordinal()) ?? 1;
       if (accept('note') || accept('notes') || accept('hit') || accept('hits')) return _EveryNth(n, null);
       final kind = this.kind();
       final instruments = this.instruments();

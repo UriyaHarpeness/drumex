@@ -6,25 +6,18 @@ import '../practice_log.dart';
 import 'common.dart';
 import 'library_page.dart';
 import 'shortcuts.dart';
+import 'variation_highlight.dart';
 
-/// Groups consecutive or repeated items for the same exercise/number together.
-List<(String, int?, Exercise?, List<AssignmentItem>)> _groupItems(List<AssignmentItem> items) {
-  final groups = <(String, int?, Exercise?, List<AssignmentItem>)>[];
-  final index = <(String, int?), int>{};
+/// The versions of every entry of a lesson, page by page.
+Iterable<List<AssignmentItem>> _entries(List<AssignmentItem> items) {
+  final entries = <(int, String, int?), List<AssignmentItem>>{};
   for (final item in items) {
-    final key = (item.exerciseId, item.item);
-    final existing = index[key];
-    if (existing != null) {
-      groups[existing].$4.add(item);
-    } else {
-      index[key] = groups.length;
-      groups.add((item.exerciseId, item.item, item.exercise, [item]));
-    }
+    (entries[(item.entry, item.exerciseId, item.item)] ??= []).add(item);
   }
-  return groups;
+  return entries.values;
 }
 
-/// One homework lesson card, with versions of the same exercise grouped together.
+/// One lesson: each exercise once, with its versions under it.
 class AssignmentCard extends StatelessWidget {
   final Assignment assignment;
   final ClickSound clickSound;
@@ -40,7 +33,6 @@ class AssignmentCard extends StatelessWidget {
       if (a.date != null) 'Given ${shortDate(a.date!)}',
       if (a.due != null) 'due ${shortDate(a.due!)}',
     ].join(', ');
-    final groups = _groupItems(a.items);
     final log = PracticeScope.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -56,88 +48,91 @@ class AssignmentCard extends StatelessWidget {
                   ? null
                   : Text([if (dates.isNotEmpty) dates, ?a.notes].join('\n')),
             ),
-            for (final (id, number, exercise, versions) in groups)
-              if (versions.length == 1)
-                _singleTile(context, versions.single, log)
-              else
-                _groupedTile(context, id, number, exercise, versions, log),
+            for (final versions in _entries(a.items)) _entry(context, versions, log),
           ],
         ),
       ),
     );
   }
 
-  Widget _singleTile(BuildContext context, AssignmentItem item, PracticeLog? log) {
-    final last = item.exercise == null ? null : log?.last(item.exercise!.fullId, _versionKey(item));
-    return ListTile(
-      dense: true,
-      leading: const Icon(Icons.play_circle_outline),
-      enabled: item.exercise != null,
-      trailing: item.exercise?.pad == true ? const PadBadge() : null,
-      title: Text(
-        [item.exercise?.title ?? '${item.exerciseId} (missing)', if (item.item != null) 'No. ${item.item}'].join(', '),
-      ),
-      subtitle: Text(
-        [
-          ...item.summary,
-          if (item.tempo != null) '${item.tempo!.round()} bpm',
-          if (last != null) 'Last: ${last.bpm} bpm',
-          ?item.note,
-        ].join('\n'),
-      ),
-      onTap: item.exercise == null ? null : () => _open(context, item),
-    );
-  }
-
-  Widget _groupedTile(
-    BuildContext context,
-    String id,
-    int? number,
-    Exercise? exercise,
-    List<AssignmentItem> versions,
-    PracticeLog? log,
-  ) {
+  Widget _entry(BuildContext context, List<AssignmentItem> versions, PracticeLog? log) {
     final theme = Theme.of(context);
+    final first = versions.first;
+    final exercise = first.exercise;
+    final details = [
+      ?exercise?.collection.pages[exercise.page],
+      if (first.tempo != null) '${first.tempo!.round()} bpm',
+    ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  [exercise?.title ?? '$id (missing)', if (number != null) 'No. $number'].join(', '),
-                  style: theme.textTheme.titleSmall,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        [
+                          exercise?.titleWithBook ?? '${first.exerciseId} (missing)',
+                          if (first.item != null) 'No. ${first.item}',
+                        ].join(', '),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    if (exercise?.pad == true) const PadBadge(),
+                  ],
                 ),
-              ),
-              if (exercise?.pad == true) const PadBadge(),
-            ],
+                if (details.isNotEmpty) Text(details, style: theme.textTheme.bodySmall),
+                if (first.note != null) Text(first.note!, style: theme.textTheme.bodySmall),
+                if (first.start case final start?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text.rich(
+                      highlightVariation(start.source.trim(), theme.colorScheme),
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [for (var i = 0; i < versions.length; i++) _versionChip(context, versions[i], i + 1, log)],
-          ),
+          for (final (i, version) in versions.indexed)
+            if (!version.handsSwapped) _version(context, version, versions.elementAtOrNull(i + 1), log),
         ],
       ),
     );
   }
 
-  Widget _versionChip(BuildContext context, AssignmentItem item, int index, PracticeLog? log) {
-    final last = item.exercise == null ? null : log?.last(item.exercise!.fullId, _versionKey(item));
-    final parts = [
-      if (item.summary.isNotEmpty) item.summary.join(' · ') else 'Version $index',
-      if (item.tempo != null) '${item.tempo!.round()} bpm',
-      if (last != null) 'last ${last.bpm}',
-    ];
-    return ActionChip(
-      avatar: const Icon(Icons.play_arrow, size: 16),
-      label: Text(parts.join(' · '), overflow: TextOverflow.ellipsis),
-      onPressed: item.exercise == null ? null : () => _open(context, item),
+  /// One version to play; [next] is the same with the hands swapped, if it is that.
+  Widget _version(BuildContext context, AssignmentItem item, AssignmentItem? next, PracticeLog? log) {
+    final swapped = next?.handsSwapped == true ? next : null;
+    final last = _last(item, log);
+    final lastSwapped = swapped == null ? null : _last(swapped, log);
+    final text = item.versionSummary.join('; ');
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      leading: const Icon(Icons.play_circle_outline),
+      enabled: item.exercise != null,
+      title: Text(text.isNotEmpty ? text : (item.start == null ? 'As written' : 'Basic version')),
+      subtitle: last == null ? null : Text('Last: $last bpm'),
+      trailing: swapped == null
+          ? null
+          : TextButton.icon(
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: Text(lastSwapped == null ? 'Swapped' : 'Swapped, last: $lastSwapped'),
+              onPressed: swapped.exercise == null ? null : () => _open(context, swapped),
+            ),
+      onTap: item.exercise == null ? null : () => _open(context, item),
     );
   }
+
+  int? _last(AssignmentItem item, PracticeLog? log) =>
+      item.exercise == null ? null : log?.last(item.exercise!.fullId, _versionKey(item))?.bpm;
 
   String _versionKey(AssignmentItem item) => [
     if (item.item != null && item.exercise != null && item.item! <= item.exercise!.items.length)
@@ -206,7 +201,9 @@ class _HomeworkPageState extends State<HomeworkPage> {
       for (final i in a.items) ...[
         i.exerciseId,
         ?i.exercise?.title,
+        ?i.exercise?.titleWithBook,
         ?i.exercise?.collection.title,
+        ?i.exercise?.collection.author,
         ...i.summary,
         ?i.note,
       ],
@@ -233,7 +230,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
                 controller: _search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search lessons, books, pages, changes',
+                  hintText: 'Search books, authors, pages, changes',
                   isDense: true,
                   border: const OutlineInputBorder(),
                   suffixIcon: _search.text.isEmpty

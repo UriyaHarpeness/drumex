@@ -25,9 +25,7 @@ jobs:
           (cd packages/drum_notation && flutter pub get)
 
       - name: Check formatting
-        run: |
-          dart format --set-exit-if-changed -o none -l 120 lib test
-          (cd packages/drum_notation && dart format --set-exit-if-changed -o none lib test)
+        run: tool/format.sh --check
 
       - name: Analyze
         run: |

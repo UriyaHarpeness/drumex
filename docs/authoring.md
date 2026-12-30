@@ -502,8 +502,8 @@ changes written on the spot, and each of those is a version of its own, listed s
 
 Names in the same list, and a `do`, apply to every version.
 
-When several versions share the same setup, put it in `start:` (applied before each version; use
-`""` for a version with no extra changes). Add `swap-hands: true` to also generate a hands-swapped
+When several versions share the same setup, put it in `start:` (applied before each version; an
+empty `-` is the version with nothing added). Add `swap-hands: true` to also generate a hands-swapped
 (`lead left`) copy of every version — handy for pad homework:
 
 ```yaml
@@ -514,11 +514,17 @@ When several versions share the same setup, put it in `start:` (applied before e
           swap sn with rh
           add lh on 1 of every 3/32
         variations:
-          - ""
+          -
           - double rh by 1/16
           - double rh by 1/32
 ```
 
 `title:` and `date:` are optional. Undated lessons keep their order in the file (newest at the top)
 and get a label from their exercises. The newest lesson is shown on the home screen; "All homework"
-opens the full searchable list.
+opens the full searchable list. A key the app doesn't know (`swap-hand:`) is reported as a problem.
+
+## Formatting
+
+`tool/format.sh` formats all the code and the YAML files (with [Prettier](https://prettier.io), which
+needs Node.js). It leaves tabs and changes as they are, except for their indentation. CI fails on
+files that are not formatted.

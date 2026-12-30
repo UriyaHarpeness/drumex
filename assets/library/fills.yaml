@@ -145,13 +145,13 @@ exercises:
     tags: [fills, phrasing, linear, toms]
     description: Three bars of time and a bar of fill. Come back to 1 on time, even when the fill falls apart.
     items:
-      - {title: Down the toms in twos, part: grooves/rock-8ths x3 then fill-twos}
-      - {title: Hands and feet in fours, part: grooves/rock-8ths x3 then fill-quads}
-      - {title: Threes across the bar, part: grooves/rock-8ths x3 then fill-threes}
-      - {title: Six-stroke rolls, part: grooves/rock-8ths x3 then fill-six-stroke}
-      - {title: Hertas, part: grooves/rock-8ths x3 then fill-herta}
-      - {title: Flams with space, part: grooves/rock-8ths x3 then fill-flams}
-      - {title: Building up, part: grooves/rock-8ths x3 then fill-build}
+      - { title: Down the toms in twos, part: grooves/rock-8ths x3 then fill-twos }
+      - { title: Hands and feet in fours, part: grooves/rock-8ths x3 then fill-quads }
+      - { title: Threes across the bar, part: grooves/rock-8ths x3 then fill-threes }
+      - { title: Six-stroke rolls, part: grooves/rock-8ths x3 then fill-six-stroke }
+      - { title: Hertas, part: grooves/rock-8ths x3 then fill-herta }
+      - { title: Flams with space, part: grooves/rock-8ths x3 then fill-flams }
+      - { title: Building up, part: grooves/rock-8ths x3 then fill-build }
     variations:
       - name: Just the fill
         do: bars 4

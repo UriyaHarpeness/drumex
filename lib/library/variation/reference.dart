@@ -114,7 +114,7 @@ const variationReference = <VariationHelp>[
         'Hand to hand by where each note falls: right on the 16ths that land on a beat or an "and", left on '
         '"e" and "a", as if the hands kept moving in 16ths. "sticking natural 8ths" for an 8th-note motion.',
   ),
-  (syntax: 'lead left', example: 'lead left', meaning: 'Swap R and L.'),
+  (syntax: 'lead left', example: 'lead left', meaning: 'Swap R and L, and the notes of rh and lh.'),
   (syntax: 'repeat <n> | bars <a>-<b>', example: 'repeat 2', meaning: 'Repeat the pattern, or keep some of its bars.'),
   (syntax: 'use <part>', example: 'use threes-2', meaning: 'Start over from another part (keeping the tempo).'),
   (

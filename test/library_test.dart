@@ -121,6 +121,10 @@ remove bd on 3
       }
       expect(times(applyVariation(sn, 'add hh on every 8th'), Drums.hihat), hasLength(8));
       expect(times(applyVariation(sn, 'add hh on 8ths'), Drums.hihat), hasLength(8));
+      for (final where in ['eighth note', 'eighth']) {
+        expect(times(applyVariation(sn, 'add hh on every $where'), Drums.hihat), hasLength(8), reason: where);
+      }
+      expect(times(applyVariation(sn, 'add hh on every eighth sn'), Drums.hihat), ['0', '1/2']);
       expect(times(applyVariation(sn, 'add hh on every other 8th'), Drums.hihat), ['0', '1/4', '1/2', '3/4']);
       expect(times(applyVariation(sn, 'add hh on every 4th note'), Drums.hihat), ['0', '1/4', '1/2', '3/4']);
       final fine = parseTab('sn | x... x... x... x... |');
@@ -502,6 +506,15 @@ variations:
       expect(problems('      - exercise: book/1\n        do: acent sn\n').single.$1, 5);
     });
 
+    test('keys and values that mean nothing are reported', () {
+      List<String> messages(String entry) => [
+        for (final i in parse('      - exercise: book/1\n        $entry\n').validate()) i.message,
+      ];
+      expect(messages('swap-hand: true').single, 'unknown "swap-hand" (did you mean "swap-hands"?)');
+      expect(messages('swap-hands: yes').single, contains('true or false'));
+      expect(messages('tempo: 75 bpm').single, contains('must be a number'));
+    });
+
     test('start, swap-hands, optional title and file order', () {
       final lib = Library.parse({
         'book.yaml': 'source: Book\npages:\n  1: "sn | x...x... |"\n  2: "sn | x.x.x.x. |"\n',
@@ -514,7 +527,7 @@ homework:
           replace sn with rh
           add lh on 2 and 4
         variations:
-          - ""
+          -
           - double rh by 1/16
   - items:
       - exercise: book/2

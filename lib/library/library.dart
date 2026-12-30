@@ -179,6 +179,12 @@ class Exercise {
 
   bool get hasItems => items.isNotEmpty;
 
+  /// The number of the book page this is, if it is one.
+  int? get page => collection.isSource ? int.tryParse(id) : null;
+
+  /// The title where exercises of several books are listed together: "The New Breed, p. 16".
+  String get titleWithBook => page == null ? title : '${collection.title}, p. $page';
+
   /// The exercise before any variation; for a page of [items], the item at index [item].
   Pattern pattern({int item = 0}) {
     final lib = collection.library;
@@ -377,8 +383,20 @@ class AssignmentItem {
   /// For a page of numbered exercises, the 1-based number to open.
   final int? item;
 
+  /// Tells apart the entries of a lesson; versions of one entry share it.
+  final int entry;
+
+  /// The first of [changes], when every version of the entry starts with it.
+  final VariationDef? start;
+
+  /// The version before it with the hands swapped, by the last of [changes].
+  final bool handsSwapped;
+
   const AssignmentItem({
     required this.exerciseId,
+    this.entry = 0,
+    this.start,
+    this.handsSwapped = false,
     this.item,
     this.variations = const [],
     this.changes = const [],
@@ -391,7 +409,13 @@ class AssignmentItem {
   String? get custom => changes.isEmpty ? null : changes.map((c) => c.source.trimRight()).join('\n');
 
   /// What to play, for people: each of [changes] by its name, or as written when it has none.
-  List<String> get summary => [
+  List<String> get summary => _describe(changes);
+
+  /// What sets this version apart from the others of its entry; nothing for the basic one.
+  List<String> get versionSummary =>
+      _describe(changes.sublist(start == null ? 0 : 1, changes.length - (handsSwapped ? 1 : 0)));
+
+  List<String> _describe(List<VariationDef> changes) => [
     if (variations.isNotEmpty) variations.join(' + '),
     for (final c in changes)
       c.name == _firstLine(c.source) ? c.source.trim().split('\n').map((l) => l.trim()).join('; ') : c.name,
@@ -1064,6 +1088,7 @@ class Library {
     for (final node in list.nodes) {
       try {
         if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each assignment must be a map');
+        _checkKeys(node, _lessonKeys, file);
         final itemsNode = node.nodes['items'];
         final items = [
           for (final item in itemsNode is YamlList ? itemsNode.nodes : const <YamlNode>[])
@@ -1084,24 +1109,40 @@ class Library {
     }
   }
 
-  /// A short label from [items] when a lesson has no title of its own.
+  /// A label for a lesson without a title: "The New Breed p. 16 · Mini-Monster p. 13, 15".
   static String _assignmentTitle(List<AssignmentItem> items) {
-    final labels = <String>[];
+    final pages = <String, Set<int>>{};
     for (final item in items) {
-      final label = item.exercise == null
-          ? item.exerciseId
-          : item.exercise!.collection.isSource
-          ? '${item.exercise!.collection.title} p. ${item.exercise!.id}'
-          : item.exercise!.title;
-      if (!labels.contains(label)) labels.add(label);
+      final e = item.exercise;
+      final of = pages.putIfAbsent(
+        e == null ? item.exerciseId : (e.page == null ? e.title : e.collection.title),
+        () => {},
+      );
+      if (e?.page case final page?) of.add(page);
     }
-    return labels.isEmpty ? 'Homework' : labels.join(' · ');
+    if (pages.isEmpty) return 'Homework';
+    return [for (final MapEntry(:key, :value) in pages.entries) value.isEmpty ? key : '$key p. ${value.join(', ')}']
+        .join(' · ');
+  }
+
+  static const _lessonKeys = {'title', 'date', 'due', 'notes', 'items'};
+  static const _homeworkKeys = {'exercise', 'item', 'variations', 'start', 'do', 'tempo', 'note', 'swap-hands'};
+
+  /// Reports keys of [map] that mean nothing, which are otherwise easy to miss.
+  void _checkKeys(YamlMap map, Set<String> known, String file) {
+    for (final key in map.nodes.keys.cast<YamlNode>()) {
+      final name = key.value.toString();
+      if (known.contains(name)) continue;
+      final hint = suggest(name, known);
+      issues.add(LibraryIssue(file, _line(key), 'unknown "$name"${hint == null ? '' : ' (did you mean "$hint"?)'}'));
+    }
   }
 
   /// One entry of a lesson: an item for every page it names, and for every version written out
   /// in its `variations`.
   List<AssignmentItem> _homeworkItems(YamlNode node, String file) {
     if (node is! YamlMap) throw LibraryIssue(file, _line(node), 'each item needs an "exercise"');
+    _checkKeys(node, _homeworkKeys, file);
     final named =
         _string(node, 'exercise', file) ?? (throw LibraryIssue(file, _line(node), 'item needs an "exercise"'));
     final out = <AssignmentItem>[];
@@ -1127,42 +1168,35 @@ class Library {
         );
       }
       final (:names, :versions) = _homeworkVariations(node.nodes['variations'], id, exercise, file);
-      final startNode = node.nodes['start'];
-      final start = _string(node, 'start', file);
-      final changes = node.nodes['do'];
-      final custom = _string(node, 'do', file);
-      final tempo = (node['tempo'] as num?)?.toDouble();
+      final startText = _string(node, 'start', file);
+      final start = startText == null ? null : _written(startText, _contentLine(node.nodes['start']!), file);
+      final endText = _string(node, 'do', file);
+      final end = endText == null ? null : _written(endText, _contentLine(node.nodes['do']!), file);
+      final tempo = node['tempo'];
+      if (tempo is! num?) throw LibraryIssue(file, _line(node.nodes['tempo']!), '"tempo" must be a number, like 75');
+      final swapHands = node['swap-hands'] ?? false;
+      if (swapHands is! bool) {
+        throw LibraryIssue(file, _line(node.nodes['swap-hands']!), '"swap-hands" must be true or false');
+      }
       final note = _string(node, 'note', file)?.trim();
-      final swapHands = node['swap-hands'] == true;
       for (final version in versions.isEmpty ? const [null] : versions) {
-        final baseChanges = [
-          if (start != null) _written(start, _contentLine(startNode!), file),
-          if (version != null && version.source.trim().isNotEmpty) version,
-          if (custom != null) _written(custom, _contentLine(changes!), file),
-        ];
-        out.add(
-          AssignmentItem(
-            exerciseId: id,
-            exercise: exercise,
-            item: item,
-            variations: names,
-            changes: baseChanges,
-            tempo: tempo,
-            note: note,
-          ),
-        );
-        if (swapHands) {
+        for (final swapped in [false, if (swapHands) true]) {
           out.add(
             AssignmentItem(
               exerciseId: id,
               exercise: exercise,
               item: item,
+              entry: _line(node),
+              start: start,
+              handsSwapped: swapped,
               variations: names,
               changes: [
-                ...baseChanges,
-                _written('lead left', _line(node), file, name: 'Swap hands'),
+                ?start,
+                if (version != null && version.source.trim().isNotEmpty) version,
+                ?end,
+                if (swapped) _written('lead left', _line(node), file, name: 'Swap hands'),
               ],
-              tempo: tempo,
+              tempo: tempo?.toDouble(),
               note: note,
             ),
           );
@@ -1203,7 +1237,11 @@ class Library {
         versions.add(_written(source, _contentLine(v.nodes['do']!), file, name: _string(v, 'name', file)));
         continue;
       }
-      if (v.value == null) continue;
+      if (v.value == null) {
+        // An empty "-": the version with nothing added.
+        if (node is YamlList) versions.add(_written('', _line(v), file));
+        continue;
+      }
       final text = v.value.toString();
       if (exercise?.variations.any((o) => o.name.toLowerCase() == text.toLowerCase()) ?? false) {
         names.add(text);

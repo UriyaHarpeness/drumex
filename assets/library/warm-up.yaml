@@ -56,16 +56,16 @@ exercises:
       From one hand at a time to doubles and flams, four bars of each. Start slower than you need to;
       the point is to end loose.
     items:
-      - {title: Right hand, part: right-hand x4}
-      - {title: Left hand, part: left-hand x4}
-      - {title: Singles in 8ths, part: singles-8 x4}
-      - {title: Singles in triplets, part: singles-triplet x4}
-      - {title: Singles in 16ths, part: singles-16 x4}
-      - {title: The accent moves, part: moving-accent}
-      - {title: Doubles, part: doubles x4}
-      - {title: Paradiddles, part: paradiddles x4}
-      - {title: Six-stroke rolls, part: six-stroke x4}
-      - {title: Flams, part: flams x4}
+      - { title: Right hand, part: right-hand x4 }
+      - { title: Left hand, part: left-hand x4 }
+      - { title: Singles in 8ths, part: singles-8 x4 }
+      - { title: Singles in triplets, part: singles-triplet x4 }
+      - { title: Singles in 16ths, part: singles-16 x4 }
+      - { title: The accent moves, part: moving-accent }
+      - { title: Doubles, part: doubles x4 }
+      - { title: Paradiddles, part: paradiddles x4 }
+      - { title: Six-stroke rolls, part: six-stroke x4 }
+      - { title: Flams, part: flams x4 }
     variations:
       - name: Left hand leads
         do: lead left
@@ -115,7 +115,7 @@ exercises:
       - bd | .xx. .xx. .xx. .xx. |
       - bd | ..xx ..xx ..xx ..xx |
       - bd | x..x x..x x..x x..x |
-      - {title: In threes, tab: "bd | x..x ..x. .x.. x..x |"}
+      - { title: In threes, tab: "bd | x..x ..x. .x.. x..x |" }
     variations:
       - name: On the ride, with the foot
         do: |
@@ -134,15 +134,15 @@ exercises:
     description: The feet play a samba and don't stop. The hands go through the rudiments on top.
     over: samba-feet
     items:
-      - {title: Quarters, tab: "sn | x... x... x... x... |"}
-      - {title: 8ths, tab: "sn | x.x. x.x. x.x. x.x. |"}
-      - {title: The ands, tab: "sn | ..x. ..x. ..x. ..x. |"}
-      - {title: The e's, tab: "sn | .x.. .x.. .x.. .x.. |"}
-      - {title: The a's, tab: "sn | ...x ...x ...x ...x |"}
-      - {title: Singles, part: singles-16}
-      - {title: Doubles, part: doubles}
-      - {title: Paradiddles, part: paradiddles}
-      - {title: The accent moves, part: moving-accent}
+      - { title: Quarters, tab: "sn | x... x... x... x... |" }
+      - { title: 8ths, tab: "sn | x.x. x.x. x.x. x.x. |" }
+      - { title: The ands, tab: "sn | ..x. ..x. ..x. ..x. |" }
+      - { title: The e's, tab: "sn | .x.. .x.. .x.. .x.. |" }
+      - { title: The a's, tab: "sn | ...x ...x ...x ...x |" }
+      - { title: Singles, part: singles-16 }
+      - { title: Doubles, part: doubles }
+      - { title: Paradiddles, part: paradiddles }
+      - { title: The accent moves, part: moving-accent }
     variations:
       - name: Each one twice
         do: repeat 2

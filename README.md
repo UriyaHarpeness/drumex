@@ -25,6 +25,13 @@ flutter run -d macos
 flutter run -d macos --dart-define=DRUMEX_OPEN=grooves/rock-basic "--dart-define=DRUMEX_VARIATIONS=In 6/8"
 ```
 
+## Formatting
+
+```sh
+tool/format.sh           # Dart and YAML; needs Node.js for Prettier
+tool/format.sh --check   # only report, as CI does
+```
+
 ## Tests
 
 ```sh

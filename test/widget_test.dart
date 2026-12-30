@@ -18,7 +18,26 @@ import 'package:flutter_test/flutter_test.dart';
 Library _library() => Library.parse({
   for (final f in Directory('assets/library').listSync().whereType<File>())
     if (f.path.endsWith('.yaml')) f.uri.pathSegments.last: f.readAsStringSync(),
+  'homework.yaml': _homework,
 });
+
+const _homework = '''
+homework:
+  - title: Lesson 2
+    items:
+      - exercise: grooves/funk
+        variations: [No ghosts (learn the frame first)]
+        tempo: 70
+        note: Frame first.
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: swap sn with rh
+        variations:
+          -
+          - double rh by 1/16
+      - exercise: mini-monster/13, 15
+''';
 
 final _lib = _library();
 
@@ -44,7 +63,7 @@ void main() {
   testWidgets('home lists homework and collections; an exercise plays with a count-in', (tester) async {
     await _pumpApp(tester);
     expect(find.text('Homework'), findsOneWidget);
-    expect(find.text('Lesson 2 — ghost notes'), findsOneWidget);
+    expect(find.text('Lesson 2'), findsOneWidget);
     await _openExercise(tester, 'Grooves', 'Basic rock beat');
     expect(find.byType(DrumNotationView), findsOneWidget);
     await tester.tap(find.byIcon(Icons.play_arrow));
@@ -155,6 +174,26 @@ void main() {
     expect(find.textContaining('Frame first'), findsOneWidget);
     expect(_shownScore(tester).subtitle, 'No ghosts (learn the frame first)');
     expect(find.textContaining('70 bpm'), findsWidgets);
+  });
+
+  testWidgets('the homework page names the books, and lists each version with its hands swapped', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('All homework (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('The New Breed p. 16 · Mini-Monster Book of Rock Drumming p. 13, 15'), findsOneWidget);
+    expect(find.text('The New Breed, p. 16'), findsOneWidget);
+    expect(find.text('Mini-Monster Book of Rock Drumming, p. 13'), findsOneWidget);
+    expect(find.text('Basic version'), findsOneWidget);
+    expect(find.text('Swapped'), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField), 'chester');
+    await tester.pumpAndSettle();
+    expect(find.text('Lesson 2'), findsNothing);
+    await tester.tap(find.text('Swapped').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ExercisePage>(find.byType(ExercisePage)).initialCustom,
+      'swap sn with rh\ndouble rh by 1/16\nlead left',
+    );
   });
 
   testWidgets('practice sheet changes tempo and click timing', (tester) async {
