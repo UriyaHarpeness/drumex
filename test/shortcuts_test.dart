@@ -4,6 +4,7 @@ import 'package:drum_notation/drum_notation.dart' show InstrumentPreview;
 import 'package:drumex/library/library.dart';
 import 'package:drumex/library/library_source.dart';
 import 'package:drumex/main.dart';
+import 'package:drumex/practice_panel.dart';
 import 'package:drumex/ui/exercise_page.dart';
 import 'package:drumex/ui/help_page.dart';
 import 'package:drumex/ui/shortcuts.dart';
@@ -68,6 +69,29 @@ void main() {
     await tester.tap(find.byTooltip('Previous ([)'));
     await tester.pumpAndSettle();
     expect(_selectedItem(tester), 'All');
+  });
+
+  testWidgets('the music plays on under the practice sheet, and pauses under another page', (tester) async {
+    await _pumpApp(tester);
+    await _openPage(tester);
+    // Never settles while playing.
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final pause = find.byIcon(Icons.pause, skipOffstage: false);
+    await press(LogicalKeyboardKey.space);
+    expect(pause, findsOneWidget);
+    await press(LogicalKeyboardKey.keyP);
+    expect(find.byType(PracticeSheet), findsOneWidget);
+    expect(pause, findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.f1);
+    expect(find.byType(HelpPage), findsOneWidget);
+    expect(pause, findsNothing);
   });
 
   testWidgets('exercise page shortcuts', (tester) async {

@@ -49,6 +49,12 @@ class _Recorder implements ClickSound {
   void playClick(PracticeClick click, ClickTone tone) => played.add('play ${tone.name} ${click.level.name}');
 
   @override
+  bool sync(Duration now) => false;
+
+  @override
+  void cancelFrom(Duration at) {}
+
+  @override
   void stop() {}
 
   @override

@@ -106,6 +106,16 @@ class PracticeSettings {
     playNotes: playNotes ?? this.playNotes,
   );
 
+  /// These settings with what [other] sounds like: its click and notes, but not its bars or tempo.
+  PracticeSettings withSoundsOf(PracticeSettings other) => copyWith(
+    click: other.click,
+    clickSubdivision: other.clickSubdivision,
+    clickPattern: other.clickPattern,
+    gapClickBars: other.gapClickBars,
+    gapSilentBars: other.gapSilentBars,
+    playNotes: other.playNotes,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is PracticeSettings &&
@@ -306,6 +316,10 @@ class PracticePlan {
   /// Seconds of count-in before the music starts.
   final double countInSeconds;
 
+  /// Identifies the run: plans made by [withSoundsOf] share it, as they are the same music at the
+  /// same times.
+  final Object run;
+
   final List<double> _passStarts = [];
 
   final Score _score;
@@ -326,8 +340,9 @@ class PracticePlan {
     this.countInSeconds,
     this._fromBar,
     this._toBar,
-    this._firstBar,
-  );
+    this._firstBar, {
+    Object? run,
+  }) : run = run ?? Object();
 
   factory PracticePlan(Score score, PracticeSettings settings, {double? startPosition, ScoreTimeline? timeline}) {
     final t = timeline ?? ScoreTimeline(score);
@@ -344,6 +359,21 @@ class PracticePlan {
         settings.countInBars * t.measureLengths[m].toDouble() * t.secondsPerWhole[m] / _clampScale(settings.tempoScale);
     return PracticePlan._(score, t, settings, start, end, first, countIn, from, to, m);
   }
+
+  /// The same run with the click and notes of [other].
+  PracticePlan withSoundsOf(PracticeSettings other) => PracticePlan._(
+    _score,
+    timeline,
+    settings.withSoundsOf(other),
+    rangeStart,
+    rangeEnd,
+    firstPosition,
+    countInSeconds,
+    _fromBar,
+    _toBar,
+    _firstBar,
+    run: run,
+  ).._notes = _notes;
 
   static double _clampScale(double s) => math.max(s, 0.05);
 

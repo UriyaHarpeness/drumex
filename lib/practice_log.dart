@@ -12,12 +12,12 @@ import 'library/version.dart';
 typedef PracticePass = ({double tempoScale, double seconds, bool whole});
 
 /// Watches a [PracticePlayer] and reports every complete pass. A pass that was joined midway
-/// (after a seek, or a change of settings) doesn't count.
+/// (after a seek, or a change of tempo or bars) doesn't count.
 class PassTracker {
   final void Function(PracticePass pass) onPass;
-  PracticePlan? _plan;
+  Object? _run;
 
-  /// Passes of [_plan] dealt with so far.
+  /// Passes of [_run] dealt with so far.
   int _passes = 0;
 
   PassTracker(this.onPass);
@@ -25,11 +25,11 @@ class PassTracker {
   /// Call on every change of the player.
   void update(PracticePlan? plan, PracticeState? state) {
     if (plan == null || state == null) {
-      _plan = null;
+      _run = null;
       return;
     }
-    if (!identical(plan, _plan)) {
-      _plan = plan;
+    if (!identical(plan.run, _run)) {
+      _run = plan.run;
       _passes = 0;
     }
     final done = state.phase == PracticePhase.finished ? 1 : state.loop;

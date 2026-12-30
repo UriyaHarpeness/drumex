@@ -103,6 +103,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     _log = PracticeScope.read(context);
     widget.clickSound.setClick(settings.clickTone, settings.clickVolume);
     _player.settings = _player.settings.copyWith(playNotes: settings.playNotes, clickPattern: settings.clickPattern);
+    _player.refreshSounds();
+    _pauseWhenCovered();
     _followReload();
     if (settings.hands == _builtHands && settings.drumStaffFor(_exercise.layout) == _builtStaff) return;
     final first = _builtHands == null;
@@ -121,6 +123,15 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     _player.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Another page on top leaves nothing to stop the music with. Sheets and dialogs don't cover this one.
+  void _pauseWhenCovered() {
+    if (TickerMode.valuesOf(context).enabled || !_player.isPlaying) return;
+    // Pausing rebuilds what shows the player, which can't be done during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _player.pause();
+    });
   }
 
   /// What shows the player's state listens to it directly, so the page isn't rebuilt on every
@@ -474,7 +485,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         onSyncOffsetChanged: (ms) => settings.syncOffsetMs = ms,
         instruments: instrumentsIn(_score),
         mix: _sounds.mix,
-        onMixChanged: (mix) => _sounds.mix = mix,
+        onMixChanged: (mix) {
+          _sounds.mix = mix;
+          _player.refreshSounds();
+        },
         onLevelsChanged: (levels) => settings.instrumentLevels = levels,
         spokenCountIn: settings.spokenCountIn,
         onSpokenCountInChanged: (v) => settings.spokenCountIn = v,

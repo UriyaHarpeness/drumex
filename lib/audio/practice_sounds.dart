@@ -71,6 +71,12 @@ class PracticeSounds implements ClickScheduler {
   }
 
   @override
+  bool sync(Duration now) => sound.sync(now);
+
+  @override
+  void cancelFrom(Duration at) => sound.cancelFrom(at);
+
+  @override
   void stop() => sound.stop();
 }
 

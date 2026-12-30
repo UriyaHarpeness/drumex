@@ -69,6 +69,17 @@ void main() {
       expect(run(plan, [0, 4.1, 4.2]), hasLength(1));
     });
 
+    test('changing the click does not count the passes again', () {
+      final plan = PracticePlan(_score, const PracticeSettings(loop: true));
+      final other = plan.withSoundsOf(const PracticeSettings(click: true));
+      final passes = <PracticePass>[];
+      PassTracker(passes.add)
+        ..update(plan, plan.stateAt(8.1))
+        ..update(other, other.stateAt(8.2))
+        ..update(other, other.stateAt(12.1));
+      expect(passes, hasLength(3));
+    });
+
     test('a pass joined midway does not count, and picked bars are not the whole piece', () {
       expect(run(PracticePlan(_score, const PracticeSettings(), startPosition: 0.5), [0, 5]), isEmpty);
       final bar = PracticePlan(_score, const PracticeSettings(fromMeasure: 1, toMeasure: 1));
