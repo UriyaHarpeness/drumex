@@ -125,13 +125,12 @@ class _EntryView extends StatelessWidget {
     final swapped = next?.handsSwapped == true ? next : null;
     final last = _last(item, log);
     final lastSwapped = swapped == null ? null : _last(swapped, log);
-    final text = item.versionSummary.join('; ');
     return ListTile(
       dense: true,
       visualDensity: VisualDensity.compact,
       leading: const Icon(Icons.play_circle_outline),
       enabled: item.exercise != null,
-      title: Text(text.isNotEmpty ? text : (item.start == null ? 'As written' : 'Basic version')),
+      title: _versionTitle(context, item),
       subtitle: last == null ? null : Text('Last: $last bpm'),
       trailing: swapped == null
           ? null
@@ -142,6 +141,23 @@ class _EntryView extends StatelessWidget {
             ),
       onTap: item.exercise == null ? null : () => _open(context, item),
     );
+  }
+
+  Widget _versionTitle(BuildContext context, AssignmentItem item) {
+    final scheme = Theme.of(context).colorScheme;
+    final parts = <Widget>[
+      if (item.variations.isNotEmpty) Text(item.variations.join(' + ')),
+      for (final c in item.versionChanges)
+        c.isWritten
+            ? Text.rich(
+                highlightVariation(c.source.trim(), scheme),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
+              )
+            : Text(c.name),
+    ];
+    if (parts.isEmpty) return Text(item.start == null ? 'As written' : 'Basic version');
+    if (parts.length == 1) return parts.single;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
   }
 
   int? _last(AssignmentItem item, PracticeLog? log) =>

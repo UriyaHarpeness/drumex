@@ -58,6 +58,9 @@ class VariationDef {
 
   const VariationDef({required this.name, required this.source, this.description, this.line = 1, this.file});
 
+  /// Whether this variation has no name of its own (named after its first line).
+  bool get isWritten => name == _firstLine(source);
+
   VariationDef inFile(String f) =>
       VariationDef(name: name, source: source, description: description, line: line, file: file ?? f);
 }
@@ -411,14 +414,16 @@ class AssignmentItem {
   /// What to play, for people: each of [changes] by its name, or as written when it has none.
   List<String> get summary => _describe(changes);
 
+  /// The [changes] that set this version apart from the others of its entry.
+  List<VariationDef> get versionChanges =>
+      changes.sublist(start == null ? 0 : 1, changes.length - (handsSwapped ? 1 : 0));
+
   /// What sets this version apart from the others of its entry; nothing for the basic one.
-  List<String> get versionSummary =>
-      _describe(changes.sublist(start == null ? 0 : 1, changes.length - (handsSwapped ? 1 : 0)));
+  List<String> get versionSummary => _describe(versionChanges);
 
   List<String> _describe(List<VariationDef> changes) => [
     if (variations.isNotEmpty) variations.join(' + '),
-    for (final c in changes)
-      c.name == _firstLine(c.source) ? c.source.trim().split('\n').map((l) => l.trim()).join('; ') : c.name,
+    for (final c in changes) c.isWritten ? c.source.trim().split('\n').map((l) => l.trim()).join('; ') : c.name,
   ];
 
   List<VariationDef> get variationDefs => [
