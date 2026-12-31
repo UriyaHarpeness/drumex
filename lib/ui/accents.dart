@@ -12,10 +12,23 @@ class Accents {
   /// Taking notes away.
   final Color removal;
 
-  const Accents._({required this.position, required this.value, required this.removal});
+  /// Names of the user's own for changes.
+  final Color term;
 
-  static const _light = Accents._(position: Color(0xFF00605F), value: Color(0xFF7A4500), removal: Color(0xFFA32A22));
-  static const _dark = Accents._(position: Color(0xFF5FDAD6), value: Color(0xFFFFBC6B), removal: Color(0xFFFFA298));
+  const Accents._({required this.position, required this.value, required this.removal, required this.term});
+
+  static const _light = Accents._(
+    position: Color(0xFF00605F),
+    value: Color(0xFF7A4500),
+    removal: Color(0xFFA32A22),
+    term: Color(0xFF3B6500),
+  );
+  static const _dark = Accents._(
+    position: Color(0xFF5FDAD6),
+    value: Color(0xFFFFBC6B),
+    removal: Color(0xFFFFA298),
+    term: Color(0xFFB2DB6E),
+  );
 
   factory Accents.of(ColorScheme scheme) => scheme.brightness == Brightness.dark ? _dark : _light;
 

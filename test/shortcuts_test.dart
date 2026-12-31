@@ -32,6 +32,9 @@ Future<void> _pumpApp(WidgetTester tester) async {
 
 Future<void> _openPage(WidgetTester tester) async {
   await tester.scrollUntilVisible(find.text('Groove pages'), 200, scrollable: find.byType(Scrollable).first);
+  // Being built isn't being on screen; where it lands depends on how much homework there is.
+  await tester.ensureVisible(find.text('Groove pages'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Groove pages'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Bass drum on 8ths'));

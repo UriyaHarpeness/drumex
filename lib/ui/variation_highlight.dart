@@ -18,7 +18,7 @@ const _wholePiece = {
   'half', 'layer', 'then', 'use',
 };
 
-enum _Kind { edit, removal, whole, instrument, position, value, word, comment, other }
+enum _Kind { edit, removal, whole, term, instrument, position, value, word, comment, other }
 
 const _words = {
   'on', 'at', 'with', 'without', 'except', 'but', 'not', 'in', 'bar', 'bars', 'by', 'as', 'and', 'of', //
@@ -44,6 +44,7 @@ Map<_Kind, TextStyle> _styles(ColorScheme scheme) {
     _Kind.edit: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
     _Kind.removal: TextStyle(color: accents.removal, fontWeight: FontWeight.w600),
     _Kind.whole: TextStyle(color: accents.value, fontWeight: FontWeight.w600),
+    _Kind.term: TextStyle(color: accents.term, fontWeight: FontWeight.w600),
     _Kind.instrument: TextStyle(color: scheme.tertiary),
     _Kind.position: TextStyle(color: accents.position),
     _Kind.value: TextStyle(color: accents.value),
@@ -60,6 +61,7 @@ List<(String, TextStyle)> variationLegend(ColorScheme scheme) {
     ('changes notes', styles[_Kind.edit]!),
     ('takes notes away', styles[_Kind.removal]!),
     ('changes the whole piece', styles[_Kind.whole]!),
+    ('names of your own', styles[_Kind.term]!),
     ('instruments', styles[_Kind.instrument]!),
     ('where', styles[_Kind.position]!),
     ('amounts', styles[_Kind.value]!),
@@ -69,6 +71,7 @@ List<(String, TextStyle)> variationLegend(ColorScheme scheme) {
 /// Colors variation text: the change by what it does, instruments, positions and values. The words a
 /// [problem] is about (or its whole line) get a wavy underline in the error color; the lines of
 /// [hints] get a dotted one. A [fragment] is a part of a change without its first word, like "on 2 and 4".
+/// The names in [lingo] have a color of their own.
 TextSpan highlightVariation(
   String text,
   ColorScheme scheme, {
@@ -76,6 +79,7 @@ TextSpan highlightVariation(
   VariationProblem? problem,
   List<VariationProblem> hints = const [],
   bool fragment = false,
+  Lingo? lingo,
 }) {
   final colors = _styles(scheme);
   final error = TextStyle(
@@ -100,7 +104,7 @@ TextSpan highlightVariation(
       bad = column == null ? (0, line.length) : (column - 1, column - 1 + (problem.length ?? 1).clamp(1, line.length));
     }
     var offset = 0;
-    for (final (token, kind) in _classify(line, fragment: fragment)) {
+    for (final (token, kind) in _classify(line, fragment: fragment, lingo: lingo)) {
       final end = offset + token.length;
       var base = kind == null ? null : colors[kind];
       if (hinted.contains(l + 1) && kind != _Kind.comment) base = (base ?? const TextStyle()).merge(hint);
@@ -122,11 +126,11 @@ TextSpan highlightVariation(
 }
 
 /// [text] colored as it would be after [before], the start of the same line.
-TextSpan highlightContinuation(String before, String text, ColorScheme scheme) {
+TextSpan highlightContinuation(String before, String text, ColorScheme scheme, {Lingo? lingo}) {
   final colors = _styles(scheme);
   final children = <InlineSpan>[];
   var offset = 0;
-  for (final (token, kind) in _classify('$before$text')) {
+  for (final (token, kind) in _classify('$before$text', lingo: lingo)) {
     final end = offset + token.length;
     if (end > before.length) {
       children.add(
@@ -139,11 +143,11 @@ TextSpan highlightContinuation(String before, String text, ColorScheme scheme) {
 }
 
 /// Changes on one line, each colored, with `; ` between them.
-TextSpan highlightOnOneLine(String text, ColorScheme scheme) => TextSpan(
+TextSpan highlightOnOneLine(String text, ColorScheme scheme, {Lingo? lingo}) => TextSpan(
   children: [
     for (final (i, line) in text.trim().split('\n').indexed) ...[
       if (i > 0) const TextSpan(text: '; '),
-      highlightVariation(line.trim(), scheme),
+      highlightVariation(line.trim(), scheme, lingo: lingo),
     ],
   ],
 );
@@ -223,7 +227,16 @@ _Kind _verbKind(String verb, {required bool scalesTime}) {
 }
 
 /// Splits a line into tokens (keeping spaces) with their kind; null for spaces.
-List<(String, _Kind?)> _classify(String line, {bool fragment = false}) {
+List<(String, _Kind?)> _classify(String line, {bool fragment = false, Lingo? lingo}) {
+  if (!fragment) {
+    if (lingo?.useIn(line) case (:final start, :final end, term: _)?) {
+      return [
+        if (start > 0) (line.substring(0, start), null),
+        (line.substring(start, end), _Kind.term),
+        ..._classify(line.substring(end), fragment: true),
+      ];
+    }
+  }
   final hash = line.indexOf('#');
   final code = hash < 0 ? line : line.substring(0, hash);
   final tokens = [for (final m in RegExp(r'\s+|,|[^\s,]+').allMatches(code)) m[0]!];
@@ -321,16 +334,17 @@ int _instrumentSpan(List<String> tokens, int i) {
 /// A text field controller that highlights variation text as it's typed.
 class VariationTextController extends TextEditingController {
   final ColorScheme Function() scheme;
+  final Lingo? lingo;
   VariationProblem? problem;
   List<VariationProblem> hints = const [];
 
-  VariationTextController({super.text, required this.scheme});
+  VariationTextController({super.text, required this.scheme, this.lingo});
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
     if (withComposing && value.isComposingRangeValid) {
       return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
     }
-    return highlightVariation(text, scheme(), style: style, problem: problem, hints: hints);
+    return highlightVariation(text, scheme(), style: style, problem: problem, hints: hints, lingo: lingo);
   }
 }

@@ -62,7 +62,11 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
   );
   late String _meter = widget.initial?.time ?? '4/4';
   late final TextEditingController _source = _isDerived
-      ? VariationTextController(text: widget.initial!.changes, scheme: () => Theme.of(context).colorScheme)
+      ? VariationTextController(
+          text: widget.initial!.changes,
+          scheme: () => Theme.of(context).colorScheme,
+          lingo: widget.base?.collection.library.lingo,
+        )
       : TextEditingController(text: widget.initial?.tab ?? starterTab(parseMeter(_meter)));
 
   Score? _score;

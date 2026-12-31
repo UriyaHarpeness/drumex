@@ -9,6 +9,7 @@ import 'common.dart';
 import 'homework_page.dart';
 import 'my_exercises.dart';
 import 'variation_editor.dart';
+import 'lingo.dart';
 import 'variation_highlight.dart';
 
 /// What [entries] come to in [library]: every version to play, and what is wrong with them.
@@ -679,7 +680,7 @@ class _EntryFormState extends State<_EntryForm> {
   }
 
   Widget _code(String text) => Text.rich(
-    highlightVariation(text.trim(), Theme.of(context).colorScheme),
+    highlightVariation(text.trim(), Theme.of(context).colorScheme, lingo: lingoOf(context)),
     style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
   );
 

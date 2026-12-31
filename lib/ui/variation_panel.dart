@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/library.dart';
 import '../library/user_library.dart';
 import 'common.dart';
+import 'lingo.dart';
 import 'variation_highlight.dart';
 
 /// Description and variations. Variations stack in the order they're picked; the number on
@@ -112,6 +113,7 @@ class VariationPanel extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text('Variations', style: theme.textTheme.titleSmall)),
+          LingoButton([for (final v in applied) v.source, custom]),
           if (onSave != null) TextButton(onPressed: onSave, child: const Text('Save…')),
           if (onClear != null) TextButton(onPressed: onClear, child: const Text('Clear')),
         ],
@@ -207,7 +209,7 @@ class VariationPanel extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
     ),
     child: Text.rich(
-      highlightVariation(text.trim(), Theme.of(context).colorScheme),
+      highlightVariation(text.trim(), Theme.of(context).colorScheme, lingo: lingoOf(context)),
       style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
     ),
   );

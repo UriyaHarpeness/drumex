@@ -105,7 +105,8 @@ extension AssignmentVersion on AssignmentItem {
   double? get practiceTempo {
     if (tempo != null || exercise == null) return tempo;
     final lines = [
-      for (final v in [...variationDefs, ...changes]) ...v.source.split('\n').where(_tempoLine.hasMatch),
+      for (final v in [...variationDefs, ...changes])
+        ...exercise!.collection.library.lingo.writtenOut(v.source).split('\n').where(_tempoLine.hasMatch),
     ];
     if (lines.isEmpty) return null;
     try {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/instruments.dart';
 import '../library/variation.dart';
 import 'help_page.dart';
+import 'lingo.dart';
 import 'variation_highlight.dart';
 
 /// Instruments by family, as the reference lists them.
@@ -54,6 +55,7 @@ class ChangesReference extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final lingo = lingoOf(context);
     final mono = TextStyle(fontFamily: 'monospace', fontSize: 13, color: scheme.onSurface, height: 1.5);
     Widget heading(String text, [String? note]) => Padding(
       padding: const EdgeInsets.only(top: 28, bottom: 8),
@@ -93,6 +95,27 @@ class ChangesReference extends StatelessWidget {
           'right-left, and doubles only the plain ones into 32nds, so the accents stay single strokes.',
           style: theme.textTheme.bodyMedium,
         ),
+        if (lingo != null && !lingo.isEmpty) ...[
+          heading(
+            'Your own names',
+            'From the "lingo" of your library files. Used as a change, with an instrument: '
+                '"${lingo.terms.first.name} on sn".',
+          ),
+          for (final term in lingo.terms)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText.rich(highlightVariation('${term.name} on sn', scheme, style: mono, lingo: lingo)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: SelectableText.rich(highlightVariation(term.on('sn'), scheme, style: mono)),
+                  ),
+                ],
+              ),
+            ),
+        ],
         heading(
           'Instruments',
           'Any of the names works, in tabs and in changes. The staffs show where each is written on five lines '

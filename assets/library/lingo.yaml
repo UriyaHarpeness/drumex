@@ -1,0 +1,7 @@
+# Our own names for changes that come up in lessons, used with an instrument: "var 2 on rd".
+# <inst> is where the instrument goes. See docs/authoring.md.
+# Changing what a name stands for changes every lesson that uses it.
+lingo:
+  var 2: add <inst> on 2, 3, and 4 of every 4/16
+  var 4: add <inst> on 1, 2, and 4 of every 4/16
+  1/8 off accented a: add -, ghost <inst>, -, accent <inst> in turn on every 1/16

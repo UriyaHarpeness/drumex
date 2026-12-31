@@ -329,6 +329,28 @@ variation-sets:
         do: bars 1-8
 ```
 
+### Names of your own
+
+Changes that come up often can get a name of your own, like the ones you and a teacher use. Any file
+can define them in `lingo:` (the bundled ones are in `lingo.yaml`), with `<inst>` where the instrument
+goes:
+
+```yaml
+lingo:
+  var 2: add <inst> on 2, 3, and 4 of every 4/16
+  trade: |                      # several changes, one per line
+    remove <inst> in even bars
+    accent <inst> on 1
+```
+
+A name is then a change like any other, always with its instrument: `var 2 on rd`, `var 2 on rh`. It
+works in every file and in the app, which suggests it, gives it a color and shows what it stands for.
+
+- A name can't start with a word that starts a change (`double threes`), so it is never mistaken for
+  one. It can't have `#` or `,` in it either, and each is defined once.
+- Nothing can follow the instrument, and the changes can't use other names.
+- Changing what a name stands for changes every lesson that uses it; for something new, add a name.
+
 ## Pad practice
 
 Mark pad homework with `kit: pad`; it gets a "Pad" label in the library and in homework. A part

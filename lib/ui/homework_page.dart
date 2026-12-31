@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/metronome.dart';
 import '../library/library.dart';
 import '../library/library_source.dart';
+import '../library/variation.dart';
 import '../library/version.dart';
 import '../practice_log.dart';
 import 'common.dart';
 import 'homework_editor.dart';
 import 'library_page.dart';
+import 'lingo.dart';
 import 'shortcuts.dart';
 import 'variation_highlight.dart';
 
@@ -100,6 +102,10 @@ class EntryView extends StatelessWidget {
                     Expanded(
                       child: Text(heading, style: named ? theme.textTheme.titleSmall : theme.textTheme.bodySmall),
                     ),
+                    LingoButton([
+                      for (final v in versions)
+                        for (final c in v.changes) c.source,
+                    ]),
                     if (tempo != null) TempoBadge(tempo),
                     if (named && exercise?.pad == true) const PadBadge(),
                   ],
@@ -110,7 +116,7 @@ class EntryView extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text.rich(
-                      highlightVariation(start.source.trim(), theme.colorScheme),
+                      highlightVariation(start.source.trim(), theme.colorScheme, lingo: lingoOf(context)),
                       style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
                     ),
                   ),
@@ -177,7 +183,7 @@ class EntryView extends StatelessWidget {
       for (final c in item.versionChanges)
         c.isWritten
             ? Text.rich(
-                highlightVariation(c.source.trim(), scheme),
+                highlightVariation(c.source.trim(), scheme, lingo: lingoOf(context)),
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
               )
             : Text(c.name),
@@ -231,7 +237,13 @@ class _Entry {
       ?exercise?.collection.title,
       ?exercise?.collection.author,
       ?first.note,
-      for (final v in versions) ...v.summary,
+      for (final v in versions) ...[
+        ...v.summary,
+        // Found by what a name stands for as well.
+        if (exercise != null)
+          for (final c in v.changes)
+            for (final use in exercise.collection.library.lingo.usesIn(c.source)) use.changes,
+      ],
     ].join(' ').toLowerCase();
   }
 }
@@ -421,7 +433,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
   }
 
   /// The first version of each entry on one line, without repeating what several start with.
-  static TextSpan _changesOf(List<_Entry> entries, ColorScheme scheme) {
+  static TextSpan _changesOf(List<_Entry> entries, ColorScheme scheme, Lingo? lingo) {
     final firsts = {for (final e in entries) e.versions.first.summary.join('; '): e.versions.first}..remove('');
     return TextSpan(
       children: [
@@ -429,7 +441,8 @@ class _HomeworkPageState extends State<HomeworkPage> {
           if (i > 0) const TextSpan(text: ' · '),
           for (final (j, span) in [
             if (item.variations.isNotEmpty) TextSpan(text: item.variations.join(' + ')),
-            for (final c in item.changes) c.isWritten ? highlightOnOneLine(c.source, scheme) : TextSpan(text: c.name),
+            for (final c in item.changes)
+              c.isWritten ? highlightOnOneLine(c.source, scheme, lingo: lingo) : TextSpan(text: c.name),
           ].indexed) ...[if (j > 0) const TextSpan(text: '; '), span],
         ],
       ],
@@ -462,7 +475,11 @@ class _HomeworkPageState extends State<HomeworkPage> {
       title: Text(lesson.title, maxLines: 3, overflow: TextOverflow.ellipsis),
       subtitle: switch (_about(lesson)) {
         final about? => Text(about, maxLines: 1, overflow: TextOverflow.ellipsis),
-        null => Text.rich(_changesOf(entries, theme.colorScheme), maxLines: 1, overflow: TextOverflow.ellipsis),
+        null => Text.rich(
+          _changesOf(entries, theme.colorScheme, lingoOf(context)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       },
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

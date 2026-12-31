@@ -9,6 +9,7 @@ import 'variation/reference.dart';
 export 'variation/reference.dart';
 
 part 'variation/idle.dart';
+part 'variation/lingo.dart';
 part 'variation/operations.dart';
 part 'variation/parser.dart';
 part 'variation/positions.dart';
@@ -19,8 +20,9 @@ class VariationContext {
   /// Named parts available to `layer` and `then`.
   final Map<String, Pattern Function()> parts;
   final DrumKit kit;
+  final Lingo? lingo;
 
-  VariationContext({this.parts = const {}, DrumKit? kit}) : kit = kit ?? DrumKit.standard();
+  VariationContext({this.parts = const {}, this.lingo, DrumKit? kit}) : kit = kit ?? DrumKit.standard();
 
   Voice voiceOf(String instrument) => kit.instruments[instrument]?.voice ?? Voice.up;
 }
@@ -32,15 +34,32 @@ class Variation {
 
   Variation._(this.source, this._ops);
 
-  /// Parses [source]; throws [SourceError] with the line of the first problem.
-  factory Variation.parse(String source) {
+  /// Parses [source], which can use the names in [lingo]; throws [SourceError] with the line of the
+  /// first problem.
+  factory Variation.parse(String source, {Lingo? lingo}) {
     final ops = <_Op>[];
     final lines = source.split('\n');
     for (var i = 0; i < lines.length; i++) {
       final raw = lines[i].split('#').first;
       final text = raw.trim();
       if (text.isEmpty) continue;
-      ops.add(_Parser(text, i + 1, raw.length - raw.trimLeft().length).parse());
+      if (lingo?.useIn(raw) case final use?) {
+        ops.add(Lingo._parse(use, raw, i + 1));
+        continue;
+      }
+      final indent = raw.length - raw.trimLeft().length;
+      try {
+        ops.add(_Parser(text, i + 1, indent).parse());
+      } on SourceError {
+        final meant = lingo?._misspelledIn(text);
+        if (meant == null) rethrow;
+        throw SourceError(
+          'unknown change "${meant.typed}" (did you mean "${meant.name}"?)',
+          line: i + 1,
+          column: indent + 1,
+          length: meant.typed.length,
+        );
+      }
     }
     return Variation._(source, ops);
   }
@@ -70,7 +89,7 @@ Pattern applyVariation(
   String source, [
   VariationContext? context,
   void Function(IdleChange)? onIdle,
-]) => Variation.parse(source).apply(pattern, context, onIdle);
+]) => Variation.parse(source, lingo: context?.lingo).apply(pattern, context, onIdle);
 
 class _ApplyError implements Exception {
   final String message;

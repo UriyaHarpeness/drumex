@@ -58,6 +58,7 @@ Future<EditedVariation?> editVariation(
       ],
       playing: instruments,
       parts: exercise.collection.partNames,
+      lingo: exercise.collection.library.lingo,
       isSame: (a, b) => version(a).music == version(b).music,
       check: (text) {
         final (:error, :idle) = exercise.checkCustom(text, applied: applied, item: item);
@@ -92,6 +93,9 @@ class VariationEditor extends StatefulWidget {
   final Set<String> playing;
   final List<String> parts;
 
+  /// Names that can be used as changes.
+  final Lingo? lingo;
+
   /// The name of the saved variation being edited; null for changes without one.
   final String? name;
 
@@ -107,6 +111,7 @@ class VariationEditor extends StatefulWidget {
     this.subtitle,
     this.playing = const {},
     this.parts = const [],
+    this.lingo,
     this.name,
     this.takenNames = const [],
   });
@@ -116,7 +121,11 @@ class VariationEditor extends StatefulWidget {
 }
 
 class _VariationEditorState extends State<VariationEditor> {
-  late final _text = VariationTextController(text: widget.initial, scheme: () => Theme.of(context).colorScheme);
+  late final _text = VariationTextController(
+    text: widget.initial,
+    scheme: () => Theme.of(context).colorScheme,
+    lingo: widget.lingo,
+  );
   late final _name = TextEditingController(text: widget.name);
   VariationCheck _result = (problem: null, hints: const []);
   List<Completion> _completions = const [];
@@ -158,14 +167,17 @@ class _VariationEditorState extends State<VariationEditor> {
     final selection = _text.selection;
     final text = _text.text;
     if (!selection.isValid) {
-      return text.isEmpty ? completionsFor('', playing: widget.playing, parts: widget.parts) : const [];
+      return text.isEmpty ? _completionsFor('') : const [];
     }
     if (!selection.isCollapsed) return const [];
     final at = selection.extentOffset;
     // In the middle of a word there's nothing to complete.
     if (at < text.length && !RegExp(r'[\s,]').hasMatch(text[at])) return const [];
-    return completionsFor(_lineBefore(at), playing: widget.playing, parts: widget.parts);
+    return _completionsFor(_lineBefore(at));
   }
+
+  List<Completion> _completionsFor(String line) =>
+      completionsFor(line, playing: widget.playing, parts: widget.parts, lingo: widget.lingo);
 
   String get _lineAtCursor => _text.selection.isValid ? _lineBefore(_text.selection.extentOffset) : '';
 
@@ -285,7 +297,7 @@ class _VariationEditorState extends State<VariationEditor> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _CompletionRow(completions: _completions, line: _lineAtCursor, onPick: _complete),
+                _CompletionRow(completions: _completions, line: _lineAtCursor, lingo: widget.lingo, onPick: _complete),
                 if (_simpler case final simpler?)
                   _SimplerWording(
                     lines: simpler.lines,
@@ -368,9 +380,10 @@ class _CompletionRow extends StatelessWidget {
 
   /// The line up to the cursor, which tells what each word would mean.
   final String line;
+  final Lingo? lingo;
   final ValueChanged<Completion> onPick;
 
-  const _CompletionRow({required this.completions, required this.line, required this.onPick});
+  const _CompletionRow({required this.completions, required this.line, required this.lingo, required this.onPick});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -385,6 +398,7 @@ class _CompletionRow extends StatelessWidget {
             line.substring(0, completions[i].start),
             completions[i].text,
             Theme.of(context).colorScheme,
+            lingo: lingo,
           ),
           style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
         ),

@@ -305,7 +305,10 @@ class Exercise {
   /// The parts changes can name: this file's, and those of the exercise it's made from.
   late final VariationContext _context = switch (base) {
     null => collection.library.contextFor(collection),
-    final b => VariationContext(parts: {...b._context.parts, ...collection.library.contextFor(collection).parts}),
+    final b => VariationContext(
+      parts: {...b._context.parts, ...collection.library.contextFor(collection).parts},
+      lingo: collection.library.lingo,
+    ),
   };
 
   Pattern _vary(Pattern p, List<VariationDef> changes, {void Function(IdleChange)? onIdle}) {
@@ -497,6 +500,9 @@ class Library {
   final List<Assignment> homework = [];
   final List<LibraryIssue> issues = [];
 
+  /// The names every file (and the app) can use for changes.
+  final Lingo lingo = Lingo();
+
   /// `- set: name` entries, filled in once every file is read.
   final List<_SetRef> _setRefs = [];
 
@@ -553,6 +559,7 @@ class Library {
           final order = doc['order'];
           pendingHomework.add((name, list, order is num ? order : 100));
         }
+        if (doc.nodes['lingo'] case final node?) lib._parseLingo(name, node);
         if (doc.nodes['variations-for'] case final node?) pendingVariations.add((name, node));
         if (doc['collection'] != null && doc['source'] != null) {
           throw LibraryIssue(name, _line(doc), 'a file is a "collection" or a "source", not both');
@@ -587,6 +594,32 @@ class Library {
       },
     );
     return lib;
+  }
+
+  /// `lingo`: names for changes, each with `<inst>` where the instrument goes.
+  void _parseLingo(String file, YamlNode node) {
+    if (node is! YamlMap) {
+      issues.add(LibraryIssue(file, _line(node), '"lingo" must be a map of name: changes'));
+      return;
+    }
+    for (final MapEntry(:key, :value) in node.nodes.entries) {
+      final name = (key as YamlNode).value.toString();
+      if (value is! YamlScalar || value.value == null) {
+        issues.add(LibraryIssue(file, _line(key), '"$name" must be text with one change per line'));
+        continue;
+      }
+      final term = Term(name: name, source: value.value.toString(), file: file, line: _contentLine(value));
+      if (lingo.problemWith(term) case final problem?) {
+        issues.add(LibraryIssue(file, _line(key), problem));
+        continue;
+      }
+      lingo.add(term);
+      try {
+        Variation.parse(term.on('sn'));
+      } on SourceError catch (e) {
+        issues.add(LibraryIssue(file, term.line + e.line - 1, e.message, where: '"$name"'));
+      }
+    }
   }
 
   /// `variations-for`: variations added to exercises of other files, by their full ids.
@@ -1313,7 +1346,7 @@ class Library {
       // Several lines can only be changes; their problems are found when they are applied.
       if (!text.trim().contains('\n')) {
         try {
-          Variation.parse(text);
+          Variation.parse(text, lingo: lingo);
         } on SourceError catch (e) {
           names.add(text);
           if (exercise != null) {
@@ -1346,6 +1379,7 @@ class Library {
         for (final p in other.parts.values) '${other.id}/${p.name}': p.build,
       for (final p in c.parts.values) p.name: p.build,
     },
+    lingo: lingo,
   );
 
   /// Resolves `a`, `a + b` (together), `a then b` (in a row), `a x2`, `cells-*` (all

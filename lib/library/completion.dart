@@ -42,8 +42,14 @@ const _objects = <String, List<String>>{
 const _whole = {'time', 'tempo', 'swing', 'straight', 'half', 'lead', 'repeat', 'bars', 'use', 'layer', 'then'};
 
 /// What could be written at the end of [line] (the text before the cursor). [playing] are the
-/// instruments in the pattern, offered first; [parts] are the names `layer` and `use` accept.
-List<Completion> completionsFor(String line, {Set<String> playing = const {}, Iterable<String> parts = const []}) {
+/// instruments in the pattern, offered first; [parts] are the names `layer` and `use` accept, and
+/// [lingo] the names that can be used as changes.
+List<Completion> completionsFor(
+  String line, {
+  Set<String> playing = const {},
+  Iterable<String> parts = const [],
+  Lingo? lingo,
+}) {
   if (line.contains('#')) return const [];
   final typed = RegExp(r'[^\s,]*$').firstMatch(line)![0]!.toLowerCase();
   final start = line.length - typed.length;
@@ -61,6 +67,23 @@ List<Completion> completionsFor(String line, {Set<String> playing = const {}, It
 
   void words(Iterable<String> options) => offer(options.map((o) => (o, null)));
   void instruments() => offer(_instruments(typed, playing));
+
+  if (lingo != null) {
+    // Names can have several words, so they complete the whole line.
+    final written = line.trimLeft().toLowerCase();
+    for (final Term(:name, :source) in lingo.terms) {
+      if (name.toLowerCase().startsWith(written) && name.length > written.length) {
+        out.add((text: name, start: line.length - written.length, hint: source.trim()));
+      }
+    }
+    final use = lingo.useIn(line);
+    if (use != null && use.end < line.length) {
+      final after = line.substring(use.end).toLowerCase();
+      if (RegExp(r'^\s+\S*$').hasMatch(after)) words(const ['on']);
+      if (RegExp(r'^\s+on\s+\S*$').hasMatch(after)) instruments();
+      return out;
+    }
+  }
 
   if (before.isEmpty) {
     if (typed.isEmpty) {
