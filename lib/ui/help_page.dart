@@ -69,27 +69,25 @@ class HelpPage extends StatelessWidget {
   );
 }
 
-/// Content at a readable width, centered.
+/// Content at a readable width, centered. All of it is laid out at once: a lazy list guesses the height
+/// of what it hasn't built, and the scrollbar would change its size while scrolling.
 class HelpColumn extends StatelessWidget {
   final List<Widget> children;
 
   const HelpColumn({super.key, required this.children});
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.symmetric(vertical: 16),
-    children: [
-      for (final child in children)
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child),
-            ),
-          ),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
         ),
-    ],
+      ),
+    ),
   );
 }
 

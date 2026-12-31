@@ -163,6 +163,24 @@ void main() {
     expect(find.text('Find something to practice'), findsOneWidget);
   });
 
+  testWidgets('the scrollbar of every help tab keeps its size while scrolling', (tester) async {
+    await _pumpApp(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+    for (final tab in ['Guide', 'Writing changes', 'Sounds', 'Keyboard shortcuts', 'About']) {
+      await tester.tap(find.widgetWithText(Tab, tab));
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(_helpList).position;
+      final extent = position.maxScrollExtent;
+      if (tab == 'Writing changes') expect(extent, greaterThan(1000));
+      for (var at = 0.0; at < extent; at += 400) {
+        position.jumpTo(at);
+        await tester.pump();
+        expect(position.maxScrollExtent, extent, reason: '$tab at $at');
+      }
+    }
+  });
+
   testWidgets('/ opens the search, and typing there is not taken by shortcuts', (tester) async {
     await _pumpApp(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '/');
