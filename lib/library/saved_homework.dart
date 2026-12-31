@@ -73,6 +73,9 @@ class SavedLesson {
 
   const SavedLesson({required this.id, this.title, this.date, this.notes, this.entries = const [], this.older = false});
 
+  SavedLesson withId(String id) =>
+      SavedLesson(id: id, title: title, date: date, notes: notes, entries: entries, older: older);
+
   SavedLesson withOlder(bool older) =>
       SavedLesson(id: id, title: title, date: date, notes: notes, entries: entries, older: older);
 

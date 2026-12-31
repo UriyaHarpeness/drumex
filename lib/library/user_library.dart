@@ -65,6 +65,19 @@ class SavedExercise {
 /// A variation added to an exercise in the app.
 typedef SavedVariation = ({String name, String source});
 
+/// How many things [UserLibrary.addAll] added, and the names of those it [kept] as they were because
+/// the other library had them differently.
+class MergedLibrary {
+  final int exercises;
+  final int variations;
+  final int lessons;
+  final List<String> kept;
+
+  const MergedLibrary({required this.exercises, required this.variations, required this.lessons, required this.kept});
+
+  int get added => exercises + variations + lessons;
+}
+
 /// The exercises, variations and homework written in the app. They join the library as one more file
 /// ([toYaml]), which can also be exported to use anywhere the library files can.
 class UserLibrary extends ChangeNotifier {
@@ -80,6 +93,11 @@ class UserLibrary extends ChangeNotifier {
   /// Newest first.
   final List<SavedLesson> _lessons = [];
   SharedPreferences? _prefs;
+
+  UserLibrary();
+
+  /// What [toJson] wrote. Throws when it is anything else.
+  factory UserLibrary.fromJson(Map<String, Object?> json) => UserLibrary().._read(json);
 
   List<SavedExercise> get exercises => List.unmodifiable(_exercises);
 
@@ -97,19 +115,7 @@ class UserLibrary extends ChangeNotifier {
       final text = p.getString(_key);
       if (text == null) return;
       try {
-        final json = jsonDecode(text) as Map<String, Object?>;
-        _exercises.addAll([
-          for (final e in json['exercises']! as List) SavedExercise._decode(e as Map<String, Object?>),
-        ]);
-        for (final MapEntry(:key, :value) in (json['variations']! as Map<String, Object?>).entries) {
-          _variations[key] = [
-            for (final v in (value! as List).cast<Map<String, Object?>>())
-              (name: v['name']! as String, source: v['source']! as String),
-          ];
-        }
-        _lessons.addAll([
-          for (final l in json['lessons'] as List? ?? const []) SavedLesson.fromJson(l as Map<String, Object?>),
-        ]);
+        _read(jsonDecode(text) as Map<String, Object?>);
       } catch (e) {
         // Keep what can't be read, rather than writing over it with the next save.
         debugPrint('Saved exercises not readable, kept in $_key.unreadable: $e');
@@ -121,21 +127,79 @@ class UserLibrary extends ChangeNotifier {
     }
   }
 
+  /// Nothing is added when any of it can't be read.
+  void _read(Map<String, Object?> json) {
+    final exercises = [for (final e in json['exercises']! as List) SavedExercise._decode(e as Map<String, Object?>)];
+    final variations = {
+      for (final MapEntry(:key, :value) in (json['variations']! as Map<String, Object?>).entries)
+        key: [
+          for (final v in (value! as List).cast<Map<String, Object?>>())
+            (name: v['name']! as String, source: v['source']! as String),
+        ],
+    };
+    final lessons = [
+      for (final l in json['lessons'] as List? ?? const []) SavedLesson.fromJson(l as Map<String, Object?>),
+    ];
+    _exercises.addAll(exercises);
+    _variations.addAll(variations);
+    _lessons.addAll(lessons);
+  }
+
+  Map<String, Object> toJson() => {
+    'exercises': [for (final e in _exercises) e._encode()],
+    'variations': {
+      for (final MapEntry(:key, :value) in _variations.entries)
+        key: [
+          for (final v in value) {'name': v.name, 'source': v.source},
+        ],
+    },
+    if (_lessons.isNotEmpty) 'lessons': [for (final l in _lessons) l.toJson()],
+  };
+
   void _changed() {
-    _prefs?.setString(
-      _key,
-      jsonEncode({
-        'exercises': [for (final e in _exercises) e._encode()],
-        'variations': {
-          for (final MapEntry(:key, :value) in _variations.entries)
-            key: [
-              for (final v in value) {'name': v.name, 'source': v.source},
-            ],
-        },
-        if (_lessons.isNotEmpty) 'lessons': [for (final l in _lessons) l.toJson()],
-      }),
-    );
+    _prefs?.setString(_key, jsonEncode(toJson()));
     notifyListeners();
+  }
+
+  /// Adds what [other] has and this doesn't. Nothing here is changed: an exercise or variation that is
+  /// different in [other] stays as it is here. A lesson that is different is added next to this one's,
+  /// since two devices number their lessons alike.
+  MergedLibrary addAll(UserLibrary other) {
+    var exercises = 0, variations = 0, lessons = 0;
+    final kept = <String>[];
+    for (final e in other._exercises) {
+      final mine = exercise(e.id);
+      if (mine == null) {
+        _exercises.add(e);
+        exercises++;
+      } else if (jsonEncode(mine._encode()) != jsonEncode(e._encode())) {
+        kept.add(e.title);
+      }
+    }
+    for (final MapEntry(key: id, value: list) in other._variations.entries) {
+      for (final v in list) {
+        final mine = _variations[id]?.where((m) => m.name.toLowerCase() == v.name.toLowerCase()).firstOrNull;
+        if (mine == null) {
+          (_variations[id] ??= []).add(v);
+          variations++;
+        } else if (mine.source != v.source) {
+          kept.add('${v.name} ($id)');
+        }
+      }
+    }
+    // By what is in them, wherever they are in the list.
+    String content(SavedLesson l) => jsonEncode(l.withId('').withOlder(false).toJson());
+    final known = {for (final l in _lessons) content(l)};
+    for (final l in other._lessons) {
+      if (!known.add(content(l))) continue;
+      final added = lesson(l.id) == null ? l : l.withId(newLessonId());
+      final firstOlder = _lessons.indexWhere((l) => l.older);
+      _lessons.insert(l.older || firstOlder < 0 ? _lessons.length : firstOlder, added);
+      lessons++;
+    }
+    final merged = MergedLibrary(exercises: exercises, variations: variations, lessons: lessons, kept: kept);
+    if (merged.added > 0) _changed();
+    return merged;
   }
 
   /// An unused id for a new exercise called [title].

@@ -116,6 +116,35 @@ class PracticeLog extends ChangeNotifier {
 
   PracticeLog({this._now = DateTime.now});
 
+  /// What [toJson] wrote. Throws when it is anything else.
+  factory PracticeLog.fromJson(Map<String, Object?> json) {
+    final log = PracticeLog();
+    for (final MapEntry(key: exercise, :value) in json.entries) {
+      final saved = value! as Map<String, Object?>;
+      log._byExercise[exercise] = _versionsFrom(saved['versions']! as Map<String, Object?>);
+      log._music[exercise] = (saved['music'] as Map<String, Object?>? ?? const {}).map(
+        (name, music) => MapEntry(name, music! as String),
+      );
+    }
+    return log;
+  }
+
+  /// Everything, by exercise.
+  Map<String, Object> toJson() => {
+    for (final exercise in _byExercise.keys)
+      exercise: {'versions': _versionsJson(exercise), 'music': ?_music[exercise]},
+  };
+
+  Map<String, Object> _versionsJson(String exercise) => {
+    for (final MapEntry(:key, :value) in _byExercise[exercise]!.entries) key: [for (final e in value) e._encode()],
+  };
+
+  static Map<String, List<PracticeEntry>> _versionsFrom(Map<String, Object?> json) => {
+    for (final MapEntry(:key, :value) in json.entries) key: [for (final e in value! as List) ?PracticeEntry._decode(e)],
+  };
+
+  bool get isEmpty => _byExercise.isEmpty;
+
   Future<void> load() async {
     try {
       final p = _prefs = await SharedPreferences.getInstance();
@@ -134,10 +163,7 @@ class PracticeLog extends ChangeNotifier {
 
   static Map<String, List<PracticeEntry>> _decode(String? text) {
     try {
-      return {
-        for (final MapEntry(:key, :value) in (jsonDecode(text ?? '{}') as Map<String, Object?>).entries)
-          key: [for (final e in value as List) ?PracticeEntry._decode(e)],
-      };
+      return _versionsFrom(jsonDecode(text ?? '{}') as Map<String, Object?>);
     } catch (e) {
       debugPrint('Unreadable practice history skipped: $e');
       return {};
@@ -250,14 +276,58 @@ class PracticeLog extends ChangeNotifier {
     final same = list.lastIndexWhere(entry._sameSession);
     // The last entry is the tempo played last, so a tempo returned to moves to the end.
     list.add(same < 0 ? entry : list.removeAt(same)._plus(entry));
-    if (list.length > _maxEntries) {
-      final best = _fastest(list);
-      list.remove(list.firstWhere((e) => !identical(e, best)));
-    }
+    _trim(list);
     (_byExercise[exercise] ??= {})[name] = list;
     if (version.music case final music?) (_music[exercise] ??= {})[name] = music;
     _save(exercise);
     notifyListeners();
+  }
+
+  /// Drops the oldest entries over [_maxEntries], but not the fastest.
+  static void _trim(List<PracticeEntry> list) {
+    final over = list.length - _maxEntries;
+    if (over <= 0) return;
+    final best = _fastest(list);
+    final dropped = list.where((e) => !identical(e, best)).take(over).toSet();
+    list.removeWhere(dropped.contains);
+  }
+
+  /// Adds what [other] has and this doesn't, and returns how many exercises that changed.
+  ///
+  /// The same tempo on the same day counts once, as the longer of the two: a backup usually comes from
+  /// this history itself, and restoring it must not double anything.
+  int addAll(PracticeLog other) {
+    var changed = 0;
+    for (final MapEntry(key: exercise, value: theirs) in other._byExercise.entries) {
+      final before = _byExercise.containsKey(exercise) ? jsonEncode(_versionsJson(exercise)) : null;
+      final mine = _byExercise[exercise] ??= {};
+      for (final MapEntry(key: name, value: list) in theirs.entries) {
+        if (list.isNotEmpty) mine[name] = _merge(mine[name] ?? const [], list);
+      }
+      if (mine.isEmpty) _byExercise.remove(exercise);
+      if (mine.isEmpty || jsonEncode(_versionsJson(exercise)) == before) continue;
+      _music[exercise] = {...?other._music[exercise], ...?_music[exercise]};
+      _save(exercise);
+      changed++;
+    }
+    if (changed > 0) notifyListeners();
+    return changed;
+  }
+
+  static List<PracticeEntry> _merge(List<PracticeEntry> mine, List<PracticeEntry> theirs) {
+    // On a day in both, what was practiced here stays last.
+    final out = [
+      for (final e in theirs)
+        if (!mine.any(e._sameSession)) e,
+      for (final e in mine)
+        switch (theirs.where(e._sameSession).firstOrNull) {
+          final other? when other.passes > e.passes => other,
+          _ => e,
+        },
+    ];
+    mergeSort(out, compare: (a, b) => a.day.compareTo(b.day));
+    _trim(out);
+    return out;
   }
 
   /// Forgets everything about [exercise].
@@ -269,8 +339,7 @@ class PracticeLog extends ChangeNotifier {
   }
 
   void _save(String exercise) {
-    final versions = _byExercise[exercise];
-    if (versions == null) {
+    if (!_byExercise.containsKey(exercise)) {
       _prefs?.remove('$_prefix$exercise');
       _prefs?.remove('$_musicPrefix$exercise');
       return;
@@ -278,12 +347,7 @@ class PracticeLog extends ChangeNotifier {
     if (_music[exercise] case final music? when music.isNotEmpty) {
       _prefs?.setString('$_musicPrefix$exercise', jsonEncode(music));
     }
-    _prefs?.setString(
-      '$_prefix$exercise',
-      jsonEncode({
-        for (final MapEntry(:key, :value) in versions.entries) key: [for (final e in value) e._encode()],
-      }),
-    );
+    _prefs?.setString('$_prefix$exercise', jsonEncode(_versionsJson(exercise)));
   }
 }
 

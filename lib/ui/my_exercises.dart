@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/metronome.dart';
 import '../library/user_library.dart';
+import '../practice_log.dart';
+import 'backup_dialog.dart';
 import 'exercise_editor.dart';
 import 'homework_editor.dart';
 import 'save_file.dart';
 
-/// The home page's menu for writing exercises and homework, and exporting what was saved.
+/// The home page's menu for writing exercises and homework, exporting them, and backing everything up.
 class MyExercisesButton extends StatelessWidget {
   final UserLibrary user;
   final ClickSound clickSound;
@@ -35,6 +37,15 @@ class MyExercisesButton extends StatelessWidget {
         value: () => showYamlExport(context, user),
         child: const Text('Export my exercises and homework…'),
       ),
+      if (PracticeScope.read(context) case final log?) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          enabled: !user.isEmpty || !log.isEmpty,
+          value: () => showBackup(context, user, log),
+          child: const Text('Back up everything…'),
+        ),
+        PopupMenuItem(value: () => restoreBackup(context, user, log), child: const Text('Restore a backup…')),
+      ],
     ],
     onSelected: (action) => action(),
   );

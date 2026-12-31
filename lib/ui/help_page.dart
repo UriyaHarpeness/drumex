@@ -202,10 +202,11 @@ const _guide = <(IconData, String, List<(String, String)>)>[
       ('Save…', 'next to the variations keeps your changes, as a variation of the exercise or as a new exercise.'),
       ('Write an exercise', 'from scratch with the pencil button on the home page.'),
       (
-        'Back up or share',
-        'them by exporting them from the same button; they are only kept in the app, on this '
-            'device. The file is a library file like any other.',
+        'Back up',
+        'them from the same button, together with your practice history: they are only kept in the app, on this '
+            'device. Restoring a backup only adds what is missing, so it also brings them to another device.',
       ),
+      ('Export', 'them, also from there, as a library file like any other.'),
     ],
   ),
   (
