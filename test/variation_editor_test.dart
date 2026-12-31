@@ -101,4 +101,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Use it'), findsNothing);
   });
+
+  testWidgets('the reference fits on a narrow screen and tapping an example inserts it', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VariationEditor(initial: '', check: (_) => (problem: null, hints: const [])),
+        ),
+      ),
+    );
+    await tester.tap(find.text('All changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ActionChip).first);
+    await tester.pumpAndSettle();
+    final text = tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    expect(text.trim(), isNotEmpty);
+  });
 }

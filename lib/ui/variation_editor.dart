@@ -326,18 +326,26 @@ class _VariationEditorState extends State<VariationEditor> {
                   subtitle: const Text('Tap an example to add it'),
                   children: [
                     for (final h in variationReference)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text.rich(
-                          highlightSyntax(h.syntax, scheme),
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                        ),
-                        subtitle: Text.rich(
-                          highlightQuotes(h.meaning, scheme, code: const TextStyle(fontFamily: 'monospace')),
-                        ),
-                        trailing: ActionChip(
-                          label: Text.rich(highlightVariation(h.example, scheme)),
-                          onPressed: () => _insert(h.example),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text.rich(
+                              highlightSyntax(h.syntax, scheme),
+                              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                            ),
+                            const SizedBox(height: 2),
+                            Text.rich(
+                              highlightQuotes(h.meaning, scheme, code: const TextStyle(fontFamily: 'monospace')),
+                              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(height: 6),
+                            ActionChip(
+                              label: Text.rich(highlightVariation(h.example, scheme)),
+                              onPressed: () => _insert(h.example),
+                            ),
+                          ],
                         ),
                       ),
                   ],
