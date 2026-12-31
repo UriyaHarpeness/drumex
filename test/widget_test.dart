@@ -51,6 +51,8 @@ Future<void> _pumpApp(WidgetTester tester, {AppSettings? settings}) async {
 
 Future<void> _openExercise(WidgetTester tester, String collection, String exercise) async {
   await tester.scrollUntilVisible(find.text(collection), 200, scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(find.text(collection));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(collection));
   await tester.pumpAndSettle();
   await tester.tap(find.text(exercise));

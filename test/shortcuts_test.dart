@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 final _lib = Library.parse({
   for (final f in Directory('assets/library').listSync().whereType<File>())
     if (f.path.endsWith('.yaml')) f.uri.pathSegments.last: f.readAsStringSync(),
+  // Keep the home page layout independent of how many homework lessons exist.
+  'homework.yaml': '',
 });
 
 /// The list of the help tab on screen.

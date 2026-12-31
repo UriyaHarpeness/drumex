@@ -26,7 +26,7 @@ homework:
           remove hh
           add hf on 1 and 2 of every 3/16
         variations:
-          - add -, accent rd, -, ghost rd in turn on every 1/16
+          - 1/8 off accented e on rd
           - var 2 on rd
 
   - items:
@@ -118,7 +118,7 @@ homework:
           remove hh
           add bd on 1 and 2 of every 3/32
         variations:
-          - add -, accent rd, -, ghost rd in turn on every 1/16
+          - 1/8 off accented e on rd
           - var 2 on rd
           - |
             1/8 off accented a on rd
@@ -136,7 +136,7 @@ homework:
           add bd on 1 of every 3/32
         variations:
           - add rd on every 1/8
-          - add -, accent rd, -, ghost rd in turn on every 1/16
+          - 1/8 off accented e on rd
           - var 2 on rd
 
   - items:
@@ -147,7 +147,7 @@ homework:
           remove hh
           add hf on 1, 3, and 5 of every 7/16
         variations:
-          - add -, accent rd, -, ghost rd in turn on every 1/16
+          - 1/8 off accented e on rd
           - var 2 on rd
       - exercise: mini-monster/15
         tempo: 90

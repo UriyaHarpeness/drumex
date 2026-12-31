@@ -7,6 +7,7 @@ import 'package:drumex/library/version.dart';
 import 'package:drumex/main.dart';
 import 'package:drumex/ui/accents.dart';
 import 'package:drumex/ui/variation_highlight.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -177,5 +178,35 @@ homework:
     await tester.pumpAndSettle();
     expect(find.textContaining('Lesson 2'), findsOneWidget);
     expect(find.textContaining('Lesson 1'), findsNothing);
+  });
+
+  testWidgets('the exercise page shows what custom names stand for and lists them in the reference', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(DrumexApp(source: LibrarySource.fixed(_library(), showcase: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Beats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rock'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('What the names stand for'), findsNothing);
+    await tester.tap(find.text('Write your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'var 2 on rd');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('What the names stand for'));
+    await tester.pumpAndSettle();
+    expect(find.text('add rd on 2, 3, and 4 of every 4/16'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Writing changes'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Your own names'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Your own names'), findsOneWidget);
   });
 }

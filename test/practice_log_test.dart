@@ -270,5 +270,23 @@ homework:
     await tester.tap(find.text('replace hh with ride').first);
     await tester.pumpAndSettle();
     expect(find.text('Not practiced with these variations yet'), findsOneWidget);
+
+    // Record another day and another version, switch between them in the sheet, then clear.
+    final rock = library.exercise('beats/rock')!;
+    final ride = ExerciseVersion(rock, applied: [rock.variations.first]);
+    log.record(ride, bpm: 80, seconds: 45, whole: false);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('80 bpm × 1 (some bars)'), findsOneWidget);
+    await tester.tap(find.text('As written'));
+    await tester.pumpAndSettle();
+    expect(find.text('120 bpm × 2, 90 bpm × 1'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(PracticeHistorySheet), matching: find.text('Clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
+    await tester.pumpAndSettle();
+    expect(log.versions('beats/rock'), isEmpty);
+    expect(find.text('History'), findsNothing);
   });
 }
