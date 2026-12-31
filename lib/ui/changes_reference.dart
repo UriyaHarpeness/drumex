@@ -5,6 +5,7 @@ import '../library/demos.dart';
 import '../library/instruments.dart';
 import '../library/variation.dart';
 import 'figures.dart';
+import 'gradual_column.dart';
 import 'help_page.dart';
 import 'lingo.dart';
 import 'variation_highlight.dart';
@@ -66,6 +67,8 @@ class _ChangesReferenceState extends State<ChangesReference> {
 
   /// Where each section is, by its title.
   final _keys = <String, GlobalKey>{};
+
+  final _column = GlobalKey<GradualColumnState>();
   String _query = '';
 
   @override
@@ -75,6 +78,7 @@ class _ChangesReferenceState extends State<ChangesReference> {
       final query = _search.text.trim().toLowerCase();
       if (query == _query) return;
       setState(() => _query = query);
+      _column.currentState?.restart();
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
   }
@@ -86,9 +90,11 @@ class _ChangesReferenceState extends State<ChangesReference> {
     super.dispose();
   }
 
-  void _jumpTo(String title) {
+  Future<void> _jumpTo(String title) async {
+    _column.currentState?.complete();
+    await WidgetsBinding.instance.endOfFrame;
     final section = _keys[title]?.currentContext;
-    if (section != null) {
+    if (section != null && section.mounted) {
       Scrollable.ensureVisible(section, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     }
   }
@@ -168,30 +174,35 @@ class _ChangesReferenceState extends State<ChangesReference> {
       controller: _scroll,
       header: _header(sections),
       children: [
-        if (_query.isEmpty) ..._intro(theme, mono),
-        if (sections.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Text('Nothing matches "${_search.text.trim()}"', textAlign: TextAlign.center),
-          ),
-        for (final (:title, :note, :rows) in sections) ...[
-          Padding(
-            key: _keys[title] ??= GlobalKey(),
-            padding: const EdgeInsets.only(top: 20, bottom: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleLarge),
-                if (note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(note, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                  ),
-              ],
-            ),
-          ),
-          ...rows,
-        ],
+        GradualColumn(
+          key: _column,
+          children: [
+            if (_query.isEmpty) ..._intro(theme, mono),
+            if (sections.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Text('Nothing matches "${_search.text.trim()}"', textAlign: TextAlign.center),
+              ),
+            for (final (:title, :note, :rows) in sections) ...[
+              Padding(
+                key: _keys[title] ??= GlobalKey(),
+                padding: const EdgeInsets.only(top: 20, bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleLarge),
+                    if (note != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(note, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      ),
+                  ],
+                ),
+              ),
+              ...rows,
+            ],
+          ],
+        ),
       ],
     );
   }

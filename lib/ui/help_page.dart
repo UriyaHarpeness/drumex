@@ -69,8 +69,8 @@ class HelpPage extends StatelessWidget {
   );
 }
 
-/// Content at a readable width, centered. All of it is laid out at once: a lazy list guesses the height
-/// of what it hasn't built, and the scrollbar would change its size while scrolling.
+/// Content at a readable width, centered. None of it is lazy: a lazy list guesses the height of what it
+/// hasn't built, and the scrollbar would change its size while scrolling.
 class HelpColumn extends StatelessWidget {
   /// Stays in view above the rest.
   final Widget? header;

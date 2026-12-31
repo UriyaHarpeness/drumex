@@ -90,6 +90,12 @@ void main() {
     player.dispose();
   });
 
+  testWidgets('the first sound leaves the scheduler time to match its clock', (tester) async {
+    await play(tester);
+    expect(sounds.notes.first, greaterThanOrEqualTo(120));
+    player.dispose();
+  });
+
   testWidgets('sounds missed by a long stall are skipped, not played at once', (tester) async {
     await play(tester);
     final before = sounds.notes.length;

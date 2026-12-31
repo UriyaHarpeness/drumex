@@ -27,8 +27,9 @@ abstract class ClickScheduler {
   /// Plays [note] at [at] on the session clock (when [PracticeSettings.playNotes] is on).
   void scheduleNote(PracticeNote note, Duration at);
 
-  /// Compares the audio clock with the session clock, which is at [now]. Returns true when they came
-  /// apart (the output stalled) and were matched again, so what is pending must be scheduled anew.
+  /// Compares the audio clock with the session clock, which is at [now]. Returns true when they were
+  /// matched anew (soon after the start, or when the output stalled), so what is pending must be
+  /// scheduled again.
   bool sync(Duration now);
 
   /// Cancels the sounds scheduled for [at] or later; earlier ones play on.
@@ -67,6 +68,9 @@ class PracticePlayer extends ChangeNotifier {
   final Duration lookahead;
 
   static const _scheduleEvery = Duration(milliseconds: 50);
+
+  /// Seconds before the first sound is issued, for [clickScheduler] to match its clock.
+  static const _leadIn = 0.12;
 
   /// Sounds later than this many seconds are skipped, rather than played out of place.
   static const _maxLate = 0.03;
@@ -218,8 +222,8 @@ class PracticePlayer extends ChangeNotifier {
     if (score == null) return;
     final s = countIn ? _settings : _settings.copyWith(countInBars: 0);
     _plan = PracticePlan(score, s, startPosition: position, timeline: controller.timeline);
-    // Room for the first click to be issued ahead by the audio latency.
-    _origin = math.max(0.05, _audioLatency - _offset + 0.03);
+    // The first click is issued ahead by the audio latency.
+    _origin = math.max(0.05, _audioLatency - _offset + (clickScheduler == null ? 0 : _leadIn));
     _scheduledUntil = 0;
     _state = _plan!.stateAt(0);
     controller.position = _state!.position;

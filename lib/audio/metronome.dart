@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:drum_notation/drum_notation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import 'click_sounds.dart';
+import 'clock_match.dart';
 import 'drum_sounds.dart';
 import 'synth.dart';
 
@@ -107,10 +109,14 @@ class SoloudClickSound implements ClickSound {
   /// more than SoLoud's 16.
   static const _maxVoices = 128;
 
-  /// How far the engine clock may be from the session clock, for [_maxDriftChecks] checks in a row
-  /// as it moves in steps, before they are matched again.
-  static const _maxDrift = Duration(milliseconds: 40);
-  static const _maxDriftChecks = 5;
+  /// Silence that keeps the engine clock running, and how often it is played: it only runs while
+  /// something plays or is about to, and slow clicks leave gaps.
+  static const _anchorSeconds = 2.0;
+  static const _anchorEvery = Duration(seconds: 1);
+
+  /// How often the clocks are read until they are matched, and for how long at most.
+  static const _readEvery = Duration(milliseconds: 2);
+  static const _maxReads = 500;
 
   /// How fast closing the hi-hat silences it.
   static const _chokeTime = Duration(milliseconds: 30);
@@ -123,7 +129,7 @@ class SoloudClickSound implements ClickSound {
   final Map<int, AudioSource> _counts = {};
   AudioSource? _anchor;
 
-  /// The latest sounds, and when each starts on the engine clock.
+  /// The latest sounds, and when each starts on the session clock.
   final List<(SoundHandle, Duration)> _scheduled = [];
   Future<void>? _init;
   bool _ready = false;
@@ -131,12 +137,12 @@ class SoloudClickSound implements ClickSound {
   ClickTone _tone = ClickTone.beep;
   double _clickVolume = 1;
 
-  /// The hi-hat stroke still ringing, and when it was struck on the engine clock.
+  /// The hi-hat stroke still ringing, and when it was struck on the session clock.
   (SoundHandle, Duration)? _ringingHat;
 
-  /// From the session clock to when a sound plays on the engine clock.
-  Duration _engineOffset = Duration.zero;
-  int _driftChecks = 0;
+  final _match = ClockMatch();
+  Timer? _matching;
+  Duration _anchoredAt = Duration.zero;
 
   @override
   Future<void> init() => _init ??= _load();
@@ -178,7 +184,7 @@ class SoloudClickSound implements ClickSound {
           debugPrint('No spoken count "$n": $e');
         }
       }
-      _anchor = await soloud.loadMem('click_anchor.wav', wavFromSamples(silence(0.001)));
+      _anchor = await soloud.loadMem('click_anchor.wav', wavFromSamples(silence(_anchorSeconds)));
       _ready = true;
       _measureLatency();
       debugPrint('Sounds ready in ${watch.elapsedMilliseconds} ms, output latency ${_latency.inMilliseconds} ms');
@@ -214,26 +220,32 @@ class SoloudClickSound implements ClickSound {
   void start(Duration now) {
     if (!_ready) return;
     _measureLatency();
-    _engineOffset = _offsetAt(now);
-    _driftChecks = 0;
-    // The engine clock only runs while something plays.
+    final soloud = SoLoud.instance;
+    _match.start(now, soloud.getEngineTime());
+    _playAnchor(now);
+    // Read often at first, to be matched before the first sound.
+    final watch = Stopwatch()..start();
+    _matching?.cancel();
+    _matching = Timer.periodic(_readEvery, (timer) {
+      _match.read(now + watch.elapsed, soloud.getEngineTime());
+      if (_match.isMatched || timer.tick >= _maxReads) timer.cancel();
+    });
+  }
+
+  void _playAnchor(Duration now) {
+    _anchoredAt = now;
     SoLoud.instance.play(_anchor!, volume: 0);
   }
 
-  Duration _offsetAt(Duration now) => SoLoud.instance.getEngineTime() - now + _issueDelay;
+  /// When a sound for [at] on the session clock starts on the engine clock.
+  Duration _engineTime(Duration at) => at + _match.offset + _issueDelay;
 
   @override
   bool sync(Duration now) {
     if (!_ready) return false;
-    final offset = _offsetAt(now);
-    if ((offset - _engineOffset).abs() <= _maxDrift) {
-      _driftChecks = 0;
-      return false;
-    }
-    if (++_driftChecks < _maxDriftChecks) return false;
-    _driftChecks = 0;
-    _engineOffset = offset;
-    return true;
+    if (now - _anchoredAt >= _anchorEvery) _playAnchor(now);
+    _match.read(now, SoLoud.instance.getEngineTime());
+    return _match.takeChange();
   }
 
   @override
@@ -248,18 +260,17 @@ class SoloudClickSound implements ClickSound {
     final sound = drumSoundFor(note.instrument, note.modifiers, buzz: note.buzz);
     final takes = _drums[(sound, Touch.of(note.velocity))];
     if (!_ready || takes == null) return;
-    final start = at + _engineOffset;
-    if (hatSounds.contains(sound)) _chokeHat(start);
+    if (hatSounds.contains(sound)) _chokeHat(at);
     final handle = _play(takes.next(), at, volume: drumGain(note.velocity) * gain, pan: panOf(note.instrument));
-    if (ringingHats.contains(sound)) _ringingHat = (handle, start);
+    if (ringingHats.contains(sound)) _ringingHat = (handle, at);
   }
 
-  /// Silences a hi-hat stroke from before [start], when the hi-hat is played again.
-  void _chokeHat(Duration start) {
+  /// Silences a hi-hat stroke from before [at], when the hi-hat is played again.
+  void _chokeHat(Duration at) {
     final ringing = _ringingHat;
-    if (ringing == null || ringing.$2 >= start) return;
+    if (ringing == null || ringing.$2 >= at) return;
     _ringingHat = null;
-    SoLoud.instance.fadeScheduled(ringing.$1, start, 0, _chokeTime, thenStop: true);
+    SoLoud.instance.fadeScheduled(ringing.$1, _engineTime(at), 0, _chokeTime, thenStop: true);
   }
 
   @override
@@ -290,9 +301,8 @@ class SoloudClickSound implements ClickSound {
   }
 
   SoundHandle _play(AudioSource source, Duration at, {double volume = 1, double pan = 0}) {
-    final start = at + _engineOffset;
-    final handle = SoLoud.instance.playScheduled(source, start, volume: volume, pan: pan);
-    _scheduled.add((handle, start));
+    final handle = SoLoud.instance.playScheduled(source, _engineTime(at), volume: volume, pan: pan);
+    _scheduled.add((handle, at));
     if (_scheduled.length > 2 * _maxVoices) _scheduled.removeAt(0);
     return handle;
   }
@@ -300,18 +310,18 @@ class SoloudClickSound implements ClickSound {
   @override
   void cancelFrom(Duration at) {
     if (!_ready) return;
-    final from = at + _engineOffset;
     _scheduled.removeWhere((sound) {
       final (handle, start) = sound;
-      if (start < from) return false;
+      if (start < at) return false;
       SoLoud.instance.stop(handle);
       return true;
     });
-    if (_ringingHat case (_, final start) when start >= from) _ringingHat = null;
+    if (_ringingHat case (_, final start) when start >= at) _ringingHat = null;
   }
 
   @override
   void stop() {
+    _matching?.cancel();
     if (!_ready) return;
     for (final (handle, _) in _scheduled) {
       SoLoud.instance.stop(handle);
@@ -322,6 +332,7 @@ class SoloudClickSound implements ClickSound {
 
   @override
   void dispose() {
+    _matching?.cancel();
     if (!_ready) return;
     for (final s in [
       ..._clicks.values,
