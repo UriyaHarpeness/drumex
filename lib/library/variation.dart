@@ -66,6 +66,9 @@ class Variation {
 
   bool get isEmpty => _ops.isEmpty;
 
+  /// More bars than anyone practices at once, which only a few repeats on top of each other make.
+  static const _maxBars = 1000;
+
   /// Applies every line in order. [onIdle] hears about lines that changed nothing.
   Pattern apply(Pattern pattern, [VariationContext? context, void Function(IdleChange)? onIdle]) {
     final c = context ?? VariationContext();
@@ -74,6 +77,7 @@ class Variation {
       try {
         final before = p;
         p = op.run(p, c);
+        if (p.barCount > _maxBars) throw _ApplyError('this makes ${p.barCount} bars; the most is $_maxBars');
         if (onIdle != null && _sameMusic(before, p)) onIdle((line: op.line, reason: _whyIdle(op, before)));
       } on _ApplyError catch (e) {
         throw SourceError(e.message, line: op.line, column: e.span?.$1, length: e.span?.$2);

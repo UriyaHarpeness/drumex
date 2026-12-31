@@ -368,7 +368,7 @@ extension FractionMath on Fraction {
 }
 
 /// Plain written values: powers of two, single dotted.
-bool _isPlain(Fraction f) => f.isPowerOfTwo || (f.numerator == 3 && (Fraction(f.denominator, 2)).isPowerOfTwo);
+bool _isPlain(Fraction f) => f.isPowerOfTwo || (f.numerator == 3 && Fraction(f.denominator, 2).isPowerOfTwo);
 
 /// Notes and rests for one voice of a bar. Each segment (a beat, or a span) is written on
 /// the finest grid its onsets need; grids that aren't plain become tuplets.

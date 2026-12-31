@@ -737,7 +737,7 @@ class Library {
       title: _string(doc, isSource ? 'source' : 'collection', file)!,
       category: _string(doc, 'category', file) ?? (isSource ? 'Sources' : 'Exercises'),
       description: _string(doc, 'description', file),
-      order: (doc['order'] as num?)?.toInt() ?? (isSource ? 900 : 100),
+      order: _number(doc, 'order', file)?.toInt() ?? (isSource ? 900 : 100),
       isSource: isSource,
       author: _string(doc, 'author', file),
     );
@@ -795,8 +795,7 @@ class Library {
           final node = entry.value;
           if (node is YamlMap) {
             title = _string(node, 'title', file);
-            final tempo = node['tempo'];
-            if (tempo is num) c.pageTempo[n] = tempo.toDouble();
+            if (_number(node, 'tempo', file) case final tempo?) c.pageTempo[n] = tempo.toDouble();
             if (_layout(node.nodes['layout'], file, base: c.layout) case final layout?) c.pageLayout[n] = layout;
           }
           if (node is YamlMap && node['items'] != null) {
@@ -945,15 +944,13 @@ class Library {
     }
     final variations = _variations(c, node.nodes['variations'], file);
     final tags = node['tags'];
-    final tempo = node['tempo'];
-    if (tempo != null && tempo is! num) throw LibraryIssue(file, _line(node.nodes['tempo']!), 'tempo must be a number');
     return Exercise(
       collection: c,
       id: id,
       title: title,
       description: _string(node, 'description', file)?.trim(),
-      level: (node['level'] as num?)?.toInt(),
-      tempo: (tempo as num?)?.toDouble(),
+      level: _number(node, 'level', file)?.toInt(),
+      tempo: _number(node, 'tempo', file)?.toDouble(),
       tags: tags is List ? [for (final t in tags) t.toString()] : (tags == null ? const [] : [tags.toString()]),
       variations: variations,
       line: line,
@@ -1072,7 +1069,6 @@ class Library {
 
   /// A page of a source, to open on its own with the source's tempo, layout and variations.
   Exercise _pageExercise(Collection c, int n, YamlMap doc, String file) {
-    final tempo = doc['tempo'];
     final tags = doc['tags'];
     final items = c.pageItems[n];
     return Exercise(
@@ -1080,8 +1076,8 @@ class Library {
       id: '$n',
       title: c.pageTitle(n),
       description: c.author == null ? null : '${c.title}, by ${c.author}.',
-      level: (doc['level'] as num?)?.toInt(),
-      tempo: c.pageTempo[n] ?? (tempo is num ? tempo.toDouble() : null),
+      level: _number(doc, 'level', file)?.toInt(),
+      tempo: c.pageTempo[n] ?? _number(doc, 'tempo', file)?.toDouble(),
       tags: tags is List ? [for (final t in tags) t.toString()] : const [],
       variations: _variations(c, doc.nodes['variations'], file),
       line: _line(doc.nodes['pages']!),
@@ -1477,7 +1473,10 @@ class Library {
       final m = RegExp(r'^(.*?)\s*[x×](\d+)$').firstMatch(n);
       if (m != null) {
         n = m[1]!;
-        times = int.parse(m[2]!);
+        times = int.tryParse(m[2]!) ?? 0;
+        if (times < 1 || times > 100) {
+          throw LibraryIssue(file, line, '"$name" can be repeated 1 to 100 times', where: where);
+        }
       }
       Pattern p;
       if (n.endsWith('*')) {
@@ -1606,6 +1605,12 @@ String? _string(YamlMap map, String key, String file) {
   if (v == null || v.value == null) return null;
   if (v is! YamlScalar) throw LibraryIssue(file, _line(v), '"$key" must be text');
   return v.value.toString();
+}
+
+num? _number(YamlMap map, String key, String file) {
+  final value = map[key];
+  if (value is num?) return value;
+  throw LibraryIssue(file, _line(map.nodes[key]!), '$key must be a number');
 }
 
 TimeSignature? _meter(YamlMap map, String file) {

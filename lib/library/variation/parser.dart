@@ -619,7 +619,26 @@ class _Parser {
   _Op op(Pattern Function(Pattern p, VariationContext c) run, {_Selection? selection, String? adds, Fraction? grid}) =>
       _Op(line, run, selection: selection, adds: adds, grid: grid);
 
+  static final _longNumber = RegExp(r'\d{5}');
+  static final _anyFraction = RegExp(r'^\d+/(\d+)s?$');
+
+  /// The shortest duration there is a note for.
+  static const _finest = 128;
+
+  /// Fails on numbers that no line can mean, so that nothing after this has to expect them.
+  void _checkNumbers() {
+    for (final (k, token) in t.indexed) {
+      if (_longNumber.hasMatch(token)) fail('"$token" is too large a number', from: k);
+      final below = _anyFraction.firstMatch(token)?[1];
+      if (below == null) continue;
+      final value = int.parse(below);
+      if (value < 1 || value > _finest) fail('"$token" is not a duration (use 1/1 to 1/$_finest)', from: k);
+    }
+  }
+
   _Op parse() {
+    if (t.isEmpty) throw SourceError('expected a change', line: line, column: indent + 1, length: text.length);
+    _checkNumbers();
     final verb = _verbAliases[t.first] ?? t.first;
     i = 1;
     switch (verb) {

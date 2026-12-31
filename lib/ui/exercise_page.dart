@@ -399,8 +399,18 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 
   PracticeTempo get _tempo => PracticeTempo(_score.tempo?.bpm ?? 120);
 
+  /// Playing was asked for, but the sounds are not ready yet.
+  bool _waitingForSound = false;
+
   Future<void> _togglePlay() async {
-    if (!_player.isPlaying) await widget.clickSound.init();
+    if (_waitingForSound) return;
+    if (!_player.isPlaying) {
+      _waitingForSound = true;
+      // Better silent than never.
+      await widget.clickSound.init().timeout(const Duration(seconds: 5), onTimeout: () {});
+      _waitingForSound = false;
+      if (!mounted) return;
+    }
     _player.toggle();
   }
 

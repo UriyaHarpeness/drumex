@@ -45,6 +45,7 @@ dependencies:
   file_selector: ^1.1.0
   share_plus: ^13.3.1
   crypto: ^3.0.8
+  clock: ^1.1.2
 
 dev_dependencies:
   flutter_test:

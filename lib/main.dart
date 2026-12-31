@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +25,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettings();
   final source = LibrarySource(rootBundle, user: UserLibrary());
-  final sound = SoloudClickSound();
+  final sound = EngineClickSound();
   final log = PracticeLog();
   runApp(
     DrumexApp(
@@ -34,8 +36,8 @@ void main() {
       startup: Startup([
         StartupStep('Reading settings', () => Future.wait([settings.load(), log.load()])),
         StartupStep('Loading the library', source.load),
-        // Playback waits for the sounds itself, so a slow audio device only delays the first play.
-        StartupStep('Preparing sounds', () => sound.init().timeout(const Duration(seconds: 5), onTimeout: () {})),
+        // Not waited for: playback does that itself, so a slow audio device only delays the first play.
+        StartupStep('Preparing sounds', () async => unawaited(sound.init())),
       ]),
     ),
   );
@@ -49,7 +51,7 @@ class DrumexApp extends StatefulWidget {
   final LibrarySource source;
   final PracticeLog? log;
 
-  /// Settings, the library and the sounds, prepared behind a loading screen.
+  /// Settings and the library, prepared behind a loading screen.
   final Startup? startup;
 
   const DrumexApp({

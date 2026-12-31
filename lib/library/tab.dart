@@ -90,14 +90,17 @@ String _rowKey(String name) {
   return instrumentFor(lower) ?? lower;
 }
 
+/// The largest number in a time signature.
+const _maxBeats = 64;
+
 TimeSignature _meter(RegExpMatch m, int line) {
-  final beats = int.parse(m[1]!);
-  final value = int.parse(m[2]!);
-  if (beats < 1 || value < 1 || (value & (value - 1)) != 0) {
-    throw SourceError('"$beats/$value" is not a valid time signature', line: line);
+  final beats = int.tryParse(m[1]!) ?? 0;
+  final value = int.tryParse(m[2]!) ?? 0;
+  if (beats < 1 || beats > _maxBeats || value < 1 || value > _maxBeats || (value & (value - 1)) != 0) {
+    throw SourceError('"${m[1]}/${m[2]}" is not a valid time signature', line: line);
   }
-  final grouping = m[3]?.split('+').map((s) => int.parse(s.trim())).toList();
-  if (grouping != null && grouping.fold<int>(0, (a, b) => a + b) != beats) {
+  final grouping = m[3]?.split('+').map((s) => int.tryParse(s.trim()) ?? 0).toList();
+  if (grouping != null && (grouping.contains(0) || grouping.fold<int>(0, (a, b) => a + b) != beats)) {
     throw SourceError('grouping ${grouping.join('+')} does not add up to $beats', line: line);
   }
   return TimeSignature(beats, value, grouping: grouping);
@@ -235,7 +238,7 @@ List<_Group> _groups(String cell, TimeSignature meter, int line, int column) {
     var c = col;
     final m = RegExp(r'^(\d+):(.*)$').firstMatch(token);
     if (m != null) {
-      span = int.parse(m[1]!);
+      span = int.tryParse(m[1]!) ?? 0;
       chars = m[2]!;
       c += m[1]!.length + 1;
       if (span < 1 || chars.isEmpty) {
