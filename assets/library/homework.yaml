@@ -37,7 +37,7 @@ homework:
           - |
             swap sn with rh
             double rh by 1/16
-            add lh on 1, 3, 5, and 6 of every 7/16
+            1356 every 7 on lh
       - exercise: the-new-breed/16
         swap-hands: true
         tempo: 65
@@ -83,7 +83,7 @@ homework:
         variations:
           - |
             swap sn with rh
-            add lh on 1, 3, 5, and 6 of every 7/16
+            1356 every 7 on lh
       - exercise: mini-monster/1, 8, 9
         tempo: 60
         variations:
@@ -105,7 +105,7 @@ homework:
         swap-hands: true
         start: |
           swap sn with rh
-          add lh on 1, 3, and 5 of every 7/16
+          135 every 7 on lh
         variations:
           - tempo 120
           - |
@@ -145,7 +145,7 @@ homework:
         start: |
           repeat 7
           remove hh
-          add hf on 1, 3, and 5 of every 7/16
+          135 every 7 on hf
         variations:
           - 1/8 off accented e on rd
           - var 2 on rd
@@ -154,7 +154,7 @@ homework:
         start: |
           repeat 7
           remove hh
-          add hf on 1, 3, 5 and 6 of every 7/16
+          1356 every 7 on hf
         variations:
           - 1/8 off accented a on rd
           - var 4 on rd
@@ -165,7 +165,7 @@ homework:
         start: |
           repeat 7
           remove hh
-          add hf on 1, 3, 5, and 6 of every 7/16
+          1356 every 7 on hf
         variations:
           - 1/8 off accented a on rd
           - var 4 on rd
