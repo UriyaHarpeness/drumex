@@ -50,7 +50,14 @@ class Lingo {
     return null;
   }
 
-  void add(Term term) => _terms[_key(term.name)] = term;
+  /// Adds [term] with the names in it written out, so it never depends on another one. Only names that
+  /// are already here can be in it, which leaves no way for two to use each other.
+  void add(Term term) => _terms[_key(term.name)] = Term(
+    name: term.name,
+    source: _writtenOut(term.source, inTerm: true),
+    file: term.file,
+    line: term.line,
+  );
 
   /// The longest name [line] starts with, whatever follows it.
   TermUse? useIn(String line) {
@@ -65,23 +72,35 @@ class Lingo {
 
   static final _on = RegExp(r'^\s+on\s+(.+?)\s*$', caseSensitive: false);
 
-  /// The instrument [use] is on, as written in [line]; null when it isn't a known one.
-  static String? _instrument(String line, TermUse use) {
+  /// The instrument [use] is on, as written in [line]; null when it isn't a known one. Only [inTerm],
+  /// in what another name stands for, can it be the [blank].
+  static String? _instrument(String line, TermUse use, {bool inTerm = false}) {
     final written = _on.firstMatch(line.split('#').first.substring(use.end))?[1];
-    return written != null && instrumentFor(_key(written)) != null ? written : null;
+    if (written == null) return null;
+    return inTerm && written == blank || instrumentFor(_key(written)) != null ? written : null;
   }
 
   /// Every use in [text], as written and with what it stands for.
-  List<({String use, String changes})> usesIn(String text) => [
+  List<({String use, Term term, String instrument})> usesIn(String text) => [
     for (final line in text.split('\n'))
       if (useIn(line) case final use?)
         if (_instrument(line, use) case final instrument?)
-          (use: line.split('#').first.trim(), changes: use.term.on(instrument)),
+          (use: line.split('#').first.trim(), term: use.term, instrument: instrument),
   ];
 
   /// [text] in the language itself.
-  String writtenOut(String text) =>
-      [for (final line in text.split('\n')) usesIn(line).firstOrNull?.changes ?? line].join('\n');
+  String writtenOut(String text) => _writtenOut(text);
+
+  String _writtenOut(String text, {bool inTerm = false}) => [
+    for (final line in text.split('\n'))
+      switch (useIn(line)) {
+        final use? => switch (_instrument(line, use, inTerm: inTerm)) {
+          final instrument? => use.term.on(instrument),
+          null => line,
+        },
+        null => line,
+      },
+  ].join('\n');
 
   /// The name [text] seems to misspell, when it isn't a change.
   ({String name, String typed})? _misspelledIn(String text) {

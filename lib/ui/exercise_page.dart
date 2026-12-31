@@ -46,6 +46,9 @@ class ExercisePage extends StatefulWidget {
   /// For a page of numbered exercises, the number to open; the whole page when null.
   final int? initialItem;
 
+  /// Only for trying things out: no practice history, and nothing to save.
+  final bool isScratch;
+
   const ExercisePage({
     super.key,
     required this.exercise,
@@ -55,6 +58,7 @@ class ExercisePage extends StatefulWidget {
     this.tempo,
     this.note,
     this.initialItem,
+    this.isScratch = false,
   });
 
   @override
@@ -72,6 +76,19 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   late final _sounds = PracticeSounds(widget.clickSound);
   late final _tracker = PassTracker(_logPass);
   PracticeLog? _log;
+
+  /// Whether the drums sound while trying something out: hearing it is the point, whatever the
+  /// setting. Null on other pages, which follow the setting.
+  late bool? _scratchNotes = widget.isScratch ? true : null;
+
+  void _setPlayNotes(bool on) {
+    if (_scratchNotes == null) {
+      AppScope.read(context).playNotes = on;
+    } else {
+      _scratchNotes = on;
+      _player.settings = _player.settings.copyWith(playNotes: on);
+    }
+  }
 
   late final List<VariationDef> _applied = [...widget.initialVariations];
   late String _custom = widget.initialCustom ?? '';
@@ -100,9 +117,12 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       muted: _sounds.mix.muted,
       soloed: _sounds.mix.soloed,
     );
-    _log = PracticeScope.read(context);
+    _log = widget.isScratch ? null : PracticeScope.read(context);
     widget.clickSound.setClick(settings.clickTone, settings.clickVolume);
-    _player.settings = _player.settings.copyWith(playNotes: settings.playNotes, clickPattern: settings.clickPattern);
+    _player.settings = _player.settings.copyWith(
+      playNotes: _scratchNotes ?? settings.playNotes,
+      clickPattern: settings.clickPattern,
+    );
     _player.refreshSounds();
     _pauseWhenCovered();
     _followReload();
@@ -251,7 +271,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   }
 
   /// Where exercises and variations are saved, if anywhere.
-  UserLibrary? get _user => LibraryScope.read(context)?.user;
+  UserLibrary? get _user => widget.isScratch ? null : LibraryScope.read(context)?.user;
 
   /// This exercise as it was saved, when it was written in the app.
   SavedExercise? get _saved =>
@@ -478,7 +498,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         tempo: _tempo,
         onChanged: (s) {
           _player.settings = s;
-          if (s.playNotes != settings.playNotes) settings.playNotes = s.playNotes;
+          if (s.playNotes != (_scratchNotes ?? settings.playNotes)) _setPlayNotes(s.playNotes);
           if (s.clickPattern != settings.clickPattern) settings.clickPattern = s.clickPattern;
         },
         syncOffsetMs: settings.syncOffsetMs,
@@ -622,7 +642,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         Shortcut.resetTempo: (_) => _player.settings = _player.settings.copyWith(tempoScale: 1),
         Shortcut.loop: (_) => _player.settings = _player.settings.copyWith(loop: !_player.settings.loop),
         Shortcut.click: (_) => _player.settings = _player.settings.copyWith(click: !_player.settings.click),
-        Shortcut.drumSounds: (_) => settings.playNotes = !settings.playNotes,
+        Shortcut.drumSounds: (_) => _setPlayNotes(!_player.settings.playNotes),
         Shortcut.practiceSettings: (_) => _openPractice(),
         Shortcut.previousItem: items ? (_) => _stepItem(-1) : null,
         Shortcut.nextItem: items ? (_) => _stepItem(1) : null,
@@ -753,6 +773,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               tempo: _tempo,
               onPlayPause: _togglePlay,
               onPlayAllBars: _playAllBars,
+              onPlayNotes: _setPlayNotes,
               onOpenPractice: _openPractice,
             ),
           ),

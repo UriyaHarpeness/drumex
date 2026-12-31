@@ -58,6 +58,16 @@ void main() {
     }
   });
 
+  testWidgets('trying an example from the help offers nothing to save', (tester) async {
+    await _pumpApp(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Writing changes'));
+    await _tap(tester, find.text('Try it').first);
+    expect(find.text('Your changes'), findsOneWidget);
+    expect(find.text('Save…'), findsNothing);
+  });
+
   testWidgets('changes are saved as a variation, edited and deleted', (tester) async {
     final source = await _pumpApp(tester);
     await _openRock(tester);

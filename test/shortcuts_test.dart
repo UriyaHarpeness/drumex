@@ -22,7 +22,12 @@ final _lib = Library.parse({
 });
 
 /// The list of the help tab on screen.
-final _helpList = find.descendant(of: find.byType(HelpColumn).hitTestable(), matching: find.byType(Scrollable)).first;
+final _helpList = find
+    .descendant(
+      of: find.descendant(of: find.byType(HelpColumn).hitTestable(), matching: find.byType(SingleChildScrollView)),
+      matching: find.byType(Scrollable),
+    )
+    .first;
 
 Future<void> _pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1000, 1100);
@@ -154,7 +159,7 @@ void main() {
     expect(find.text('Hi-Hat'), findsOneWidget);
     expect(find.byType(InstrumentPreview), findsWidgets);
     await tester.scrollUntilVisible(find.text('plain sn'), 300, scrollable: _helpList);
-    expect(find.text('Kinds of notes'), findsOneWidget);
+    expect(find.text('Kinds of notes'), findsNWidgets(2), reason: 'the link and the section');
     await _key(tester, LogicalKeyboardKey.escape);
     expect(find.byType(HelpPage), findsNothing);
 

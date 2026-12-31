@@ -86,4 +86,36 @@ void main() {
     await pump(tester);
     expect(controller.layout, same(layout));
   });
+
+  testWidgets('a bar wider than the view is drawn smaller when asked to', (tester) async {
+    final dense = Score(
+      measures: [
+        Measure(up: [for (var i = 0; i < 32; i++) NoteEvent.single(Drums.snare, Dur.thirtySecond)]),
+      ],
+    );
+    Future<Size> sizeWith({required bool shrink}) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 340,
+              child: DrumNotationView(
+                score: dense,
+                style: testStyle,
+                controller: controller,
+                scrollable: false,
+                shrinkToFit: shrink,
+              ),
+            ),
+          ),
+        ),
+      );
+      return controller.layout!.size;
+    }
+
+    expect((await sizeWith(shrink: false)).width, greaterThan(340));
+    expect((await sizeWith(shrink: true)).width, lessThanOrEqualTo(341));
+    expect(controller.layout!.staffSpace, lessThan(testStyle.staffSpace));
+  });
 }

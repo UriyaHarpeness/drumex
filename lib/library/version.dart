@@ -67,7 +67,7 @@ class ExerciseVersion {
     try {
       final text = [
         '${item ?? ''}',
-        for (final p in exercise.patterns(applied: applied, custom: custom, item: item)) _write(p.fitted()),
+        for (final p in exercise.patterns(applied: applied, custom: custom, item: item)) write(p.fitted()),
       ].join('\n');
       return sha1.convert(utf8.encode(text)).toString();
     } on LibraryIssue {
@@ -75,7 +75,8 @@ class ExerciseVersion {
     }
   }
 
-  static String _write(Pattern p) => [
+  /// The notes of [p] as text; equal for the same music.
+  static String write(Pattern p) => [
     if (p.swing != SwingFeel.none) p.swing.name,
     for (final bar in p.bars) '${bar.time.beats}/${bar.time.beatValue}',
     // Notes at the same time can be written in any order.

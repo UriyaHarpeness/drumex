@@ -348,7 +348,18 @@ works in every file and in the app, which suggests it, gives it a color and show
 
 - A name can't start with a word that starts a change (`double threes`), so it is never mistaken for
   one. It can't have `#` or `,` in it either, and each is defined once.
-- Nothing can follow the instrument, and the changes can't use other names.
+- Nothing can follow the instrument.
+- A name can use the ones defined above it, so a whole setup can have one too:
+
+  ```yaml
+  lingo:
+    135 every 7: add <inst> on 1, 3, and 5 of every 7/16
+    7s with 135: |
+      repeat 7
+      remove hh
+      135 every 7 on <inst>
+  ```
+
 - Changing what a name stands for changes every lesson that uses it; for something new, add a name.
 
 ## Pad practice

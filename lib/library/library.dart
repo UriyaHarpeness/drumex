@@ -613,12 +613,13 @@ class Library {
         issues.add(LibraryIssue(file, _line(key), problem));
         continue;
       }
-      lingo.add(term);
       try {
-        Variation.parse(term.on('sn'));
+        // Before it is added: it can use the names above it, but not itself.
+        Variation.parse(term.on('sn'), lingo: lingo);
       } on SourceError catch (e) {
         issues.add(LibraryIssue(file, term.line + e.line - 1, e.message, where: '"$name"'));
       }
+      lingo.add(term);
     }
   }
 

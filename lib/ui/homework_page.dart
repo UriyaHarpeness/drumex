@@ -242,7 +242,7 @@ class _Entry {
         // Found by what a name stands for as well.
         if (exercise != null)
           for (final c in v.changes)
-            for (final use in exercise.collection.library.lingo.usesIn(c.source)) use.changes,
+            for (final use in exercise.collection.library.lingo.usesIn(c.source)) use.term.on(use.instrument),
       ],
     ].join(' ').toLowerCase();
   }

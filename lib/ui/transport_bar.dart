@@ -1,7 +1,6 @@
 import 'package:drum_notation/drum_notation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_settings.dart';
 import '../practice_panel.dart';
 
 /// Play/stop, a live status line, and quick toggles for the practice tools.
@@ -16,6 +15,9 @@ class TransportBar extends StatelessWidget {
 
   /// Goes back from the picked bars to all of them.
   final VoidCallback onPlayAllBars;
+
+  /// Turns the drum sounds on or off.
+  final ValueChanged<bool> onPlayNotes;
   final VoidCallback onOpenPractice;
 
   const TransportBar({
@@ -25,6 +27,7 @@ class TransportBar extends StatelessWidget {
     required this.tempo,
     required this.onPlayPause,
     required this.onPlayAllBars,
+    required this.onPlayNotes,
     required this.onOpenPractice,
   });
 
@@ -111,7 +114,7 @@ class TransportBar extends StatelessWidget {
         isSelected: s.playNotes,
         icon: const Icon(Icons.music_off_outlined),
         selectedIcon: const Icon(Icons.music_note),
-        onPressed: () => AppScope.read(context).playNotes = !s.playNotes,
+        onPressed: () => onPlayNotes(!s.playNotes),
       ),
       IconButton(
         tooltip: s.loop ? 'Loop on (L)' : 'Loop off (L)',

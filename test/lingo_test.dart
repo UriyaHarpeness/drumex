@@ -105,6 +105,28 @@ void main() {
     );
   });
 
+  test('a name can use the names above it, and no others', () {
+    Library withLingo(String text) => _library(lingo: 'lingo:\n$text');
+    final built = withLingo(
+      '  threes: add <inst> on 1 of every 3/16\n'
+      '  slow threes: |\n    tempo 60\n    threes on <inst>\n'
+      '  slower: |\n    slow threes on <inst>\n    tempo 50\n',
+    );
+    expect(built.issues.where((i) => i.file == 'lingo.yaml'), isEmpty);
+    expect(built.lingo.writtenOut('slower on rd'), 'tempo 60\nadd rd on 1 of every 3/16\ntempo 50');
+    final beat = built.exercise('beats/rock')!;
+    expect(ExerciseVersion(beat, custom: 'slower on rd').music, music('add rd on 1 of every 3/16'));
+
+    // Itself, or one that comes later, isn't known yet: nothing can go around in circles.
+    for (final circular in ['  loop: loop on <inst>\n', '  one: two on <inst>\n  two: one on <inst>\n']) {
+      final broken = withLingo(circular);
+      expect(broken.issues.where((i) => i.file == 'lingo.yaml').first.message, contains('unknown change'));
+      expect(broken.exercise('beats/rock')!.checkCustom('${broken.lingo.terms.first.name} on rd').error, isNotNull);
+    }
+    // The blank only means something in a definition.
+    expect(beat.checkCustom('threes on <inst>').error!.message, contains('needs an instrument'));
+  });
+
   test('homework uses names, and its tempo can come from one', () {
     final lib = _library(
       homework: '''
@@ -206,7 +228,8 @@ homework:
     await tester.pumpAndSettle();
     await tester.tap(find.text('Writing changes'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Your own names'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.text('Your own names'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ActionChip, 'Your own names'));
+    await tester.pumpAndSettle();
+    expect(find.text('var 2 on sn').hitTestable(), findsOneWidget);
   });
 }

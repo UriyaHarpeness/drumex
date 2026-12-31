@@ -1,5 +1,5 @@
 # Our own names for changes that come up in lessons, used with an instrument: "var 2 on rd".
-# <inst> is where the instrument goes. See docs/authoring.md.
+# <inst> is where the instrument goes. A name can use the ones above it. See docs/authoring.md.
 # Changing what a name stands for changes every lesson that uses it.
 lingo:
   var 1: add <inst> on 1, 2, and 3 of every 4/16
@@ -12,3 +12,23 @@ lingo:
   1245 every 7: add <inst> on 1, 2, 4, and 5 of every 7/16
   135 every 7: add <inst> on 1, 3, and 5 of every 7/16
   1356 every 7: add <inst> on 1, 3, 5, and 6 of every 7/16
+  13 every 5: add <inst> on 1 and 3 of every 5/16
+  124 every 5: add <inst> on 1, 2, and 4 of every 5/16
+  134 every 5: add <inst> on 1, 3, and 4 of every 5/16
+  135 every 5: add <inst> on 1, 3, and 5 of every 5/16
+  7s with 1: |
+    repeat 7
+    remove hh
+    1 every 7 on <inst>
+  7s with 135: |
+    repeat 7
+    remove hh
+    135 every 7 on <inst>
+  7s with 1245: |
+    repeat 7
+    remove hh
+    1245 every 7 on <inst>
+  7s with 1356: |
+    repeat 7
+    remove hh
+    1356 every 7 on <inst>

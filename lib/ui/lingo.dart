@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/library_source.dart';
 import '../library/variation.dart';
+import 'figures.dart';
 import 'variation_highlight.dart';
 
 /// The names of the library in use, for coloring changes.
@@ -27,7 +28,7 @@ class LingoButton extends StatelessWidget {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('What the names stand for'),
-          content: SingleChildScrollView(child: _Uses(uses, lingo)),
+          content: SizedBox(width: 440, child: SingleChildScrollView(child: _Uses(uses, lingo))),
           actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
         ),
       ),
@@ -36,7 +37,7 @@ class LingoButton extends StatelessWidget {
 }
 
 class _Uses extends StatelessWidget {
-  final Iterable<({String use, String changes})> uses;
+  final Iterable<({String use, Term term, String instrument})> uses;
   final Lingo lingo;
 
   const _Uses(this.uses, this.lingo);
@@ -49,12 +50,14 @@ class _Uses extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (:use, :changes) in uses) ...[
+        for (final (:use, :term, :instrument) in uses) ...[
           Text.rich(highlightVariation(use, scheme, lingo: lingo), style: mono),
           Padding(
-            padding: const EdgeInsets.only(left: 16, bottom: 12),
-            child: Text.rich(highlightVariation(changes, scheme), style: mono),
+            padding: const EdgeInsets.only(left: 16),
+            child: Text.rich(highlightVariation(term.on(instrument), scheme), style: mono),
           ),
+          NameFigure(term, instrument),
+          const SizedBox(height: 16),
         ],
       ],
     );

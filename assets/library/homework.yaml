@@ -142,30 +142,102 @@ homework:
   - items:
       - exercise: mini-monster/15
         tempo: 110
-        start: |
-          repeat 7
-          remove hh
-          135 every 7 on hf
+        start: 7s with 135 on hf
         variations:
           - 1/8 off accented e on rd
           - var 2 on rd
       - exercise: mini-monster/15
         tempo: 90
-        start: |
-          repeat 7
-          remove hh
-          1356 every 7 on hf
+        start: 7s with 1356 on hf
         variations:
           - 1/8 off accented a on rd
           - var 4 on rd
 
   - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: |
+          swap sn with rh
+          1245 every 7 on lh
+        variations:
+          - tempo 140
+          - |
+            double rh by 1/16
+            tempo 120
       - exercise: mini-monster/13
         tempo: 90
-        start: |
-          repeat 7
-          remove hh
-          1356 every 7 on hf
+        start: 7s with 1356 on hf
         variations:
           - 1/8 off accented a on rd
           - var 4 on rd
+
+  - items:
+      - exercise: mini-monster/7
+        tempo: 110
+        start: 7s with 135 on hf
+        variations:
+          - 1/8 off accented a on rd
+          - var 4 on rd
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: |
+          swap sn with rh
+          1 every 7 on lh
+        variations:
+          - tempo 140
+          - |
+            double rh by 1/16
+            tempo 120
+      - exercise: mini-monster/7
+        tempo: 110
+        start: 7s with 1245 on hf
+        variations:
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        tempo: 120
+        start: |
+          swap sn with rh
+          13 every 5 on lh
+        variations:
+          -
+          - double rh by 1/16
+      - exercise: mini-monster/6
+        tempo: 110
+        start: 7s with 1245 on hf
+        variations:
+          - 1/8 off accented a on rd
+          - var 4 on rd
+
+  - items:
+      - exercise: mini-monster/6
+        tempo: 100
+        start: 7s with 1 on hf
+        variations:
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: mini-monster/9
+        tempo: 90
+        start: 7s with 135 on hf
+        variations:
+          - 1/8 off accented a on rd
+          - var 4 on rd
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: |
+          swap sn with rh
+          134 every 5 on lh
+        variations:
+          - tempo 120
+          - |
+            double rh by 1/16
+            tempo 110

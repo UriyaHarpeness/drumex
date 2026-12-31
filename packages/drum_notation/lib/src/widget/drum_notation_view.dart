@@ -43,6 +43,9 @@ class DrumNotationView extends StatefulWidget {
   /// Wrap in a scroll view along the layout's main axis. Disable to embed in your own.
   final bool scrollable;
 
+  /// Draw everything smaller when a bar is wider than the view, instead of letting it run out.
+  final bool shrinkToFit;
+
   const DrumNotationView({
     super.key,
     required this.score,
@@ -58,6 +61,7 @@ class DrumNotationView extends StatefulWidget {
     this.initialScale = 1,
     this.onScaleChanged,
     this.scrollable = true,
+    this.shrinkToFit = false,
   });
 
   @override
@@ -109,18 +113,27 @@ class _DrumNotationViewState extends State<DrumNotationView> {
     super.dispose();
   }
 
-  NotationStyle get _effectiveStyle => widget.style.copyWith(staffSpace: widget.style.staffSpace * _scale);
+  /// How much smaller [DrumNotationView.shrinkToFit] made the current layout.
+  double _fit = 1;
+
+  NotationStyle get _effectiveStyle => widget.style.copyWith(staffSpace: widget.style.staffSpace * _scale * _fit);
+
+  NotationLayout _layOut(double width) =>
+      NotationLayouter(widget.score, _effectiveStyle, textMeasurer: _text).layout(width: width, mode: widget.mode);
 
   NotationLayout? _layoutFor(double width) {
-    final key = (widget.score, widget.style, widget.mode, _scale, width);
+    final key = (widget.score, widget.style, widget.mode, _scale, width, widget.shrinkToFit);
     if (key != _layoutKey) {
       _layoutKey = key;
       try {
-        _layout = NotationLayouter(
-          widget.score,
-          _effectiveStyle,
-          textMeasurer: _text,
-        ).layout(width: width, mode: widget.mode);
+        _fit = 1;
+        var layout = _layOut(width);
+        if (widget.shrinkToFit && layout.size.width > width) {
+          final padding = widget.style.padding.horizontal;
+          _fit = (width - padding) / (layout.size.width - padding);
+          layout = _layOut(width);
+        }
+        _layout = layout;
         _error = null;
       } on NotationException catch (e) {
         _layout = null;
