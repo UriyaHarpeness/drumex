@@ -121,8 +121,7 @@ class _ChangesReferenceState extends State<ChangesReference> {
       if (lingo != null && !lingo.isEmpty)
         section(
           'Your own names',
-          'From the "lingo" of your library files. Used as a change, with an instrument: '
-              '"${lingo.terms.first.name} on sn".',
+          'From the "lingo" of your library files. Used as a change: "${lingo.terms.first.usage()}".',
           (matches) => [
             for (final term in lingo.terms)
               if (matches('${term.name} ${term.source}'))
@@ -284,7 +283,7 @@ class _NameEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final use = '${term.name} on sn';
+    final use = term.usage();
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -300,7 +299,7 @@ class _NameEntry extends StatelessWidget {
         SelectableText.rich(highlightVariation(term.on('sn'), scheme, style: mono.copyWith(fontSize: 11))),
       ],
     );
-    final figure = NameFigure(term, 'sn');
+    final figure = NameFigure(term, term.takesInstrument ? 'sn' : null);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: hasRoomForTwo(context)

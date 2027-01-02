@@ -91,7 +91,6 @@ void main() {
     ];
     expect(issues('  double threes: add <inst> on 2').single.$2, contains('can\'t start with "double"'));
     expect(issues('  Accents: add <inst> on 2').single.$2, contains('can\'t start with "accents"'));
-    expect(issues('  threes: add rd on 2').single.$2, contains('needs <inst>'));
     expect(issues('  "a, b": add <inst> on 2').single.$2, contains('can\'t have'));
     expect(issues('  threes: add <inst> on 2\n  THREES: add <inst> on 3').single, (
       3,
@@ -161,6 +160,29 @@ homework:
     expect(texts('add '), isNot(contains('var 2')));
   });
 
+  test('a name without <inst> is used on its own', () {
+    final lib = _library(
+      lingo: '''
+lingo:
+  hihat threes: |
+    remove hh
+    add hh, open hh, hf in turn on every 1/32
+  three bar hihat threes: |
+    repeat 3
+    hihat threes
+''',
+    );
+    expect(lib.issues.where((i) => i.file == 'lingo.yaml'), isEmpty);
+    final beat = lib.exercise('beats/rock')!;
+    expect(
+      ExerciseVersion(beat, custom: 'three bar hihat threes').music,
+      music('repeat 3\nremove hh\nadd hh, open hh, hf in turn on every 1/32'),
+    );
+    expect(lib.lingo.usesIn('three bar hihat threes # comment').single.instrument, isNull);
+    expect(beat.checkCustom('hihat threes on rd').error!.message, contains('takes nothing after it'));
+    expect(completionsFor('hihat threes ', lingo: lib.lingo), isEmpty);
+  });
+
   test('a name has its own color, and the rest of the line its usual ones', () {
     final scheme = ColorScheme.fromSeed(seedColor: Colors.indigo);
     Map<String?, Color?> colors(TextSpan span) => {
@@ -215,14 +237,28 @@ homework:
     expect(find.byTooltip('What the names stand for'), findsNothing);
     await tester.tap(find.text('Write your own'));
     await tester.pumpAndSettle();
+    expect(find.text('Expand'), findsNothing);
     await tester.enterText(find.byType(TextField), 'var 2 on rd');
     await tester.pumpAndSettle();
+    expect(find.text('Expand'), findsOneWidget);
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('What the names stand for'));
     await tester.pumpAndSettle();
     expect(find.text('add rd on 2, 3, and 4 of every 4/16'), findsOneWidget);
     await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Your changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expand'));
+    await tester.pumpAndSettle();
+    expect(find.text('add rd on 2, 3, and 4 of every 4/16'), findsOneWidget);
+    expect(find.text('Contract'), findsOneWidget);
+    await tester.tap(find.text('Contract'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TextField), matching: find.text('var 2 on rd')), findsOneWidget);
+    expect(find.text('Expand'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.f1);
     await tester.pumpAndSettle();

@@ -7,7 +7,7 @@ homework:
         tempo: 75
         start: |
           swap sn with rh
-          add lh on 1 and 2 of every 3/32
+          12 every 3 as 32nd on lh
         variations:
           -
           - double rh by 1/16
@@ -15,16 +15,10 @@ homework:
       - exercise: mini-monster/13, 15
         tempo: 65
         variations:
-          - |
-            repeat 3
-            remove hh
-            add hh, open hh, hf in turn on every 1/32
+          - 3s with 12 as 32nd on hihat with opening
       - exercise: mini-monster/1
         tempo: 90
-        start: |
-          repeat 3
-          remove hh
-          add hf on 1 and 2 of every 3/16
+        start: 3s with 12 on hf
         variations:
           - 1/8 off accented e on rd
           - var 2 on rd
@@ -43,7 +37,7 @@ homework:
         tempo: 65
         start: |
           swap sn with rh
-          add lh on 1 of every 3/32
+          1 every 3 as 32nd on lh
         variations:
           -
           - double rh by 1/16
@@ -58,7 +52,7 @@ homework:
       - exercise: the-new-breed/16
         start: |
           replace sn with bd
-          add hh, open hh, hf in turn on every 1/32
+          12 every 3 as 32nd on hihat with opening
           add sn on backbeat
         variations:
           - tempo 65
@@ -71,10 +65,7 @@ homework:
       - exercise: mini-monster/6, 7
         tempo: 65
         variations:
-          - |
-            repeat 3
-            remove hh
-            add hh, open hh, hf in turn on every 1/32
+          - 3s with 12 as 32nd on hihat with opening
 
   - items:
       - exercise: the-new-breed/16
@@ -87,17 +78,13 @@ homework:
       - exercise: mini-monster/1, 8, 9
         tempo: 60
         variations:
-          - |
-            repeat 3
-            remove hh
-            add hh, open hh, hf in turn on every 1/32
+          - 3s with 12 as 32nd on hihat with opening
       - exercise: the-new-breed/16
         tempo: 60
         variations:
           - |
-            repeat 3
             replace sn with bd
-            add hh, open hh, hf in turn on every 1/32
+            12 every 3 as 32nd on hihat with opening
             add sn on backbeat
 
   - items:
@@ -113,29 +100,23 @@ homework:
             tempo 110
       - exercise: mini-monster/5
         tempo: 60
-        start: |
-          repeat 3
-          remove hh
-          add bd on 1 and 2 of every 3/32
+        start: 3s with 12 as 32nd on bd
         variations:
           - 1/8 off accented e on rd
           - var 2 on rd
           - |
             1/8 off accented a on rd
-            add hf on every 1/8
+            1/8 on on hf
           - |
             var 4 on rd
-            add hf on every 1/8
+            1/8 on on hf
 
   - items:
       - exercise: mini-monster/5
         tempo: 60
-        start: |
-          repeat 3
-          remove hh
-          add bd on 1 of every 3/32
+        start: 3s with 1 as 32nd on bd
         variations:
-          - add rd on every 1/8
+          - 1/8 on on rd
           - 1/8 off accented e on rd
           - var 2 on rd
 
@@ -241,3 +222,153 @@ homework:
           - |
             double rh by 1/16
             tempo 110
+
+  # New notebook.
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: |
+          swap sn with rh
+          124 every 5 on lh
+        variations:
+          - tempo 120
+          - |
+            double rh by 1/16
+            tempo 110
+      - exercise: mini-monster/9
+        tempo: 90
+        start: 7s with 1245 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: mini-monster/9
+        tempo: 90
+        start: 7s with 1 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented a on rd
+          - var 4 on rd
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        start: |
+          swap sn with rh
+          1234 every 5 on lh
+        variations:
+          - tempo 140
+          - |
+            double rh by 1/16
+            tempo 120
+      - exercise: mini-monster/8
+        tempo: 90
+        start: 7s with 1356 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: mini-monster/8
+        tempo: 80
+        start: 7s with 135 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented a on rd
+          - var 4 on rd
+          - |
+            1/8 on on rd
+            tempo 120
+          - |
+            1/8 off accented a on rd
+            tempo 120
+          - |
+            var 4 on rd
+            tempo 120
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        tempo: 80
+        start: |
+          swap sn with rh
+          123 every 5 on lh
+        variations:
+          -
+          - tempo 120
+          - double rh by 1/16
+          - |
+            double rh by 1/16
+            tempo 120
+      - exercise: mini-monster/1
+        tempo: 90
+        start: 7s with 1245 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented a on rd
+          - var 4 on rd
+      - exercise: mini-monster/1
+        tempo: 120
+        start: 7s with 135 on hf
+        variations:
+          - 1/8 on on rd
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: odd-groupings/5s-vs-3s
+        swap-hands: true
+        tempo: 120
+        variations: []
+      - exercise: odd-groupings/5s-vs-4s
+        swap-hands: true
+        tempo: 120
+        variations: []
+      - exercise: odd-groupings/5s-vs-7s
+        swap-hands: true
+        tempo: 120
+        variations: []
+      - exercise: mini-monster/15
+        tempo: 120
+        variations:
+          - 7s with 1356 on rd
+      - exercise: mini-monster/1
+        tempo: 120
+        start: 7s with 1 on hf
+        variations:
+          - 1/8 off accented e on rd
+          - var 2 on rd
+
+  - items:
+      - exercise: the-new-breed/16
+        swap-hands: true
+        tempo: 100
+        start: |
+          swap sn with rh
+          124 every 5 on lh
+        variations:
+          -
+          - tempo 120
+          - double rh by 1/16
+          - |
+            double rh by 1/16
+            tempo 120
+      - exercise: mini-monster/15
+        tempo: 120
+        variations:
+          - 7s with 1 on rd
+          - 7s with 1245 on rd
+          - 7s with 135 on rd
+
+  - items:
+      - exercise: mini-monster/13
+        tempo: 120
+        variations:
+          - 7s with 1 on rd
+          - 7s with 1245 on rd
+          - 7s with 135 on rd
+          - 7s with 1356 on rd

@@ -186,6 +186,7 @@ const _guide = <(IconData, String, List<(String, String)>)>[
       ('Variations', 'change an exercise: another time signature, half time, accents, different sticking and more.'),
       ('They stack', 'in the order you pick them; the number on each one shows its place.'),
       ('Write your own', 'to change it any way you like. "Writing changes" above has everything you can write.'),
+      ('The eye', 'on your changes turns them off and on again, without losing what you wrote.'),
       ('Suggestions', 'under the text show what can come next; tap one, or press Tab for the first.'),
       ('A warning', 'says why, when a line works but changes nothing.'),
       (

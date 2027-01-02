@@ -134,6 +134,10 @@ class _VariationEditorState extends State<VariationEditor> {
   /// Another way to write some of the lines, with the text it would make.
   ({SimplerLines lines, String text})? _simpler;
 
+  /// The text before pressing Expand, and what it expanded to, so Contract can put it back.
+  String? _beforeExpand;
+  String? _expanded;
+
   @override
   void initState() {
     super.initState();
@@ -148,6 +152,7 @@ class _VariationEditorState extends State<VariationEditor> {
     final text = _text.text;
     if (text == _checked) return;
     _checked = text;
+    if (text != _expanded) _beforeExpand = _expanded = null;
     _result = text.trim().isEmpty ? (problem: null, hints: const []) : widget.check(text);
     _text.problem = _result.problem;
     _text.hints = _result.hints;
@@ -233,12 +238,33 @@ class _VariationEditorState extends State<VariationEditor> {
     _text.selection = TextSelection.collapsed(offset: _text.text.length);
   }
 
+  void _expand(String expanded) {
+    _beforeExpand = _text.text;
+    _expanded = expanded;
+    _text.value = TextEditingValue(
+      text: expanded,
+      selection: TextSelection.collapsed(offset: expanded.length),
+    );
+  }
+
+  void _contract() {
+    final before = _beforeExpand;
+    if (before == null) return;
+    _beforeExpand = _expanded = null;
+    _text.value = TextEditingValue(
+      text: before,
+      selection: TextSelection.collapsed(offset: before.length),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final problem = _result.problem;
     final hints = _result.hints;
+    final expanded = widget.lingo?.writtenOut(_text.text);
+    final canExpand = expanded != null && expanded != _text.text;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -310,6 +336,10 @@ class _VariationEditorState extends State<VariationEditor> {
                 Row(
                   children: [
                     TextButton(onPressed: () => _text.clear(), child: const Text('Clear')),
+                    if (_beforeExpand != null)
+                      TextButton(onPressed: _contract, child: const Text('Contract'))
+                    else if (canExpand)
+                      TextButton(onPressed: () => _expand(expanded), child: const Text('Expand')),
                     const Spacer(),
                     TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                     const SizedBox(width: 8),

@@ -37,7 +37,7 @@ class LingoButton extends StatelessWidget {
 }
 
 class _Uses extends StatelessWidget {
-  final Iterable<({String use, Term term, String instrument})> uses;
+  final Iterable<({String use, Term term, String? instrument})> uses;
   final Lingo lingo;
 
   const _Uses(this.uses, this.lingo);

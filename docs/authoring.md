@@ -343,12 +343,13 @@ lingo:
     accent <inst> on 1
 ```
 
-A name is then a change like any other, always with its instrument: `var 2 on rd`, `var 2 on rh`. It
+A name is then a change like any other, with its instrument: `var 2 on rd`, `var 2 on rh`. One without
+`<inst>` in it is used alone, like `hihat threes` for `add hh, open hh, hf in turn on every 1/32`. It
 works in every file and in the app, which suggests it, gives it a color and shows what it stands for.
 
 - A name can't start with a word that starts a change (`double threes`), so it is never mistaken for
   one. It can't have `#` or `,` in it either, and each is defined once.
-- Nothing can follow the instrument.
+- Nothing can follow the instrument, or a name that takes none.
 - A name can use the ones defined above it, so a whole setup can have one too:
 
   ```yaml

@@ -44,9 +44,9 @@ Score _scoreOf(Pattern pattern, BuildContext context) =>
 /// The rhythm a name stands for; nothing when it can't be shown.
 class NameFigure extends StatefulWidget {
   final Term term;
-  final String instrument;
+  final String? instrument;
 
-  const NameFigure(this.term, this.instrument, {super.key});
+  const NameFigure(this.term, [this.instrument, Key? key]) : super(key: key);
 
   @override
   State<NameFigure> createState() => _NameFigureState();

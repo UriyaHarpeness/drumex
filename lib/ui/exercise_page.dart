@@ -93,6 +93,12 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   late final List<VariationDef> _applied = [...widget.initialVariations];
   late String _custom = widget.initialCustom ?? '';
 
+  /// Whether [_custom] applies: it can be turned off without losing the text.
+  bool _customOn = true;
+
+  /// The written changes that apply now.
+  String get _activeCustom => _customOn ? _custom : '';
+
   /// Index into [Exercise.items], or null for all of them.
   late int? _item = widget.initialItem == null ? null : widget.initialItem! - 1;
   late Score _score;
@@ -162,7 +168,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       _log?.record(_version, bpm: _tempo.bpm(pass.tempoScale), seconds: pass.seconds, whole: pass.whole);
 
   /// What is being practiced, for the practice history.
-  ExerciseVersion get _version => ExerciseVersion(_exercise, item: _item, applied: [..._applied], custom: _custom);
+  ExerciseVersion get _version =>
+      ExerciseVersion(_exercise, item: _item, applied: [..._applied], custom: _activeCustom);
 
   /// After the library files change, shows the new version of this exercise with the same
   /// variations picked.
@@ -186,7 +193,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     try {
       final r = _exercise.render(
         applied: _applied,
-        custom: _custom,
+        custom: _activeCustom,
         item: _item,
         hands: _builtHands ?? HandsView.auto,
         staff: _builtStaff ?? DrumStaff.fiveLines,
@@ -253,6 +260,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     setState(() {
       _applied.clear();
       _custom = '';
+      _customOn = true;
       _rebuild();
     });
   }
@@ -266,6 +274,14 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     if (result == null || !mounted) return;
     setState(() {
       _custom = result.text;
+      _customOn = true;
+      _rebuild();
+    });
+  }
+
+  void _toggleCustom() {
+    setState(() {
+      _customOn = !_customOn;
       _rebuild();
     });
   }
@@ -277,7 +293,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   SavedExercise? get _saved =>
       _exercise.collection.id == UserLibrary.collectionId ? _user?.exercise(_exercise.id) : null;
 
-  bool get _hasCustom => _custom.trim().isNotEmpty;
+  bool get _hasCustom => _activeCustom.trim().isNotEmpty;
 
   /// Saves the current changes, as a variation or as an exercise of their own.
   Future<void> _saveChanges() async {
@@ -607,6 +623,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       note: widget.note,
       applied: _applied,
       custom: _custom,
+      customOn: _customOn,
       error: _error,
       wide: wide,
       history: Column(
@@ -618,6 +635,7 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       ),
       onToggle: _toggleVariation,
       onEditCustom: _exercise.supportsVariations ? _editCustom : null,
+      onToggleCustom: _toggleCustom,
       onClear: _applied.isEmpty && _custom.isEmpty ? null : _clearVariations,
       onSave: _user != null && (_applied.isNotEmpty || _hasCustom) && _error == null ? _saveChanges : null,
       onManage: _user == null ? null : _manageVariation,

@@ -596,7 +596,7 @@ class Library {
     return lib;
   }
 
-  /// `lingo`: names for changes, each with `<inst>` where the instrument goes.
+  /// `lingo`: names for changes, with `<inst>` where the instrument goes, if they take one.
   void _parseLingo(String file, YamlNode node) {
     if (node is! YamlMap) {
       issues.add(LibraryIssue(file, _line(node), '"lingo" must be a map of name: changes'));

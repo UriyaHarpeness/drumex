@@ -1,0 +1,74 @@
+collection: Odd groupings
+category: Pad
+pad: true
+
+variation-sets:
+  5s-rh:
+    - 1 every 5 on rh
+    - 12 every 5 on rh
+    - 123 every 5 on rh
+    - 1234 every 5 on rh
+    - 13 every 5 on rh
+    - 124 every 5 on rh
+    - 134 every 5 on rh
+    - 135 every 5 on rh
+  3s-lh:
+    - 1 every 3 on lh
+    - 2 every 3 on lh
+    - 3 every 3 on lh
+    - 12 every 3 on lh
+    - 23 every 3 on lh
+    - 13 every 3 on lh
+  4s-lh:
+    - 1 every 4 on lh
+    - 2 every 4 on lh
+    - 3 every 4 on lh
+    - 4 every 4 on lh
+    - 12 every 4 on lh
+    - 23 every 4 on lh
+    - 34 every 4 on lh
+    - 14 every 4 on lh
+    - 13 every 4 on lh
+    - 24 every 4 on lh
+    - 123 every 4 on lh
+    - 234 every 4 on lh
+    - 134 every 4 on lh
+    - 124 every 4 on lh
+  7s-lh:
+    - 1 every 7 on lh
+    - 1245 every 7 on lh
+    - 135 every 7 on lh
+    - 1356 every 7 on lh
+
+exercises:
+  - id: blank-1-4
+    title: Blank 1/4
+    time: 1/4
+    tab: |
+      rh | .... |
+
+  - id: 5s-vs-3s
+    title: 5s vs 3s (15 bars)
+    from: odd-groupings/blank-1-4
+    do: repeat 15
+    variations:
+      - set: 5s-rh
+      - set: 3s-lh
+
+  - id: 5s-vs-4s
+    title: 5s vs 4s (5 bars)
+    from: odd-groupings/blank-1-4
+    do: repeat 5
+    variations:
+      - set: 5s-rh
+      - set: 4s-lh
+
+  - id: 5s-vs-7s
+    title: 5s vs 7s (35 bars)
+    from: odd-groupings/blank-1-4
+    do: |
+      repeat 5
+      repeat 7
+    variations:
+      - set: 5s-rh
+      - set: 7s-lh

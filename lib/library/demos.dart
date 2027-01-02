@@ -92,7 +92,7 @@ final _group = RegExp(r'\bevery (\d+)/(\d+)\b');
 /// The rhythm [term] makes on [instrument] by itself, as short as it can be shown: one group for
 /// figures that run across barlines ("every 7/16"), one bar when all of them are the same. Null when
 /// it can't be shown.
-Pattern? rhythmOf(Term term, String instrument) {
+Pattern? rhythmOf(Term term, [String? instrument]) {
   final source = term.on(instrument);
   var time = TimeSignature.fourFour;
   if (_group.firstMatch(source) case final m?) {
@@ -103,7 +103,9 @@ Pattern? rhythmOf(Term term, String instrument) {
   try {
     var made = applyVariation(Pattern.rest(time), source).fitted();
     // It changes notes rather than adding any.
-    if (made.hits.isEmpty) made = applyVariation(parseTab('$instrument | xxxx xxxx xxxx xxxx |'), source).fitted();
+    if (made.hits.isEmpty) {
+      made = applyVariation(parseTab('${instrument ?? 'sn'} | xxxx xxxx xxxx xxxx |'), source).fitted();
+    }
     if (made.hits.isEmpty) return null;
     final bars = {for (var i = 0; i < made.barCount; i++) ExerciseVersion.write(made.slice(i, i))};
     return bars.length == 1 ? made.slice(0, 0) : made;

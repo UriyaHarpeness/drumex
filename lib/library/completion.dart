@@ -78,9 +78,11 @@ List<Completion> completionsFor(
     }
     final use = lingo.useIn(line);
     if (use != null && use.end < line.length) {
-      final after = line.substring(use.end).toLowerCase();
-      if (RegExp(r'^\s+\S*$').hasMatch(after)) words(const ['on']);
-      if (RegExp(r'^\s+on\s+\S*$').hasMatch(after)) instruments();
+      if (use.term.takesInstrument) {
+        final after = line.substring(use.end).toLowerCase();
+        if (RegExp(r'^\s+\S*$').hasMatch(after)) words(const ['on']);
+        if (RegExp(r'^\s+on\s+\S*$').hasMatch(after)) instruments();
+      }
       return out;
     }
   }

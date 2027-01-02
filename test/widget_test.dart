@@ -151,6 +151,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(_shownScore(tester).timeSignature, const TimeSignature(3, 4));
     expect(find.text('Your changes'), findsOneWidget);
+
+    // Off, they are kept but do nothing.
+    await tester.tap(find.byTooltip('Turn your changes off'));
+    await tester.pumpAndSettle();
+    expect(_shownScore(tester).timeSignature, TimeSignature.fourFour);
+    await tester.tap(find.byTooltip('Turn your changes on'));
+    await tester.pumpAndSettle();
+    expect(_shownScore(tester).timeSignature, const TimeSignature(3, 4));
+    // Applying them from the editor turns them on again.
+    await tester.tap(find.byTooltip('Turn your changes off'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Your changes (off)'));
+    await tester.pumpAndSettle();
+    expect(find.text('time 3/4\nflam sn on 2'), findsWidgets);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your changes'), findsOneWidget);
+    expect(_shownScore(tester).timeSignature, const TimeSignature(3, 4));
   });
 
   testWidgets('the theme button switches light, dark and system', (tester) async {

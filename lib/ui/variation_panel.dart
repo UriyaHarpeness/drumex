@@ -13,6 +13,9 @@ class VariationPanel extends StatelessWidget {
   final String? note;
   final List<VariationDef> applied;
   final String custom;
+
+  /// Whether [custom] applies, rather than only being kept.
+  final bool customOn;
   final LibraryIssue? error;
   final bool wide;
 
@@ -20,6 +23,7 @@ class VariationPanel extends StatelessWidget {
   final Widget? history;
   final ValueChanged<VariationDef> onToggle;
   final VoidCallback? onEditCustom;
+  final VoidCallback onToggleCustom;
   final VoidCallback? onClear;
 
   /// Saves the changes as they are now; null when there are none, or nowhere to save them.
@@ -38,11 +42,13 @@ class VariationPanel extends StatelessWidget {
     required this.note,
     required this.applied,
     required this.custom,
+    this.customOn = true,
     required this.error,
     required this.wide,
     this.history,
     required this.onToggle,
     required this.onEditCustom,
+    required this.onToggleCustom,
     required this.onClear,
     this.onSave,
     this.onManage,
@@ -133,11 +139,20 @@ class VariationPanel extends StatelessWidget {
         ),
       );
     }
-    final customChip = ActionChip(
-      avatar: Icon(custom.isEmpty ? Icons.add : Icons.edit_note, size: 18),
-      label: Text(custom.isEmpty ? 'Write your own' : 'Your changes'),
-      onPressed: onEditCustom,
-    );
+    final customChip = custom.isEmpty
+        ? ActionChip(
+            avatar: const Icon(Icons.add, size: 18),
+            label: const Text('Write your own'),
+            onPressed: onEditCustom,
+          )
+        : InputChip(
+            avatar: const Icon(Icons.edit_note, size: 18),
+            label: Text(customOn ? 'Your changes' : 'Your changes (off)'),
+            onPressed: onEditCustom,
+            onDeleted: onToggleCustom,
+            deleteIcon: Icon(customOn ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
+            deleteButtonTooltipMessage: customOn ? 'Turn your changes off' : 'Turn your changes on',
+          );
     if (wide) {
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -147,7 +162,7 @@ class VariationPanel extends StatelessWidget {
           for (final v in exercise.variations) _tile(context, v),
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerLeft, child: customChip),
-          if (custom.isNotEmpty) _source(context, custom),
+          if (custom.isNotEmpty) Opacity(opacity: customOn ? 1 : 0.5, child: _source(context, custom)),
         ],
       );
     }
